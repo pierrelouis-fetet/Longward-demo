@@ -161,6 +161,11 @@ PARCOURS = [
         const precedent = Store.state, sauver = Store.save, sauvegarder = Store.addBackup;
         const range = salesRange, compte = salesAccount, deroule = journalDeroule;
         const controle = JOURNAUX.ventes;
+        /* Les montants et le bilan se lisent en francais : la langue est
+           fixee le temps du parcours, puis rendue (le runner d'integration
+           annonce l'anglais). */
+        const langue = localStorage.getItem('wealth-dashboard:lang');
+        setLang('fr');
         const cto = 'cto_parcours_ventes', pea = 'pea_parcours_ventes';
         const memo = { id: 'm', date: '2026-01-20', name: 'Titre à rattacher', account: '', cashAccount: '',
           declaree: true, gross: 102.15, realised: 2.15, invested: 100, note: 'Vente sur CTO Fictif Nord' };
@@ -274,6 +279,7 @@ PARCOURS = [
           Store.save = sauver; Store.addBackup = sauvegarder;
           salesRange = range; salesAccount = compte; journalDeroule = deroule;
           JOURNAUX.ventes = controle;
+          if (langue === null) localStorage.removeItem('wealth-dashboard:lang'); else setLang(langue);
           refreshAccounts(); render();
         }
         """,
