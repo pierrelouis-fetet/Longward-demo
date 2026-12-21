@@ -60,6 +60,35 @@ export const NOMS_EXPOSES = [
   'salesStats', 'journalVentes', 'statsDesVentes', 'resultatVente', 'estReglementCreance',
   // controles
   'healthChecks', 'signalerInvalides', 'lireNombre', 'nombreValide', 'MONTANT_MAX',
+  /* --- les ecritures (ecriture/operations) : les regles et les mutations du
+     store, appelees telles quelles par les operations du connecteur. --- */
+  'estDeclare', 'partEstValide', 'BORNES_NOMBRE', 'genreDeCle', 'genreDuChemin', 'roundQty',
+  'AFFECTATIONS', 'TYPES_COMPTE', 'typesPerso', 'typesCompteChoix', 'creerTypePerso', 'compteEstUnPlacement',
+  'etablissementAccepte', 'confirmerSolde', 'confirmerBien', 'dateApresSaisie', 'dateQuiSuit', 'USAGES_BIEN',
+  'VL_PERIODES', 'comptesPourCategorie', 'isCalendarMonth', 'litPlacement',
+  'validerCreditSaisi', 'lirePartCredit', 'creerChargeDuCredit', 'MOTIFS_ARCHIVE', 'enTransaction',
+  'archiverParTransfert', 'destinationsTransfert', 'soldeTransferable', 'deplacerLignesArchivees',
+  'destinationsLignes', 'comptesAnciens', 'retirerComptesClos', 'supprimerCompteClos', 'dispositionApercu', 'deplacerCarteApercu', 'basculerCarteApercu', 'retablirDispositionApercu', 'dispositionMarches', 'deplacerCarteMarches', 'basculerCarteMarches', 'retablirDispositionMarches', 'notifsMasquees', 'oublierCompteParDefaut', 'poserCompteParDefaut',
+  'erreurAchat', 'declarerAchat', 'modifierAchat', 'retirerAchat', 'deviseBase', 'isinCorrige', 'isinIsValid',
+  'clearMonthRow', 'partsDuReleve', 'masquerRappel', 'reporterRappel', 'moisRevolu',
+  'changementDeTypePossible', 'CHARGE_PERIODES', 'STATUTS_LIGNE', 'creditsDuBien', 'delierChargeDuCredit',
+  'delierDuBien', 'nommerPlacementImmo', 'rattacherCredit', 'renameExpenseCategory', 'removeExpenseCategory',
+  'deplacerCategorie', 'retirerCategorie', 'reprendreCategorie', 'neePlusDetailler', 'regrouperMois',
+  'reprendreLeDetail', 'validerPartsSaisies', 'ecrirePartsSaisies', 'APPORTS', 'suivreCibleObjectif',
+  'departsPossibles', 'identifiantPersonne',
+  'verifierMouvement', 'mouvementCash', 'cashTargets', 'partiesDeCash', 'verifierCession', 'cederPlacement',
+  'verifierVenteBien', 'vendreBien', 'verifierVente', 'sellPosition', 'verifierDeclaration', 'declarerVente',
+  'annulerVente', 'verifierAnnulation', 'verifierAchat', 'acheterTitres', 'comptesJournalVentes',
+  /* Les operations d'ecriture du connecteur (src/ecriture/operations). */
+  'CLE_DEMARRAGE', 'CLE_PART', 'CLE_TRESORERIE', 'appliquerModeleCibles', 'changeVenteEnregistre', 'cleNotif',
+  'clesDeLignes', 'compteAdmissibleParDefaut', 'compteParDefaut', 'comptesClosDetaches', 'confirmerRapprochement',
+  'contributors', 'creerSociete', 'currentMonthPending', 'dateApresChangement', 'dateISOValide', 'depensesEnAttente',
+  'destinationAuto', 'deviseVenteOrigine', 'dissocierParticipation', 'ecarterRapprochement', 'entiteParCle',
+  'estActifTerminal', 'estCompteDeParts', 'estDetenuEnDirect', 'estUnBien', 'fusionnerSocietes', 'impactArchivage',
+  'masquerNotif', 'montantChange', 'montantVenteConnu', 'nettoyerSocietes', 'partageDeCible', 'projectionSettings',
+  'rattacherASociete', 'rendreNotifs', 'renommerSociete', 'renseignerVenteJournal', 'retirerPersonne', 'societeParId',
+  'stockTotals', 'suggestedMonthly', 'entitesDeSociete', 'societesDeclarees', 'MODELES_CIBLES', 'FAMILLES_NOTIF',
+  'setPath', 'getPath', 'suggestionsRapprochement',
 ];
 
 /* Les parties que le noyau ne charge pas, et pourquoi. La construction
@@ -85,6 +114,12 @@ export const EMPRUNTS = [
   ['assets/i18n-3-anglais-fin.js', ['t', 'uniteMonetaire', 'trad', 'deuxPoints']],
   ['assets/seed-budget.js', ['categoriesParDefaut', 'EXPENSE_CATEGORIES'], ['EXPENSE_CATEGORIES_FR']],
   ['assets/insights.js', ['lignesReequilibrage']],
+  /* La ligne de placement telle que l'app la construit a partir d'un
+     formulaire : regles de la date d'estimation, du detail du cout et des
+     creances. Elle ne lit que le store. */
+  ['assets/app-08-actions-apercu.js', ['litPlacement']],
+  /* Ecrire et lire un champ par son chemin, comme les champs de l'app. */
+  ['assets/app-01-socle.js', ['setPath', 'getPath']],
 ];
 
 /* Les noms libres que le store a le droit de laisser sans definition, parce
@@ -360,7 +395,10 @@ export async function construire({ ecrire = true, sortie = SORTIE, horlogeNative
   for (const x of sources) {
     for (const nom of declarations(espree.parse(x.src, { ecmaVersion: 'latest', sourceType: 'script' })).keys()) declares.add(nom);
   }
-  const manquants = NOMS_EXPOSES.filter(n => !declares.has(n));
+  /* Un nom emprunte (litPlacement) s'expose comme un nom du store : il est
+     repris de sa source par l'arbre syntaxique, voir EMPRUNTS. */
+  const empruntes = new Set(EMPRUNTS.flatMap(([, obligatoires]) => obligatoires));
+  const manquants = NOMS_EXPOSES.filter(n => !declares.has(n) && !empruntes.has(n));
   if (manquants.length) throw new Error('noms absents du store : ' + manquants.join(', '));
   const nomsExclus = new Set();
   for (const p of Object.keys(PARTIES_EXCLUES)) {

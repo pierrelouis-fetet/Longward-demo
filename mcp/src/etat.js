@@ -7,9 +7,10 @@
    empreinte de son contenu. Un test rejoue les fonctions du worker et celles-ci
    sur un meme faux KV.
 
-   CETTE VERSION NE FAIT QUE LIRE. Aucune fonction d'ecriture de l'etat n'est
-   livree : les ecritures viendront avec leur propre conception (confirmation
-   dans le navigateur du proprietaire) et son accord sur les limites de KV.
+   L'ECRITURE PASSE PAR UNE SEULE FONCTION, `ecrireEtat`, appelee seulement
+   par l'application d'un changement accorde par l'utilisateur
+   (ecriture/changements.js). Elle suit le protocole du worker de l'app :
+   n'ecrase que la revision lue, et tire un nouveau jeton `r1-`.
 
    Ce que KV garantit, et ce qu'il ne garantit pas : une lecture peut rendre
    une version que l'app a deja remplacee ailleurs, le temps que les caches
@@ -70,4 +71,24 @@ export async function lireEtat(env) {
     throw new ErreurEtat('format', 'L’état en ligne n’a pas le format attendu.');
   }
   return { texte: value, etat, revision: await revisionDe(value, metadata), octets: octets(value) };
+}
+
+/* Ecrit l'etat si la revision en place est encore `revisionAttendue`, comme
+   `ecrireEtatKV` dans `_worker.js` : relecture, comparaison, ecriture avec un
+   nouveau jeton de revision (tire d'avance par l'appelant s'il doit le
+   noter avant d'ecrire). Leve ErreurEtat('conflit') si un autre
+   enregistrement est passe entre-temps. Rend la nouvelle revision. */
+export const nouvelleRevision = () => 'r1-' + crypto.randomUUID();
+export async function ecrireEtat(env, texte, revisionAttendue, revision = nouvelleRevision()) {
+  const cle = cleEtat(env);
+  if (typeof texte !== 'string' || octets(texte) > MAX_OCTETS) throw new ErreurEtat('volume', 'L’état produit dépasse la taille permise.');
+  let etat;
+  try { etat = JSON.parse(texte); } catch { throw new ErreurEtat('format', 'L’état produit est illisible.'); }
+  if (!etat || !Array.isArray(etat.positions) || !Array.isArray(etat.monthly)) throw new ErreurEtat('format', 'L’état produit n’a pas le format attendu.');
+  const { value, metadata } = await env.WEALTH.getWithMetadata(cle, { type: 'text', cacheTtl: CACHE_LECTURE });
+  const actuelle = value === null || value === undefined || value === '' ? null : await revisionDe(value, metadata);
+  if (actuelle !== revisionAttendue) throw new ErreurEtat('conflit', 'Les données ont changé depuis leur lecture.');
+  if (typeof revision !== 'string' || !/^r1-[0-9a-f-]{36}$/.test(revision)) throw new ErreurEtat('format', 'Révision invalide.');
+  await env.WEALTH.put(cle, texte, { metadata: { revision } });
+  return revision;
 }

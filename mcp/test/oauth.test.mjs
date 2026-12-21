@@ -202,7 +202,7 @@ test('les metadonnees annoncent exactement ce qui est accepte', async () => {
   assert.deepEqual(m.code_challenge_methods_supported, ['S256']);
   assert.deepEqual(m.grant_types_supported, ['authorization_code', 'refresh_token']);
   assert.equal(m.client_id_metadata_document_supported, true);
-  assert.deepEqual(m.scopes_supported, ['longward.lecture']);
+  assert.deepEqual(m.scopes_supported, ['longward.lecture', 'longward.ecriture']);
   const r = await (await appeler(new Request(ORIGINE + '/.well-known/oauth-protected-resource/mcp'))).json();
   assert.equal(r.resource, ORIGINE + '/mcp');
   assert.deepEqual(r.authorization_servers, [ORIGINE]);
@@ -453,7 +453,7 @@ test('portees : rien demande, offline_access, une portee inconnue a cote de la l
 });
 
 test('portees : une liste explicite sans aucune portee du connecteur rend invalid_scope au client', async () => {
-  for (const scope of ['longward.ecriture', 'openid email']) {
+  for (const scope of ['openid email', 'longward.admin']) {
     neuf();
     const client = CLIENTS['Claude.ai'];
     const url = await urlAutorisation(client, { verificateur: aleatoire(32), scope });
@@ -574,4 +574,146 @@ test('un echec de document CIMD se journalise par sa nature, sans l adresse du c
   for (const l of lignes) {
     assert.ok(!l.includes('document-en-panne') && !l.includes(SENTINELLE) && !l.includes('panne'), l);
   }
+});
+
+
+/* --- l'ecriture, de bout en bout -------------------------------------- */
+
+/* Une session du proprietaire sur les pages de validation : /connexion,
+   faux Access, retour. */
+async function sessionProprietaire(retour, bocal = new Bocal()) {
+  const r1 = await appeler(new Request(`${ORIGINE}/connexion?retour=${encodeURIComponent(retour)}`, { headers: { Cookie: bocal.entete() } }));
+  assert.equal(r1.status, 302);
+  const vers = new URL(r1.headers.get('Location'));
+  assert.equal(vers.origin + vers.pathname, ISSUER + '/authorization');
+  bocal.prendre(r1);
+  const code = 'code-' + aleatoire(8);
+  access.attendus.set(code, { nonce: vers.searchParams.get('nonce'), challenge: vers.searchParams.get('code_challenge') });
+  const r2 = await appeler(new Request(`${ORIGINE}/callback?code=${code}&state=${encodeURIComponent(vers.searchParams.get('state'))}`, { headers: { Cookie: bocal.entete() } }));
+  assert.equal(r2.status, 302, await r2.clone().text());
+  assert.equal(r2.headers.get('Location'), ORIGINE + retour);
+  bocal.prendre(r2);
+  assert.ok(bocal.cookies.has('__Host-lw-session'));
+  return bocal;
+}
+const navigateur = bocal => ({ Origin: ORIGINE, 'Sec-Fetch-Site': 'same-origin', Cookie: bocal.entete() });
+const etatKV = () => JSON.parse(kv.donnees.get('state:default').valeur);
+
+test('écriture : consentement « lecture et écriture », l’IA applique elle-même, l’utilisateur consulte', async () => {
+  neuf();
+  const lecture = await connecter(CLIENTS['Claude.ai']);
+  assert.equal(lecture.scope, 'longward.lecture');
+  const outilsLecture = (await rpc(lecture.access_token, 'tools/list')).json.result.tools.map(o => o.name);
+  assert.equal(outilsLecture.some(n => n.startsWith('prepare_') || n === 'apply_change'), false, 'un jeton de lecture n’a aucun outil d’écriture');
+  const refus = await rpc(lecture.access_token, 'tools/call', { name: 'prepare_set_cash_balance', arguments: { compte_id: 'c_courant', affectation: 'courant', montant: 1, apply_now: true, idempotency_key: 'cle-oauth-1' } });
+  assert.ok(refus.json.error || refus.json.result?.isError, 'appel refusé sans la portée d’écriture');
+  const refus2 = await rpc(lecture.access_token, 'tools/call', { name: 'apply_change', arguments: { change_id: 'ch_000000000000000000000000' } });
+  assert.ok(refus2.json.error || refus2.json.result?.isError);
+
+  const j = await connecter(CLIENTS['Claude.ai'], { champsEnPlus: { decision: 'autoriser_ecriture' } });
+  assert.deepEqual(j.scope.split(' ').sort(), ['longward.ecriture', 'longward.lecture']);
+  assert.match(j.html, /autoriser_ecriture/);
+  /* Le consentement dit ce que l'écriture fait vraiment : l'IA applique
+     elle-même, sans validation ; sauvegarde et annulation ; ni virement ni
+     ordre ; suspension et révocation. Aucune page de validation promise. */
+  for (const m of [/directement, sans te redemander confirmation/, /Une sauvegarde est prise avant chaque modification/, /Aucun virement, aucun ordre de bourse/, /Suspension et révocation/]) assert.match(j.html, m);
+  assert.doesNotMatch(j.html, /valid|approuv/i);
+  const { texteDe } = await import('../src/textes.js');
+  const anglais = texteDe('en', 'consentement_portee_ecriture');
+  assert.match(anglais, /directly, without asking you to confirm again/);
+  assert.doesNotMatch(anglais, /valid|approv/i);
+  const outils = (await rpc(j.access_token, 'tools/list')).json.result.tools;
+  const prep = outils.find(o => o.name === 'prepare_set_cash_balance');
+  assert.ok(prep && outils.some(o => o.name === 'get_wealth') && outils.some(o => o.name === 'apply_change'));
+  assert.equal(prep.annotations.readOnlyHint, false);
+  assert.ok(prep.inputSchema.properties.apply_now);
+
+  /* Un aperçu, puis apply_change. */
+  const avant = kv.donnees.get('state:default').valeur;
+  const r = await rpc(j.access_token, 'tools/call', { name: 'prepare_set_cash_balance', arguments: { compte_id: 'c_courant', affectation: 'courant', montant: 3333, idempotency_key: 'bout-en-bout-01' } });
+  const vue = r.json.result.structuredContent;
+  assert.equal(vue.statut, 'en_attente', JSON.stringify(r.json));
+  assert.equal(kv.donnees.get('state:default').valeur, avant, 'l’aperçu n’a rien modifié');
+  const app = (await rpc(j.access_token, 'tools/call', { name: 'apply_change', arguments: { change_id: vue.change_id } })).json.result.structuredContent;
+  assert.equal(app.application, 'applique', JSON.stringify(app));
+  assert.equal(etatKV().comptes.find(c => c.id === 'c_courant').cash.find(p => p.affectation === 'courant').montant, 3333);
+  /* Rejouer n'applique pas deux fois. */
+  const encore = (await rpc(j.access_token, 'tools/call', { name: 'apply_change', arguments: { change_id: vue.change_id } })).json.result.structuredContent;
+  assert.equal(encore.application, 'deja_applique');
+  /* Une autre IA connectée n'applique pas ce qu'elle n'a pas préparé. */
+  const autre = await connecter(CLIENTS.ChatGPT, { champsEnPlus: { decision: 'autoriser_ecriture' } });
+  const v2 = (await rpc(j.access_token, 'tools/call', { name: 'prepare_set_cash_balance', arguments: { compte_id: 'c_courant', affectation: 'courant', montant: 4444 } })).json.result.structuredContent;
+  const vol = await rpc(autre.access_token, 'tools/call', { name: 'apply_change', arguments: { change_id: v2.change_id } });
+  assert.equal(vol.json.result.isError, true);
+  /* apply_now : en une fois. */
+  const direct = (await rpc(j.access_token, 'tools/call', { name: 'prepare_set_cash_balance', arguments: { compte_id: 'c_courant', affectation: 'courant', montant: 3500, apply_now: true, idempotency_key: 'cle-oauth-2' } })).json.result.structuredContent;
+  assert.equal(direct.application, 'applique');
+  const comptes = (await rpc(j.access_token, 'tools/call', { name: 'get_accounts', arguments: {} })).json.result.structuredContent;
+  assert.equal(comptes.comptes.find(c => c.id === 'c_courant').valeur, 3500);
+
+  /* La page du propriétaire : session exigée, consultation sans formulaire. */
+  const chemin = new URL(direct.lien_proprietaire).pathname;
+  const sans = await appeler(new Request(direct.lien_proprietaire));
+  assert.equal(sans.status, 302);
+  assert.match(sans.headers.get('Location'), /\/connexion\?retour=/);
+  const bocal = await sessionProprietaire(chemin);
+  const pageV = await appeler(new Request(direct.lien_proprietaire, { headers: { Cookie: bocal.entete() } }));
+  assert.equal(pageV.status, 200);
+  const html = await pageV.text();
+  assert.match(html, /3500/);
+  assert.doesNotMatch(html, /<form/);
+  assert.match(pageV.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
+  assert.equal((await appeler(new Request(direct.lien_proprietaire, formulaire({ action: 'appliquer' }, navigateur(bocal))))).status, 405);
+  /* L'ancienne adresse de validation n'existe plus. */
+  assert.notEqual((await appeler(new Request(`${ORIGINE}/valider/${direct.change_id}`, { headers: { Cookie: bocal.entete() } }))).status, 200);
+});
+
+test('écriture : suspension et révocation depuis /autorisations, jetons liés à l’action et à sa version', async () => {
+  neuf();
+  const j = await connecter(CLIENTS['Claude.ai'], { champsEnPlus: { decision: 'autoriser_ecriture' } });
+  const b2 = await sessionProprietaire('/autorisations');
+  const pa = await (await appeler(new Request(ORIGINE + '/autorisations', { headers: { Cookie: b2.entete() } }))).text();
+  assert.match(pa, /lecture et écriture|read and write/);
+  const champs = (html, action) => {
+    const f = html.split('<form').find(x => x.includes(`name="action" value="${action}"`));
+    return Object.fromEntries([...f.matchAll(/name="([^"]+)" value="([^"]+)"/g)].map(m => [m[1], m[2]]));
+  };
+  /* Un formulaire venu d'ailleurs est refusé. */
+  const s1 = champs(pa, 'suspendre');
+  assert.equal((await appeler(new Request(ORIGINE + '/autorisations', formulaire(s1, { ...navigateur(b2), Origin: 'https://attaquant.exemple', 'Sec-Fetch-Site': 'cross-site' })))).status, 403);
+  /* Le jeton de suspension ne vaut pas pour une révocation. */
+  const grant = champs(pa, 'revoquer').grant;
+  assert.equal((await appeler(new Request(ORIGINE + '/autorisations', formulaire({ jeton: s1.jeton, action: 'revoquer', grant }, navigateur(b2))))).status, 400);
+  const ps = await appeler(new Request(ORIGINE + '/autorisations', formulaire(s1, navigateur(b2))));
+  assert.equal(ps.status, 200);
+  const suspendu = await rpc(j.access_token, 'tools/call', { name: 'prepare_set_cash_balance', arguments: { compte_id: 'c_courant', affectation: 'courant', montant: 1, apply_now: true, idempotency_key: 'cle-oauth-3' } });
+  assert.equal(suspendu.json.result.isError, true);
+  assert.match(suspendu.json.result.content[0].text, /suspendu/);
+  /* Rejouer le même formulaire de suspension ne vaut plus : la version a changé. */
+  assert.equal((await appeler(new Request(ORIGINE + '/autorisations', formulaire(s1, navigateur(b2))))).status, 400);
+  const pr = await ps.text();
+  const r1 = champs(pr, 'reprendre');
+  assert.equal((await appeler(new Request(ORIGINE + '/autorisations', formulaire(r1, navigateur(b2))))).status, 200);
+  const ok = await rpc(j.access_token, 'tools/call', { name: 'prepare_set_cash_balance', arguments: { compte_id: 'c_courant', affectation: 'courant', montant: 2, apply_now: true, idempotency_key: 'cle-oauth-4' } });
+  assert.equal(ok.json.result.structuredContent.application, 'applique');
+  /* Le journal pointe vers la page du changement. */
+  const pj = await (await appeler(new Request(ORIGINE + '/autorisations', { headers: { Cookie: b2.entete() } }))).text();
+  assert.match(pj, /href="\/changement\/ch_[0-9a-f]{24}"/);
+  const rv = champs(pj, 'revoquer');
+  await appeler(new Request(ORIGINE + '/autorisations', formulaire(rv, navigateur(b2))));
+  const apres = await rpc(j.access_token, 'tools/list');
+  assert.equal(apres.statut, 401, 'un accès révoqué n’a plus de jeton valable');
+});
+
+test('écriture : le cookie de session part en SameSite=Lax, pour suivre le lien donné par l’IA et le retour d’Access', async () => {
+  neuf();
+  const b = new Bocal();
+  const r1 = await appeler(new Request(`${ORIGINE}/connexion?retour=%2Fautorisations`));
+  b.prendre(r1);
+  const vers = new URL(r1.headers.get('Location'));
+  const code = 'code-' + aleatoire(8);
+  access.attendus.set(code, { nonce: vers.searchParams.get('nonce'), challenge: vers.searchParams.get('code_challenge') });
+  const r2 = await appeler(new Request(`${ORIGINE}/callback?code=${code}&state=${encodeURIComponent(vers.searchParams.get('state'))}`, { headers: { Cookie: b.entete() } }));
+  const session = r2.headers.getSetCookie().find(c => c.startsWith('__Host-lw-session='));
+  assert.match(session, /; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=43200$/);
 });

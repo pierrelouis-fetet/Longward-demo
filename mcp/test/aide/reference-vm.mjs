@@ -41,6 +41,11 @@ export function creerNoyauReference(graine) {
   vm.runInContext('var SEED = __graine; var SEED_ACCOUNTS = (__graine && __graine.accounts) || [];', ctx);
   for (const s of scripts) s.runInContext(ctx);
   const N = {};
+  /* Pour les comparaisons avec les gestionnaires de l'app
+     (test/gestionnaires.test.mjs) : du code, tire tel quel des fichiers de
+     l'app, s'execute dans la meme portee. Non enumerable : le differentiel
+     ne le voit pas. */
+  Object.defineProperty(N, '__executer', { value: code => vm.runInContext(code, ctx) });
   for (const nom of NOMS_EXPOSES) {
     Object.defineProperty(N, nom, { enumerable: true, get: () => vm.runInContext(nom, ctx) });
   }

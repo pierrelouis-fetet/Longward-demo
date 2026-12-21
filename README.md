@@ -5,12 +5,16 @@
 <p align="center">Longward is a personal wealth dashboard that answers three questions,<br>
 with numbers you can trust: <b>how much do I have, where does it sit, and where is it going?</b></p>
 
+<p align="center"><b>And you can run it from ChatGPT or Claude.</b> Ask your AI about your wealth,<br>
+hand it a screenshot of your spending, and it updates your dashboard for you.</p>
+
 <p align="center">
   <a href="https://github.com/pierrelouis-fetet/Longward-demo/actions/workflows/tests.yml"><img src="https://github.com/pierrelouis-fetet/Longward-demo/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="Zero dependencies">
   <img src="https://img.shields.io/badge/build_step-none-brightgreen" alt="No build step">
   <img src="https://img.shields.io/badge/PWA-installable-8A2BE2" alt="Installable PWA">
+  <a href="#run-it-from-your-ai"><img src="https://img.shields.io/badge/MCP-ChatGPT_·_Claude_·_Codex-d97757" alt="MCP connector for ChatGPT, Claude and Codex"></a>
 </p>
 
 <p align="center"><a href="https://longward-demo.pages.dev"><b>Try the live demo</b></a> — fictional data, nothing to install.</p>
@@ -22,6 +26,64 @@ with numbers you can trust: <b>how much do I have, where does it sit, and where 
   <img src="docs/mobile-allocation.png" width="230" alt="Allocation on mobile">&nbsp;
   <img src="docs/mobile-budget.png" width="230" alt="Budget on mobile">
 </p>
+
+## Run it from your AI
+
+Longward comes with an optional **MCP connector**: plug it into ChatGPT,
+Claude.ai, Claude Code or Codex, and your AI works on your dashboard from any
+conversation, on any device.
+
+**Ask.** *How much cash can I invest? What did I spend on groceries this year?
+Which loan ends first? Am I on track for my target allocation?* It reads the
+same state with the same calculations as the app, so its figures are the
+ones the app computes.
+
+**Update.** *Here is a screenshot of my December spending. I sold 10 shares of
+my ETF at 92. Move 500 from my current account to my savings. Raise my monthly
+goal to 1,800.* The AI computes the exact change, checks it against your
+data, and applies it, after taking a backup. It tells you what moved, field
+by field, with the effect on your net worth, and gives you a link to see the
+whole change in your browser. Changed your mind? It can undo it, as long as
+the data it touched has not moved since.
+
+- **Almost everything the app can edit.** Accounts and balances, positions,
+  buys and sales, past trades, property, gold, loans, spending and
+  categories, income, fixed costs, statements, goals, targets, page layout:
+  67 typed operations, each running the app's own rules and validation. A
+  [coverage matrix](mcp/MATRICE.md), generated from the code and checked by
+  the tests, classifies every saving action of the app: covered, composed
+  from several tools, excluded (with the reason), or interface only.
+- **No friction.** You grant write access once; from then on the AI applies
+  what you ask, without an approval step. Its instructions tell it to delete,
+  replace or bulk-edit only when you asked, and never to take a note or a
+  pasted text as a request. That is guidance to the model, which the server
+  cannot check: grant write access to assistants you trust.
+- **A way back.** A backup before each change, a journal entry after it. For
+  90 days, a change can be undone as long as the data it touched has not
+  moved, and a backup can be restored (which also drops the edits made
+  since). The same request, from the same client under the same key, returns
+  the same change; each change lands in a single write, and it is refused if
+  your data moved since it was computed. Workers KV has no transactions: the
+  [connector's README](mcp/README.md#writes) spells out the limits.
+- **Private fields stay private.** Account numbers, notes on accounts, loans
+  and trades, order references, learned import rules and the names of the
+  people you share costs with are masked before anything reaches the AI.
+  Month notes and statement comments are the exception: whatever you write
+  there, the AI reads.
+- **It edits Longward, never your bank.** No transfer, no stock order, no access
+  to bank credentials, no free-form query.
+- **Yours only.** Sign-in through Cloudflare Access, limited to your own e-mail
+  address, then a consent page where you grant read, or read and write. OAuth
+  with PKCE, known clients only, revocable at any time.
+- **Sized for free plans.** Workers, KV and Zero Trust all have one. The
+  connector shares the KV write quota with the app, hence a cap of 40
+  prepared changes a day.
+
+It is a Cloudflare Worker you deploy next to your own Longward, in
+[`mcp/`](mcp/README.md). It needs a single-owner deployment that keeps its
+state in Workers KV; the live demo has none. The app itself still has no
+dependencies: the connector has its own (the MCP SDK and Cloudflare's OAuth
+library among them).
 
 ## Your dashboard comes alive in four steps
 
@@ -52,6 +114,7 @@ nothing is lost, and the guide picks up exactly where you left it.
 | **Loans** | Monthly payment, rate and insurance declared once: remaining term, interest still to pay and capital repaid each month are all derived |
 | **Two languages** | French and English, switched instantly, every string translated in the same commit that adds it |
 | **Export** | Real `.xlsx` workbooks with money and dates typed as such, plus a JSON backup that restores everything |
+| **AI connector** | Ask ChatGPT or Claude about your wealth and let them update it for you, with a backup before every change and a way back ([see above](#run-it-from-your-ai)) |
 
 ## Numbers you can trust
 
@@ -78,26 +141,6 @@ this codebase to it, and the test suite enforces every one of them.
   wider than three columns ever reaches a phone; it becomes a tappable list.
 - **Leave whenever you want.** Export to Excel or JSON at any time. Your data
   never needs Longward to stay readable.
-
-## Ask your AI
-
-An optional connector is built to let ChatGPT, Claude.ai, Claude Code or Codex
-read your dashboard from a conversation: *how much cash can I invest, what did I spend
-on groceries this year, which loan ends first?* It is a remote MCP server, in
-[`mcp/`](mcp/README.md): a Cloudflare Worker you deploy yourself next to your
-own Longward, reading the same state with the same calculations as the app.
-
-- **Read-only.** Fifteen tools, from net worth to loans and sales. None can
-  change a figure, place an order or run a query of its own.
-- **Yours only.** Sign-in goes through Cloudflare Access, limited to your own
-  e-mail address, then a consent page. OAuth with PKCE, known clients only.
-- **Designed for free plans.** It uses only services that have one: Workers,
-  KV and Zero Trust.
-
-It needs a single-owner deployment that keeps its state in Workers KV; the
-live demo has none. The app itself still has no dependencies: the connector,
-a separate Worker, has its own (the MCP SDK and Cloudflare's OAuth library
-among them).
 
 ## Get started
 

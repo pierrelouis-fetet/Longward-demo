@@ -96,9 +96,24 @@ function lireChaine(s) {
 
 const avecFuseau = o => ({ timeZone: FUSEAU, ...(o || {}) });
 
+/* L'HORLOGE FIGEE DES ECRITURES. Un changement se calcule deux fois : pour
+   l'apercu, puis a la validation. Les deux calculs doivent rendre le meme
+   etat, or le store tire ses identifiants de Date.now() et ses valeurs par
+   defaut du jour courant. Pendant `avecHorlogeFigee(t, f)`, Date.now() et
+   `new Date()` rendent `t` : le calcul de la validation rejoue l'instant de
+   l'apercu. `f` est synchrone, et rien d'autre ne tourne dans l'isolat
+   pendant qu'il s'execute ; l'horloge est rendue meme sur une exception. */
+let instantFige = null;
+export function avecHorlogeFigee(t, f) {
+  if (!Number.isFinite(t)) throw new TypeError('instant invalide');
+  const avant = instantFige;
+  instantFige = t;
+  try { return f(); } finally { instantFige = avant; }
+}
 export class DateParis extends DateNative {
+  static now() { return instantFige ?? DateNative.now(); }
   constructor(...args) {
-    if (args.length === 0) super();
+    if (args.length === 0) { if (instantFige === null) super(); else super(instantFige); }
     else if (args.length === 1) {
       const v = args[0];
       if (typeof v === 'string') super(lireChaine(v));

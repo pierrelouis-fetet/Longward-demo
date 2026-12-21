@@ -48,6 +48,8 @@ export function etatFictif() {
         { label: 'Mensualité prêt studio', amount: 450, period: 'mois', provider: 'Banque fictive', shares: {}, creditId: 'd_pret', bienId: 'c_immo' },
       ],
       toReview: [], supplements: [],
+      /* Les cles des regles apprises a l'import sont des libelles bancaires. */
+      reglesImport: { ['PRLV ' + SENTINELLE + '-regle']: 'Divers', 'CB SUPERMARCHE FICTIF': 'Courses' },
       apports: [{ id: 'a1', date: '2026-05-10', libelle: 'Donation fictive', montant: 5000, note: SENTINELLE + '-apport' }],
       expenses: [
         { month: '2026-01-01', v: { Courses: 400, Restaurants: 150, Voyages: 0 }, note: 'Janvier calme' },

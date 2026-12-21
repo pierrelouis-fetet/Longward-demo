@@ -26,7 +26,9 @@ import { lireEtat, ErreurEtat } from './etat.js';
 import { noyauPour, observation, VERSION_SOURCES } from './calculs.js';
 import { aujourdhuiParis } from './fuseau.js';
 
-export const PORTEE_LECTURE = 'longward.lecture';
+import { PORTEE_LECTURE } from './portees.js';
+
+export { PORTEE_LECTURE };
 
 const nombre = x => {
   if (x === null || x === undefined || x === '' || typeof x === 'boolean') return null;

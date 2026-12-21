@@ -8,6 +8,7 @@
   },
   "scripts": {
     "construire": "node scripts/construire-noyau.mjs",
+    "matrice": "node scripts/construire-noyau.mjs && node scripts/matrice.mjs",
     "test": "node scripts/construire-noyau.mjs && node --import ./test/aide/hooks.mjs --test --test-reporter=spec \"test/*.test.mjs\"",
     "dev": "wrangler dev --config wrangler.jsonc",
     "deployer": "npm test && wrangler deploy --config wrangler.jsonc"
