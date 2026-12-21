@@ -52,7 +52,7 @@ suite('SCPI en parts', () => {
     const r = valeursARevoir().filter(x => x.compteId === 'c_scpi' && x.genre === 'estimation');
     eq(r.length, 1, 'vieille d’un an et demi, elle est à revoir');
     vrai(r[0].releve && !r[0].publiee, 'dite « valeur au »');
-    eq(JSON.stringify(r[0].ouvre), JSON.stringify({ action: 'editer-placement', id: 'c_scpi', i: 0 }), 'et elle ouvre sa fenêtre');
+    eq(JSON.stringify(r[0].ouvre), JSON.stringify({ action: 'editer-placement', id: 'c_scpi', i: 0, focus: 'valeur' }), 'et elle ouvre sa fenêtre');
     poser();
     eq(valeursARevoir().filter(x => x.compteId === 'c_scpi' && x.genre === 'estimation').length, 0, 'vérifiée il y a un mois : rien à revoir');
     poser(s => { delete s.comptes.find(c => c.id === 'c_scpi').lignes[0].estimeLe; });

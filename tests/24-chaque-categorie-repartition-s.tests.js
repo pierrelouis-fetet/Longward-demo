@@ -148,6 +148,37 @@ suite('Mettre à jour sans hésiter : le geste et sa validation, ensemble', () =
     eq(credit.ancre, 'credit', 'sur la carte du capital');
   });
 
+  test('une ligne qui ne se date que dans une fenêtre ouvre cette fenêtre, curseur sur la date', () => {
+    Fixture.poser(s => {
+      s.comptes.push({ id: 'c_fnc', etabId: s.comptes[0].etabId, type: 'fondsNonCote', statut: 'ouvert', libelle: 'Fonds fictif',
+        ouvertLe: '2024-01-01', numero: '', notes: '', cash: [],
+        lignes: [{ id: 'l_fnc', libelle: 'Fonds fictif', classe: typeCompte('fondsNonCote').classes[0], valeur: 1000 }] });
+      s.comptes.push({ id: 'c_montre', etabId: s.comptes[0].etabId, type: 'bienValeur', statut: 'ouvert', libelle: 'Montre fictive',
+        ouvertLe: '2024-01-01', numero: '', notes: '', cash: [],
+        lignes: [{ id: 'l_montre', libelle: 'Montre fictive', classe: typeCompte('bienValeur').classes[0], valeur: 3000 }] });
+    });
+    const liste = valeursARevoir();
+    const fnc = liste.find(x => x.compteId === 'c_fnc');
+    vrai(fnc && fnc.date === null && fnc.publiee, 'la VL sans date du fonds est listée');
+    eq(JSON.stringify(fnc.ouvre), JSON.stringify({ action: 'editer-placement', id: 'c_fnc', i: 0, focus: 'estimeLe' }),
+      'elle ouvre la fenêtre du placement, curseur sur la date : sa carte n’a pas de champ de date');
+    vrai(!fnc.releve, 'et se dit comme une VL, pas comme un support relevé');
+    const montre = liste.find(x => x.compteId === 'c_montre');
+    eq(JSON.stringify(montre.ouvre), JSON.stringify({ action: 'editer-placement', id: 'c_montre', i: 0, focus: 'valeur' }),
+      'un bien de valeur ouvre sa fenêtre aussi, curseur sur le montant : « Enregistrer » le date du jour');
+    const studio = liste.find(x => x.compteId === 'c_immo' && x.genre === 'estimation');
+    vrai(studio && !studio.ouvre, 'un bien immobilier garde sa fiche : sa carte « Mettre à jour » porte la date');
+    const credit = liste.find(x => x.genre === 'credit');
+    eq(credit.ouvre.action, 'editer-credit', 'un crédit ouvre sa fenêtre, qui porte toujours « Vérifié le »');
+    vrai(!credit.ouvre.focus, 'curseur sur son premier champ, le capital : un capital changé se date seul');
+    vrai(!!etabById(credit.ouvre.etab) && (etabById(credit.ouvre.etab).dettes || [])[credit.ouvre.i],
+      'avec son établissement et son rang');
+    const s = app();
+    const carte = s.slice(s.indexOf('function carteValeursARevoir'), s.indexOf('function viewAccounts'));
+    vrai(/data-focus="\$\{esc\(x\.ouvre\.focus\)\}"/.test(carte) && /data-etab="\$\{esc\(x\.ouvre\.etab\)\}"/.test(carte),
+      'la carte porte le champ visé et l’établissement');
+  });
+
   test('tout ce qui est frais disparaît ; un solde vieux revient avec sa date, devant les datés', () => {
     Fixture.poser(tout);
     eq(valeursARevoir().length, 0, 'rien à revoir');
@@ -297,8 +328,9 @@ suite('Mettre à jour sans hésiter : le geste et sa validation, ensemble', () =
       'Chaque chiffre tapé est déjà enregistré : « Enregistrer » le confirme et le date du jour, « Annuler » revient au dernier état enregistré.',
       'Les deux chiffres qui bougent : ce que vaut le bien, et ce qu’il reste à rembourser. « Enregistrer » les date du jour, même inchangés.',
       'C’est ici que tu mets à jour le solde.',
-      'Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date. Touche une ligne pour ouvrir le champ.',
-      '{n} valeurs saisies à la main', '{n} valeur saisie à la main'])
+      'Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date.',
+      'Longward ne peut pas mettre à jour seul ces montants. Touche une ligne pour vérifier son montant et le dater.',
+      'Longward ne peut pas mettre à jour seul ce montant. Touche la ligne pour le vérifier et le dater.'])
       vrai(!!I18N.en[k], `« ${k.slice(0, 40)} » a sa traduction`);
   });
 });

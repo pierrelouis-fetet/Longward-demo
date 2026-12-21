@@ -46,7 +46,7 @@ suite('Supports datés d’un contrat', () => {
     const vieux = r.find(x => x.date);
     eq(vieux.date, ilYA(500), 'le support daté de plus d’un an');
     vrai(vieux.releve && !vieux.publiee && vieux.genre === 'estimation', 'dit comme une valeur relevée');
-    eq(JSON.stringify(vieux.ouvre), JSON.stringify({ action: 'editer-placement', id: 'c_av', i: 1 }),
+    eq(JSON.stringify(vieux.ouvre), JSON.stringify({ action: 'editer-placement', id: 'c_av', i: 1, focus: 'estimeLe' }),
       'et vise son propre rang : sur deux supports, c’est le second qui a vieilli');
     eq(vieux.route, '#/compte/c_av', 'la route de la fiche reste');
     eq(vieux.ancre, 'estimation', 'et l’ancre aussi');
@@ -82,7 +82,7 @@ suite('Supports datés d’un contrat', () => {
       'et sa date dit de la corriger si le relevé est plus ancien');
     eq((a.match(/cle: 'estimeLe'/g) || []).length, 2, 'toujours un seul champ de date par fenêtre');
     const carte = a.slice(a.indexOf('function carteValeursARevoir'), a.indexOf('function viewAccounts'));
-    vrai(/\$\{x\.ouvre \? `data-action="\$\{esc\(x\.ouvre\.action\)\}" data-id="\$\{esc\(x\.ouvre\.id\)\}" data-i="\$\{x\.ouvre\.i\}"`/.test(carte),
+    vrai(/\$\{x\.ouvre \? `data-action="\$\{esc\(x\.ouvre\.action\)\}" data-id="\$\{esc\(x\.ouvre\.id\)\}" data-i="\$\{x\.ouvre\.i\}"\$\{x\.ouvre\.focus \? ` data-focus="\$\{esc\(x\.ouvre\.focus\)\}"` : ''\}/.test(carte),
       'une ligne de support ouvre sa fenêtre');
     vrai(/x\.releve \? d \? trad\('valeur au \{d\}'\)|if \(x\.releve\) return d \? trad\('valeur au \{d\}'\)/.test(carte),
       'et dit « valeur au »');
@@ -103,7 +103,7 @@ suite('Supports datés d’un contrat', () => {
                      'valeur au {d}', 'valeur sans date',
                      'celle que donne ton dernier relevé de l’assureur ou du teneur de compte : elle date du jour de ce relevé',
                      'la date de ce relevé : corrige-la s’il est plus ancien qu’aujourd’hui',
-                     'Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date. Touche une ligne pour ouvrir le champ.'])
+                     'Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date.'])
       vrai(!!I18N.en[k], `« ${k.slice(0, 40)} » a sa traduction`);
   });
 });

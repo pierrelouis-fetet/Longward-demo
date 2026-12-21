@@ -8,13 +8,13 @@ L'IA applique elle-même ce que l'utilisateur lui demande, sans page de validati
 
 | Écran de l'app | Action | Outil MCP | Niveau | Tests |
 |---|---|---|---|---|
-| Actifs › « + Ajouter un compte » | Ajouter un compte | `prepare_create_account` | simple | couverture ×3 (2 réussis), scénario |
+| Actifs › « + Ajouter un compte » | Ajouter un compte | `prepare_create_account` | simple | couverture ×4 (3 réussis), scénario |
 | Actifs › comptes archivés › « Restaurer » | Restaurer un compte archivé | `prepare_restore_account` | simple | couverture ×1 (1 réussi) |
 | Actifs › établissement › « Ajouter un crédit » | Ajouter un crédit | `prepare_add_credit` | simple | couverture ×2 (1 réussi) |
 | Actifs › établissement › « Modifier » | Modifier un établissement | `prepare_update_institution` | simple | couverture ×1 (1 réussi) |
 | Actifs › établissement › crédit › « Modifier » | Modifier un crédit | `prepare_update_credit` | simple | couverture ×2 (2 réussis) |
 | Actifs › établissement › crédit › « Supprimer » | Supprimer un crédit | `prepare_delete_credit` | renforcé | couverture ×1 (1 réussi) |
-| Actifs › fiche compte › « Ajouter un placement » | Ajouter un placement à un compte | `prepare_add_holding` | simple | couverture ×1 (1 réussi) |
+| Actifs › fiche compte › « Ajouter un placement » | Ajouter un placement à un compte | `prepare_add_holding` | simple | couverture ×3 (3 réussis) |
 | Actifs › fiche compte › « Archiver » | Archiver un compte | `prepare_archive_account` | simple | couverture ×2 (1 réussi) |
 | Actifs › fiche compte › « Enregistrer » (montants vérifiés) | Confirmer les montants d’un compte | `prepare_confirm_account_values` | simple | couverture ×1 (1 réussi) |
 | Actifs › fiche compte › « Modifier » | Modifier un compte | `prepare_update_account` | simple | couverture ×1 (1 réussi), scénario |

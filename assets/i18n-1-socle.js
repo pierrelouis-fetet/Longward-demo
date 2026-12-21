@@ -939,10 +939,12 @@ const I18N = {
     "Les deux chiffres qui bougent : ce que vaut le bien, et ce qu’il reste à rembourser. « Enregistrer » les date du jour, même inchangés.":
       "The two figures that move: what the property is worth, and what is left to repay. “Save” dates them today, even unchanged.",
     "À mettre à jour": "To update",
-    "{n} valeurs saisies à la main": "{n} values entered by hand",
-    "{n} valeur saisie à la main": "{n} value entered by hand",
-    "Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date. Touche une ligne pour ouvrir le champ.":
-      "Balances, estimates, fund values and outstanding loan balances that are old or undated. Tap a line to open the field.",
+    "Longward ne peut pas mettre à jour seul ces montants. Touche une ligne pour vérifier son montant et le dater.":
+      "Longward can’t update these amounts on its own. Tap a line to check its amount and date it.",
+    "Longward ne peut pas mettre à jour seul ce montant. Touche la ligne pour le vérifier et le dater.":
+      "Longward can’t update this amount on its own. Tap the line to check it and date it.",
+    "Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date.":
+      "Balances, estimates, fund values and outstanding loan balances that are old or undated.",
     "rien de déclaré": "nothing declared",
     "Déclarer des espèces": "Declare cash",
     "Autres pays": "Other countries",

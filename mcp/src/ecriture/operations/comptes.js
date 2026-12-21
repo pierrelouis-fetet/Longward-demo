@@ -39,7 +39,10 @@ const ChampsPlacement = {
   prix_de_revient: Nombre.nullable().optional().describe('montant investi ; null pour l’effacer'),
   date_acquisition: DateOuVide.optional(),
   parts: Nombre.nullable().optional(),
-  estime_le: DateOuVide.optional().describe('date de la valeur ; par défaut la règle de l’app (jour de la saisie, ou date de VL)'),
+  estime_le: DateOuVide.optional().describe('date de la valeur. Par défaut, comme dans l’app : à la création, le jour même pour une valeur qui se date ; '
+    + 'à une modification, le jour même pour une estimation, mais la VL d’un fonds non coté ou la valeur d’un support de contrat '
+    + 'changée sans sa date devient non datée et revient dans « À mettre à jour ». Passe la date que porte la valeur '
+    + '(celle de la VL, du relevé ou de la valorisation affichée) ; si la source n’en montre aucune, demande-la au propriétaire'),
   vl_periode: z.enum(['mois', 'trimestre', 'semestre', 'an']).optional(),
   taux: Nombre.nullable().optional(),
   echeance: DateOuVide.optional(),
@@ -47,6 +50,13 @@ const ChampsPlacement = {
   projet: z.boolean().optional(),
   projet_le: DateOuVide.optional(),
 };
+
+/* A l'ajout, la date de la valeur se pre-remplit du jour, comme le formulaire
+   de l'app (champsPlacement), et seulement pour un type dont la valeur se
+   date : estimee ou detenue en direct, a VL, relevee sur un contrat, au prix
+   de retrait (les predicats `datee` de l'app, lus sur les memes drapeaux). */
+const seDate = t => !!t && !!(t.estimee || t.direct || t.vl || t.melange || t.prixRetrait);
+const avecDateDuJour = (N, t, a) => (a.estime_le === undefined && seDate(t) ? { ...a, estime_le: N.todayISO() } : a);
 
 /* La saisie au format du formulaire de l'app, pour `litPlacement`. Seuls les
    champs fournis y figurent : un champ absent garde sa valeur. */
@@ -138,7 +148,8 @@ export const OPERATIONS_COMPTES = [
       }
       if (placementTiers) {
         exiger(li && li.valeur !== undefined, 'Un placement se crée avec sa ligne initiale et sa valeur (`ligne_initiale`).', 'valeur');
-        const v = saisiePlacement(N, { libelle: li.libelle ?? a.libelle ?? a.nouvel_etablissement, ...li, date_acquisition: ouvertLe });
+        const v = saisiePlacement(N, avecDateDuJour(N, t,
+          { libelle: li.libelle ?? a.libelle ?? a.nouvel_etablissement, ...li, date_acquisition: ouvertLe }));
         lignes.push(N.litPlacement(v, { id: ctx.nouvelId('l'), classe: classeDuBien }, t));
       } else if (bien) {
         exiger(li && li.valeur !== undefined, 'Un bien se crée avec sa valeur (`ligne_initiale.valeur`).', 'valeur');
@@ -476,7 +487,7 @@ export const OPERATIONS_COMPTES = [
       const parDefaut = possibles.find(x => x !== 'liquidites') || possibles[0] || 'nonCote';
       const classe = a.classe || parDefaut;
       exiger(possibles.includes(classe), `Classe impossible sur ce compte. Possibles : ${possibles.join(', ')}.`, 'valeur');
-      const v = saisiePlacement(N, a);
+      const v = saisiePlacement(N, avecDateDuJour(N, t, a));
       c.lignes = c.lignes || [];
       const id = ctx.nouvelId('l');
       c.lignes.push(N.litPlacement(v, { id, classe }, t));

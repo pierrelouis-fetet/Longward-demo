@@ -381,12 +381,16 @@ function famillesDActifs() {
    estimations, des valeurs de supports et des capitaux restant dus qui datent
    ou n'ont pas de date. Les cours n'y sont pas, ils s'actualisent. Chaque
    ligne mene a la fiche ET au champ, par `aller-fiche` avec son ancre et le
-   curseur ; le support d'un contrat ouvre directement sa fenetre (`ouvre`),
-   parce qu'une fiche en porte plusieurs et que l'ancre ne dirait pas lequel.
+   curseur. Une ligne dont le champ n'est que dans une fenetre ouvre cette
+   fenetre (`ouvre`), curseur sur le champ qu'elle vise : la ligne d'un
+   placement autre qu'un bien immobilier, et le credit, dont la fenetre porte
+   toujours "Verifie le".
    "sans date" se lit en toutes lettres, ce n'est pas la meme chose qu'un
-   chiffre vieux. Trois lignes, le
-   reste derriere un bouton qui ne re-rend pas la page (`revoir-tout`), et le
-   depli survit aux rendus suivants le temps de la session. */
+   chiffre vieux. Une phrase visible sous le titre dit pourquoi la carte est
+   la et quoi faire : une bulle derriere le "?" ne se lit qu'en la cherchant.
+   Trois lignes, le reste derriere un bouton qui ne re-rend pas la page
+   (`revoir-tout`), et le depli survit aux rendus suivants le temps de la
+   session. */
 const REVOIR_VISIBLES = 3;
 let revoirToutOuvert = false;
 function carteValeursARevoir() {
@@ -410,13 +414,15 @@ function carteValeursARevoir() {
   const montrer = revoirToutOuvert ? liste.length : REVOIR_VISIBLES;
   return `
   <div class="card revoir${revoirToutOuvert ? ' ouvert' : ''}">
-    <div class="card-head"><h2>${trad('À mettre à jour')}${aide(trad('Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date. Touche une ligne pour ouvrir le champ.'))}</h2>
-      <span class="hint">${trad(liste.length > 1 ? '{n} valeurs saisies à la main' : '{n} valeur saisie à la main')
-        .replace('{n}', liste.length)}</span></div>
+    <div class="card-head"><h2>${trad('À mettre à jour')}${aide(trad('Des soldes, des estimations, des valeurs de supports et des capitaux restant dus qui datent ou n’ont pas de date.'))}</h2></div>
+    <p class="tete-legende">${trad(liste.length > 1
+      ? 'Longward ne peut pas mettre à jour seul ces montants. Touche une ligne pour vérifier son montant et le dater.'
+      : 'Longward ne peut pas mettre à jour seul ce montant. Touche la ligne pour le vérifier et le dater.')}</p>
     <div class="mlist-groupe">
       ${liste.map((x, k) => `
       <button type="button" class="mlist${k >= REVOIR_VISIBLES ? ' revoir-surplus' : ''}"
-              ${x.ouvre ? `data-action="${esc(x.ouvre.action)}" data-id="${esc(x.ouvre.id)}" data-i="${x.ouvre.i}"`
+              ${x.ouvre ? `data-action="${esc(x.ouvre.action)}" data-id="${esc(x.ouvre.id)}" data-i="${x.ouvre.i}"${x.ouvre.focus ? ` data-focus="${esc(x.ouvre.focus)}"` : ''}${
+                  x.ouvre.etab ? ` data-etab="${esc(x.ouvre.etab)}"` : ''}`
                 : `data-action="aller-fiche" data-route="${esc(x.route)}" data-anchor="${esc(x.ancre)}" data-focus="1"`}>
         <span class="ml-nom">${esc(x.nom)}${contexte(x) ? `<span class="sub">${esc(contexte(x))}</span>` : ''}</span>
         <span class="ml-chiffres"><span class="${x.date ? 'muted' : ''}">${phrase(x)}</span></span>

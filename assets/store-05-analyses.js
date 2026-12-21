@@ -2567,12 +2567,15 @@ const SOLDE_VIEUX_JOURS = 31;
    restant du (jamais verifie, ou RAPPEL_CREDIT_MOIS). Les cours n'y sont pas :
    ils s'actualisent, ils ne se ressaisissent pas.
 
-   Chaque entree dit ou aller : `route` mene a la fiche qui porte le champ, et
-   `ancre` a la carte qui le porte dans cette fiche. Un support de contrat porte
-   en plus `ouvre`, la fenetre de sa ligne par son rang. Un capital restant du va
-   sur la fiche du compte qu'il finance quand le lien existe, sur celle de
-   l'etablissement sinon. `date` vaut null quand la valeur n'a pas de date, et
-   c'est un etat a part entiere : "sans date" ne se confond pas avec "vieux".
+   Chaque entree dit ou elle vit : `route` mene a sa fiche, et `ancre` a la
+   carte qui la porte dans cette fiche ; un capital restant du vit sur la fiche
+   du compte qu'il finance quand le lien existe, sur celle de l'etablissement
+   sinon. Quand le champ a corriger n'est que dans une fenetre, l'entree porte
+   en plus `ouvre`, cette fenetre : la ligne d'un placement par son rang (sauf
+   le bien immobilier, dont la carte "Mettre a jour" porte la date), et le
+   credit, dont la fenetre porte toujours "Verifie le".
+   `date` vaut null quand la valeur n'a pas de date, et c'est un etat a part
+   entiere : "sans date" ne se confond pas avec "vieux".
    Les sans date passent devant, une premiere saisie les datera ; les autres
    suivent, du plus ancien au plus recent.
 
@@ -2598,10 +2601,17 @@ function valeursARevoir() {
       /* `publiee` : une VL se date du jour de sa publication, une estimation du
          jour ou on l'a etablie, et la phrase ne les nomme pas pareil. Un
          support releve ouvre sa propre fenetre, par son rang : sur une fiche
-         qui en porte plusieurs, l'ancre seule ne dirait pas lequel a vieilli. */
+         qui en porte plusieurs, l'ancre seule ne dirait pas lequel a vieilli.
+         Toute autre ligne aussi, sauf celle d'un bien immobilier : la carte
+         d'un placement n'a pas de champ de date, et un actif a plusieurs lignes
+         n'a pas d'ancre "estimation". Le curseur va a la date la ou elle ne se
+         pose pas seule (une VL, un support releve, qui datent de leur
+         document) ; ailleurs, "Enregistrer" date du jour, et il va au montant. */
+      const ouvre = { action: 'editer-placement', id: c.id, i,
+                      focus: (t && t.vl) || releve ? 'estimeLe' : 'valeur' };
       out.push({ genre: 'estimation', nom: nomLignePlacement(l, c), compteId: c.id,
                  date: l.estimeLe || null, publiee: !!(t && t.vl),
-                 ...(releve || retrait ? { releve: true, ouvre: { action: 'editer-placement', id: c.id, i } } : {}),
+                 ...(releve || retrait ? { releve: true, ouvre } : t && t.bienImmo ? {} : { ouvre }),
                  route: routeCompte(c), ancre: 'estimation' });
     }
   }
@@ -2612,6 +2622,7 @@ function valeursARevoir() {
     const c = e && dette ? compteFinanceParDette(dette, e) : null;
     out.push({ genre: 'credit', nom: d.libelle, etabId: d.etabId, compteId: c ? c.id : null,
                date: d.verifieLe || null,
+               ouvre: { action: 'editer-credit', id: '', i: d.index, etab: d.etabId },
                route: c ? routeCompte(c) : `#/etab/${encodeURIComponent(d.etabId)}`, ancre: 'credit' });
   }
   return out.sort((a, b) => (a.date ? 1 : 0) - (b.date ? 1 : 0)
