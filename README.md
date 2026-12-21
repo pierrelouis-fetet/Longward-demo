@@ -5,19 +5,20 @@
 <p align="center">Longward is a personal wealth dashboard that answers three questions,<br>
 with numbers you can trust: <b>how much do I have, where does it sit, and where is it going?</b></p>
 
-<p align="center"><b>And you can run it from ChatGPT or Claude.</b> Ask your AI about your wealth,<br>
-hand it a screenshot of your spending, and it updates your dashboard for you.</p>
+<p align="center"><b>🤖 And your AI can run it.</b> Plug the MCP connector into ChatGPT, Claude or Codex:<br>
+ask about your wealth, hand it a screenshot of your spending, and it updates your dashboard for you.</p>
 
 <p align="center">
+  <a href="#run-it-from-your-ai"><img src="https://img.shields.io/badge/MCP-ChatGPT_·_Claude_·_Codex-d97757" alt="MCP connector for ChatGPT, Claude and Codex"></a>
   <a href="https://github.com/pierrelouis-fetet/Longward-demo/actions/workflows/tests.yml"><img src="https://github.com/pierrelouis-fetet/Longward-demo/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="Zero dependencies">
   <img src="https://img.shields.io/badge/build_step-none-brightgreen" alt="No build step">
   <img src="https://img.shields.io/badge/PWA-installable-8A2BE2" alt="Installable PWA">
-  <a href="#run-it-from-your-ai"><img src="https://img.shields.io/badge/MCP-ChatGPT_·_Claude_·_Codex-d97757" alt="MCP connector for ChatGPT, Claude and Codex"></a>
 </p>
 
-<p align="center"><a href="https://longward-demo.pages.dev"><b>Try the live demo</b></a> — fictional data, nothing to install.</p>
+<p align="center"><a href="https://longward-demo.pages.dev"><b>Try the live demo</b></a> — fictional data, nothing to install ·
+<a href="#run-it-from-your-ai"><b>Connect your AI</b></a> — 67 typed tools, a backup before every change.</p>
 
 [![Longward, overview on desktop](docs/desktop-overview.png)](https://longward-demo.pages.dev)
 
@@ -29,9 +30,10 @@ hand it a screenshot of your spending, and it updates your dashboard for you.</p
 
 ## Run it from your AI
 
-Longward comes with an optional **MCP connector**: plug it into ChatGPT,
-Claude.ai, Claude Code or Codex, and your AI works on your dashboard from any
-conversation, on any device.
+Longward comes with an optional **MCP connector** (Model Context Protocol):
+plug it into ChatGPT, Claude.ai, Claude Code or Codex, and your AI works on
+your dashboard from any conversation, on any device. You talk; it reads,
+computes and writes, with the app's own rules.
 
 **Ask.** *How much cash can I invest? What did I spend on groceries this year?
 Which loan ends first? Am I on track for my target allocation?* It reads the
@@ -65,6 +67,9 @@ the data it touched has not moved since.
   the same change; each change lands in a single write, and it is refused if
   your data moved since it was computed. Workers KV has no transactions: the
   [connector's README](mcp/README.md#writes) spells out the limits.
+- **Safe with the app open.** Your phone may still show the version from
+  before the AI's change: it cannot save over it. The server refuses the
+  stale save and hands the app the AI's version, which it takes as is.
 - **Private fields stay private.** Account numbers, notes on accounts, loans
   and trades, order references, learned import rules and the names of the
   people you share costs with are masked before anything reaches the AI.
@@ -84,6 +89,19 @@ It is a Cloudflare Worker you deploy next to your own Longward, in
 state in Workers KV; the live demo has none. The app itself still has no
 dependencies: the connector has its own (the MCP SDK and Cloudflare's OAuth
 library among them).
+
+**Connect it.** Once deployed ([setup](mcp/README.md#set-it-up)), its address
+is `https://longward-mcp.<your-subdomain>.workers.dev/mcp`:
+
+| Client | How |
+|---|---|
+| **ChatGPT** | Settings, Apps and connectors, developer mode on, create, paste the address |
+| **Claude.ai** (web, desktop, mobile) | Settings, Connectors, add a custom connector, paste the address |
+| **Claude Code** | `claude mcp add --transport http longward <address>`, then `/mcp` |
+| **Codex** | `codex mcp add longward --url <address>`, then `codex mcp login longward` |
+
+The first call opens the sign-in: Cloudflare Access, then a consent page
+where you choose read only, or read and write.
 
 ## Your dashboard comes alive in four steps
 
@@ -105,6 +123,7 @@ nothing is lost, and the guide picks up exactly where you left it.
 
 | | |
 |---|---|
+| **AI connector** | Ask ChatGPT or Claude about your wealth and let them update it for you, with a backup before every change and a way back ([see above](#run-it-from-your-ai)) |
 | **Net worth** | Gross and net, every account and loan, sorted into six liquidity tiers, from cash in hand to a property that takes months to sell |
 | **Allocation** | By asset class, by account type, by availability. Targets per class and a rebalancing plan that says exactly what to sell and what to buy |
 | **Markets** | Live quotes for listed positions, day moves, unrealized gains, and a journal of realized sales |
@@ -114,7 +133,6 @@ nothing is lost, and the guide picks up exactly where you left it.
 | **Loans** | Monthly payment, rate and insurance declared once: remaining term, interest still to pay and capital repaid each month are all derived |
 | **Two languages** | French and English, switched instantly, every string translated in the same commit that adds it |
 | **Export** | Real `.xlsx` workbooks with money and dates typed as such, plus a JSON backup that restores everything |
-| **AI connector** | Ask ChatGPT or Claude about your wealth and let them update it for you, with a backup before every change and a way back ([see above](#run-it-from-your-ai)) |
 
 ## Numbers you can trust
 
@@ -146,6 +164,10 @@ this codebase to it, and the test suite enforces every one of them.
 
 **Try it.** The [live demo](https://longward-demo.pages.dev) runs on fictional
 data. Explore every screen, then clear it and start your own.
+
+**Bring your AI.** Deploy Longward with its worker, then the
+[MCP connector](mcp/README.md), and connect ChatGPT, Claude or Codex
+([how](#run-it-from-your-ai)).
 
 Nothing to install: Longward is a web app, and on a phone it can be added to
 the home screen like a native one.

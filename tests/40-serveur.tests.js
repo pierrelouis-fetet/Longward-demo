@@ -284,6 +284,78 @@ suite('Le protocole de l’état sur le serveur : KV', () => {
   });
 });
 
+suite('Le relais du connecteur dans KV', () => {
+  /* Le connecteur MCP ecrit loin d'ici : le lieu du worker de l'app peut lire
+     encore l'ancienne version. Il laisse la version suivante sous `vue:` et
+     `suite:` (voir lireEtatKV). Ici, l'etat reste a P1 comme un cache perime,
+     et les cles du relais disent ce qui est en ligne. */
+  const R1 = 'r1-11111111-1111-4111-8111-111111111111';
+  const avecRelais = ({ vue = true } = {}) => {
+    const WEALTH = kvEtat({ [CLE_ETAT]: corpsEtat(P1) });
+    const suivant = { value: corpsEtat(P2, { note: 'connecteur' }), metadata: { revision: R1 } };
+    WEALTH.m.set(CLE_ETAT + ':suite:' + P1, suivant);
+    WEALTH.m.set(CLE_ETAT + ':rev:' + R1, { value: suivant.value, metadata: { revision: R1, base: P1 } });
+    if (vue) WEALTH.m.set(CLE_ETAT + ':vue:' + P1, suivant);
+    return WEALTH;
+  };
+
+  test('vue muette : qui a déjà la version du connecteur la retrouve, en lecture comme en écriture', async () => {
+    const { handleState } = InternesServeur();
+    const WEALTH = avecRelais({ vue: false });
+    const nue = await handleState(requeteEtat('GET'), { WEALTH }, null, true);
+    eq(nue.headers.get('X-Longward-Revision'), P1, 'sans rien dire, le lieu rend ce qu’il voit');
+    const g = await handleState(requeteEtat('GET', '?connu=' + R1), { WEALTH }, null, true);
+    eq(g.headers.get('X-Longward-Revision'), R1, 'qui dit avoir la version du connecteur la retrouve');
+    eq(JSON.parse(await g.text()).note, 'connecteur', 'corps compris');
+    const p = await handleState(requeteEtat('PUT', '?proto=2&base=' + R1, corpsEtat(P3)), { WEALTH }, null, true);
+    eq(p.status, 200, 'et peut écrire dessus : il n’est pas en retard, c’est le lieu');
+    eq(JSON.parse(WEALTH.m.get(CLE_ETAT).value).meta.savedAt, P3, 'écrit');
+    const W2 = avecRelais({ vue: false });
+    const inconnu = await handleState(requeteEtat('PUT', '?proto=2&base=r1-inconnu', corpsEtat(P3)), { WEALTH: W2 }, null, true);
+    eq(inconnu.status, 409, 'une base inconnue reste refusée');
+  });
+
+  test('la lecture suit la vue et rend la version du connecteur', async () => {
+    const { handleState } = InternesServeur();
+    const g = await handleState(requeteEtat('GET'), { WEALTH: avecRelais() }, null, true);
+    eq(g.headers.get('X-Longward-Revision'), R1, 'la révision du connecteur');
+    eq(JSON.parse(await g.text()).note, 'connecteur', 'et son corps');
+  });
+
+  test('une écriture sur la base remplacée est refusée, et la suite jointe, même vue muette', async () => {
+    const { handleState } = InternesServeur();
+    for (const vue of [true, false]) {
+      const WEALTH = avecRelais({ vue });
+      const p = await handleState(requeteEtat('PUT', '?proto=2&base=' + P1, corpsEtat(P3)), { WEALTH }, null, true);
+      eq(p.status, 409, `vue ${vue ? 'visible' : 'muette'} : refus`);
+      const d = await p.json();
+      eq(d.remoteRevision, R1, 'avec la révision du connecteur');
+      eq(d.suite && d.suite.revision, R1, 'et sa version jointe');
+      eq(JSON.parse(d.suite.texte).note, 'connecteur', 'corps compris');
+      eq(JSON.parse(WEALTH.m.get(CLE_ETAT).value).meta.savedAt, P1, 'rien n’est écrit');
+    }
+  });
+
+  test('sur la version du connecteur, l’écriture passe ; imposer passe outre', async () => {
+    const { handleState } = InternesServeur();
+    const WEALTH = avecRelais();
+    const p = await handleState(requeteEtat('PUT', '?proto=2&base=' + R1, corpsEtat(P3)), { WEALTH }, null, true);
+    eq(p.status, 200, 'la base déclarée est la version en ligne');
+    eq(JSON.parse(WEALTH.m.get(CLE_ETAT).value).meta.savedAt, P3, 'écrite');
+    const W2 = avecRelais({ vue: false });
+    const f = await handleState(requeteEtat('PUT', '?proto=2&force=1', corpsEtat(P3)), { WEALTH: W2 }, null, true);
+    eq(f.status, 200, 'imposer ignore le relais, comme toute base');
+  });
+
+  test('un refus ordinaire ne joint rien', async () => {
+    const { handleState } = InternesServeur();
+    const WEALTH = kvEtat({ [CLE_ETAT]: corpsEtat(P2) });
+    const p = await handleState(requeteEtat('PUT', '?proto=2&base=' + P1, corpsEtat(P3)), { WEALTH }, null, true);
+    eq(p.status, 409, 'une base ancienne');
+    eq((await p.json()).suite, undefined, 'sans pièce jointe');
+  });
+});
+
 suite('Le protocole de l’état sur le serveur : D1', () => {
   test('deux écritures sur la même base : une seule passe', async () => {
     const { servirEtatD1, SQL_ETAT } = InternesServeur();

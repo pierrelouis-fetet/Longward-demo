@@ -16,7 +16,21 @@
    une version que l'app a deja remplacee ailleurs, le temps que les caches
    expirent (la doc Cloudflare parle de 60 secondes ou plus, sans borne
    garantie). Chaque reponse dit donc la date d'enregistrement et la revision
-   observees. */
+   observees.
+
+   LE RELAIS. Le connecteur tourne la ou se trouve l'assistant, souvent loin
+   de l'appareil du proprietaire : le worker de l'app, la-bas, peut lire
+   encore une minute l'ancienne version et laisser l'app ecrire dessus. Apres
+   chaque ecriture de R sur une base B, le connecteur laisse donc trois cles
+   neuves (detail dans `_worker.js`, avant `suivreRelais`) : `<cle>:vue:<B>`,
+   que chaque lecture suit (ici comme dans `_worker.js`), `<cle>:suite:<B>`,
+   que seule une ecriture sur la base B consulte, juste avant d'ecrire, et
+   `<cle>:rev:<R>`, qui dit la base de R. KV garde aussi en cache l'absence
+   d'une cle : la vue peut rester muette un moment ; la suite n'est lue qu'au
+   moment d'ecrire sur B, et le connecteur la lit puis l'ecrit dans la meme
+   requete, au meme lieu, ou une ecriture remplace ce que le cache gardait.
+   Les trois expirent apres un jour : passe ce delai, les caches ont rattrape
+   l'etat. */
 
 export const PROTO_ETAT = '2';
 export const MAX_OCTETS = 2 * 1024 * 1024;
@@ -56,13 +70,63 @@ export async function revisionDe(texte, metadata) {
   return metadata?.revision || dateDeCorps(texte) || await empreinteAncienne(texte);
 }
 
+export const SAUTS_RELAIS = 8;
+export const DUREE_RELAIS = 24 * 3600;
+export const cleVue = (cle, revision) => `${cle}:vue:${revision}`;
+export const cleSuite = (cle, revision) => `${cle}:suite:${revision}`;
+export const cleRev = (cle, revision) => `${cle}:rev:${revision}`;
+
+/* Pose le relais de l'ecriture de `revision` (corps `texte`) sur `base` :
+   la suite, la vue, puis `rev:` en dernier, et seulement si les deux
+   premieres sont posees ; `rev:` presente veut donc dire relais complet. Ne
+   leve jamais : rend vrai si les trois cles sont posees. */
+export async function poserRelais(env, base, texte, revision) {
+  const cle = cleEtat(env);
+  const cles = [[cleSuite(cle, base), { revision }], [cleVue(cle, base), { revision }], [cleRev(cle, revision), { revision, base }]];
+  for (const [c, metadata] of cles) {
+    try { await env.WEALTH.put(c, texte, { expirationTtl: DUREE_RELAIS, metadata }); }
+    catch { return false; }
+  }
+  return true;
+}
+
+/* Le relais d'une ecriture deja faite, s'il manque : `rev:` dit s'il est
+   complet. Il se repose si l'etat porte cette revision. Si ce lieu ne voit
+   encore que la base, le corps manque : 'incomplet', une finalisation
+   suivante reessaiera. Ne leve jamais : rend 'present', 'pose', 'incomplet'
+   ou 'depasse' (l'etat porte une autre revision, plus recente). */
+export async function assurerRelais(env, base, revision) {
+  try {
+    const cle = cleEtat(env);
+    const r = await env.WEALTH.getWithMetadata(cleRev(cle, revision), { type: 'text', cacheTtl: CACHE_LECTURE });
+    if (typeof r?.value === 'string' && r.value && r.metadata?.base === base) return 'present';
+    const lu = await lireEnPlace(env, cle);
+    if (lu && lu.revision === base) return 'incomplet';
+    if (!lu || lu.revision !== revision) return 'depasse';
+    return (await poserRelais(env, base, lu.texte, revision)) ? 'pose' : 'incomplet';
+  } catch { return 'incomplet'; }
+}
+
+/* La valeur en place et sa revision, relais suivi. Rend null si l'etat est
+   absent ou vide. */
+async function lireEnPlace(env, cle) {
+  const { value, metadata } = await env.WEALTH.getWithMetadata(cle, { type: 'text', cacheTtl: CACHE_LECTURE });
+  if (value === null || value === undefined || value === '') return null;
+  let e = { texte: value, revision: await revisionDe(value, metadata) };
+  for (let i = 0; i < SAUTS_RELAIS; i++) {
+    const v = await env.WEALTH.getWithMetadata(cleVue(cle, e.revision), { type: 'text', cacheTtl: CACHE_LECTURE });
+    if (typeof v?.value !== 'string' || !v.value || !v.metadata?.revision) break;
+    e = { texte: v.value, revision: v.metadata.revision };
+  }
+  return e;
+}
+
 /* Lit l'etat. Rend { texte, etat, revision, octets } ou leve ErreurEtat. */
 export async function lireEtat(env) {
   const cle = cleEtat(env);
-  const { value, metadata } = await env.WEALTH.getWithMetadata(cle, { type: 'text', cacheTtl: CACHE_LECTURE });
-  if (value === null || value === undefined || value === '') {
-    throw new ErreurEtat('absent', 'Aucun état Longward en ligne.');
-  }
+  const enPlace = await lireEnPlace(env, cle);
+  if (!enPlace) throw new ErreurEtat('absent', 'Aucun état Longward en ligne.');
+  const value = enPlace.texte;
   if (octets(value) > MAX_OCTETS) throw new ErreurEtat('volume', 'L’état en ligne dépasse la taille attendue.');
   let etat;
   try { etat = JSON.parse(value); }
@@ -70,14 +134,15 @@ export async function lireEtat(env) {
   if (!etat || typeof etat !== 'object' || Array.isArray(etat)) {
     throw new ErreurEtat('format', 'L’état en ligne n’a pas le format attendu.');
   }
-  return { texte: value, etat, revision: await revisionDe(value, metadata), octets: octets(value) };
+  return { texte: value, etat, revision: enPlace.revision, octets: octets(value) };
 }
 
 /* Ecrit l'etat si la revision en place est encore `revisionAttendue`, comme
-   `ecrireEtatKV` dans `_worker.js` : relecture, comparaison, ecriture avec un
-   nouveau jeton de revision (tire d'avance par l'appelant s'il doit le
-   noter avant d'ecrire). Leve ErreurEtat('conflit') si un autre
-   enregistrement est passe entre-temps. Rend la nouvelle revision. */
+   `ecrireEtatKV` dans `_worker.js` : relecture, comparaison, suite de la base,
+   ecriture avec un nouveau jeton de revision (tire d'avance par l'appelant
+   s'il doit le noter avant d'ecrire), puis le relais. Leve
+   ErreurEtat('conflit') si un autre enregistrement est passe entre-temps.
+   Rend la nouvelle revision. */
 export const nouvelleRevision = () => 'r1-' + crypto.randomUUID();
 export async function ecrireEtat(env, texte, revisionAttendue, revision = nouvelleRevision()) {
   const cle = cleEtat(env);
@@ -85,10 +150,18 @@ export async function ecrireEtat(env, texte, revisionAttendue, revision = nouvel
   let etat;
   try { etat = JSON.parse(texte); } catch { throw new ErreurEtat('format', 'L’état produit est illisible.'); }
   if (!etat || !Array.isArray(etat.positions) || !Array.isArray(etat.monthly)) throw new ErreurEtat('format', 'L’état produit n’a pas le format attendu.');
-  const { value, metadata } = await env.WEALTH.getWithMetadata(cle, { type: 'text', cacheTtl: CACHE_LECTURE });
-  const actuelle = value === null || value === undefined || value === '' ? null : await revisionDe(value, metadata);
+  const actuelle = (await lireEnPlace(env, cle))?.revision ?? null;
   if (actuelle !== revisionAttendue) throw new ErreurEtat('conflit', 'Les données ont changé depuis leur lecture.');
   if (typeof revision !== 'string' || !/^r1-[0-9a-f-]{36}$/.test(revision)) throw new ErreurEtat('format', 'Révision invalide.');
+  const suite = await env.WEALTH.getWithMetadata(cleSuite(cle, revisionAttendue), { type: 'text', cacheTtl: CACHE_LECTURE });
+  if (typeof suite?.value === 'string' && suite.value && suite.metadata?.revision !== revision) {
+    throw new ErreurEtat('conflit', 'Les données ont changé depuis leur lecture.');
+  }
   await env.WEALTH.put(cle, texte, { metadata: { revision } });
+  /* Le relais apres l'etat, jamais avant : une suite posee pour une ecriture
+     qui n'a pas eu lieu ferait passer une version jamais enregistree pour la
+     version en ligne. Un relais manque n'annule pas l'ecriture faite : la
+     finalisation du changement le repose (assurerRelais). */
+  await poserRelais(env, revisionAttendue, texte, revision);
   return revision;
 }

@@ -399,25 +399,90 @@ function lireCorpsEtat(body) {
 const refusDeConflit = (avant, incoming, base) => json({
   error: 'conflit', remoteSavedAt: avant ? dateDeCorps(avant.texte) : null,
   remoteRevision: avant ? avant.revision : null,
-  localSavedAt: incoming?.meta?.savedAt || null, base: base || null, raison: 'version non lue' }, 409);
+  localSavedAt: incoming?.meta?.savedAt || null, base: base || null, raison: 'version non lue',
+  ...(avant?.relais ? { suite: { texte: avant.texte, revision: avant.revision } } : {}) }, 409);
 
 async function empreinteAncienne(texte) {
   const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte)));
   return 'kv-' + [...b].slice(0, 16).map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
-async function lireEtatKV(env, key) {
+/* LE RELAIS DU CONNECTEUR. Une lecture KV peut rendre, une minute ou plus,
+   la version que ce lieu du reseau a deja en cache, alors qu'une ecriture
+   faite ailleurs l'a remplacee : c'est le cas du connecteur MCP, qui tourne la
+   ou se trouve l'assistant. Sans rien de plus, l'application compare sa base a
+   cette version perimee, la trouve egale, et ecrase ce que le connecteur
+   vient d'enregistrer.
+
+   Le connecteur laisse donc, apres chaque ecriture de R sur une base B, trois
+   cles neuves, pour un jour :
+   - `<cle>:vue:<B>`, la version qui suit B (corps, revision R), que chaque
+     lecture suit ;
+   - `<cle>:suite:<B>`, la meme, que seule l'ecriture sur la base B consulte,
+     juste avant d'ecrire ;
+   - `<cle>:rev:<R>`, R elle-meme et sa base B, pour reconnaitre un appareil
+     qui a deja R quand ce lieu ne voit encore que B.
+   KV garde aussi en cache l'ABSENCE d'une cle. La vue, lue souvent, peut
+   rester muette un moment : elle ne sert qu'a voir plus tot. La suite n'est
+   lue qu'au moment d'ecrire sur B, donc en general une fois en ce lieu, et
+   rend ce qui est en ligne. `rev:<R>` est ecrite en dernier, et parfois
+   plus tard, quand le connecteur repose un relais manque : son absence en
+   cache peut alors faire passer, une trentaine de secondes, un appareil qui
+   a deja R pour un appareil en retard. Il recoit un refus, rien n'est
+   ecrase. L'application n'ecrit pas de relais : ses ecritures sont
+   frequentes et le quota d'ecritures compte. */
+const SAUTS_RELAIS = 8;
+const CACHE_RELAIS = 30;
+const cleVue = (key, revision) => `${key}:vue:${revision}`;
+const cleSuite = (key, revision) => `${key}:suite:${revision}`;
+const cleRev = (key, revision) => `${key}:rev:${revision}`;
+
+async function suivreRelais(env, key, e) {
+  for (let i = 0; i < SAUTS_RELAIS; i++) {
+    const v = await env.WEALTH.getWithMetadata(cleVue(key, e.revision), { cacheTtl: CACHE_RELAIS });
+    if (typeof v?.value !== 'string' || !v.value || !v.metadata?.revision) break;
+    e = { texte: v.value, revision: v.metadata.revision, relais: true };
+  }
+  return e;
+}
+
+/* L'appareil dit la version qu'il a (`connu`). Si ce lieu ne voit qu'une
+   version anterieure, la chaine des `rev:` remonte de la sienne a celle-ci :
+   l'appareil n'est pas en retard, c'est le lieu. On repart alors de sa
+   version, sans jamais lire la suite d'une version qui n'en a peut-etre pas. */
+async function rattraperConnu(env, key, e, connu) {
+  if (!e || !connu || connu === e.revision) return e;
+  let r = connu, sienne = null;
+  for (let i = 0; i < SAUTS_RELAIS; i++) {
+    const v = await env.WEALTH.getWithMetadata(cleRev(key, r), { cacheTtl: CACHE_RELAIS });
+    if (typeof v?.value !== 'string' || !v.value || v.metadata?.revision !== r || !v.metadata?.base) return e;
+    if (!sienne) sienne = { texte: v.value, revision: r, relais: true };
+    if (v.metadata.base === e.revision) return suivreRelais(env, key, sienne);
+    r = v.metadata.base;
+  }
+  return e;
+}
+
+async function lireEtatKV(env, key, connu = null) {
   const { value, metadata } = await env.WEALTH.getWithMetadata(key);
   if (value === null || value === undefined) return null;
-  return { texte: value,
-           revision: metadata?.revision || dateDeCorps(value) || await empreinteAncienne(value) };
+  const e = await suivreRelais(env, key, { texte: value,
+    revision: metadata?.revision || dateDeCorps(value) || await empreinteAncienne(value) });
+  return rattraperConnu(env, key, e, connu);
 }
 
 async function ecrireEtatKV(env, key, body, incoming, params) {
   const force = params.get('force') === '1';
   const base = params.get('base');
-  const avant = await lireEtatKV(env, key);
+  const avant = await lireEtatKV(env, key, force ? null : base);
   if (!force && avant && base !== avant.revision) return refusDeConflit(avant, incoming, base);
+  if (!force && avant) {
+    const s = await env.WEALTH.getWithMetadata(cleSuite(key, base), { cacheTtl: CACHE_RELAIS });
+    if (typeof s?.value === 'string' && s.value && s.metadata?.revision) {
+      return refusDeConflit(await suivreRelais(env, key, { texte: s.value, revision: s.metadata.revision, relais: true }),
+                            incoming, base);
+    }
+  }
   if (avant) {
     try {
       const vAvant = versionDeSchema(JSON.parse(avant.texte));
@@ -559,7 +624,7 @@ async function handleState(request, env, email, identifie) {
   if (!identifie) return json({ error: 'identité requise' }, 403);
   const key = keyFor(email);
   if (request.method === 'GET') {
-    const e = await lireEtatKV(env, key);
+    const e = await lireEtatKV(env, key, new URL(request.url).searchParams.get('connu'));
     return e ? reponseEtat(e.texte, e.revision) : new Response(null, { status: 204 });
   }
   const params = new URL(request.url).searchParams;

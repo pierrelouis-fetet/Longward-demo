@@ -673,7 +673,7 @@ suite('La synchronisation ne se déclare pas alignée sans l’être', () => {
 
   test('le repère ne se pose que sur une égalité vraie', () => {
     const src = sourceSync();
-    const init = src.match(/async function init\(\)[\s\S]*?\n  \}/);
+    const init = src.match(/async function init\([^)]*\)[\s\S]*?\n  \}/);
     vrai(init, 'init() doit être trouvable');
     vrai(!/\n\s*if \(localAt\) markSynced\(localAt\);/.test(init[0]),
       'le repère était posé dès que l’état local existait, sans le comparer au '
@@ -1408,7 +1408,7 @@ suite('Une estampille fraîche ne prouve aucun contenu frais', () => {
        entier. Le repere est efface, l'ecriture part sans base, et c'est le
        serveur qui n'insere que s'il n'y a toujours rien. */
     const src = lireSource('assets/cloudsync.js');
-    vrai(/if \(!remote\) \{ markSynced\(''\); markSyncedRev\(''\); return \{ available: true, empty: true/.test(src),
+    vrai(/if \(!remote\) \{ markSynced\(''\); markSyncedRev\(''\); lastPayload = null; return \{ available: true, empty: true/.test(src),
       'init() efface le repère avant d’annoncer un cloud vide');
     const app = lireSource('assets/app.js').replace(/\/\*[\s\S]*?\*\//g, '');
     vrai(/cloud\.empty\) \{\s*Store\.leverSuspension\(\);\s*await CloudSync\.push\(\);/.test(app),

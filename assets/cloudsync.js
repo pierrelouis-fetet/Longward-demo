@@ -128,8 +128,13 @@ const CloudSync = (() => {
     return available;
   }
 
+  /* La lecture dit la version qu'on a : un lieu du reseau qui ne voit
+     encore qu'une version que le connecteur a remplacee rend alors la notre,
+     au lieu de nous ramener en arriere (voir `rattraperConnu()` dans
+     `_worker.js`). */
   async function pull() {
-    const r = await fetch('/api/state', {
+    const connu = lastSyncedRev();
+    const r = await fetch('/api/state' + (connu ? '?connu=' + encodeURIComponent(connu) : ''), {
       cache: 'no-store', headers: { 'X-Longward-User': userId || '' },
     });
     if (r.status === 204) return null;
@@ -141,6 +146,17 @@ const CloudSync = (() => {
     if (!r.ok) throw new Error(`lecture impossible (HTTP ${r.status})`);
     const texte = await r.text();
     return { donnees: JSON.parse(texte), texte, revision: r.headers.get('X-Longward-Revision') || '' };
+  }
+
+  /* La version jointe a un refus. Quand le serveur sait qu'une ecriture du
+     connecteur a remplace notre base, il la joint au 409 : la lecture qui
+     suivrait pourrait encore rendre l'ancienne, le temps que le cache du lieu
+     expire. Meme forme que `pull()`, ou null. */
+  function versionJointe(d) {
+    const s = d && d.suite;
+    if (!s || typeof s.texte !== 'string' || !s.revision) return null;
+    try { return { donnees: JSON.parse(s.texte), texte: s.texte, revision: s.revision }; }
+    catch (e) { return null; }
   }
 
   /* Un seul envoi en vol a la fois.
@@ -156,6 +172,7 @@ const CloudSync = (() => {
      puisque `push()` relit `Store.state` a chaque tour. */
   let enVol = null;
   let aRejouer = false;
+  let envoisLances = 0;
   const RETRY_DELAY = 15000;
   let reessaiArme = false;
 
@@ -182,6 +199,7 @@ const CloudSync = (() => {
 
     const envoyeAt = Store.state?.meta?.savedAt;
 
+    envoisLances++;
     status.pushing = true;
     try {
       /* La version qu'on a lue part avec l'ecriture : le serveur n'accepte que si
@@ -316,18 +334,29 @@ const CloudSync = (() => {
     return remoteAt === syncedAt ? 'envoyer' : 'conflit';
   }
 
-  async function init() {
+  /* `depasse` : la relecture du retour (`relireAuRetour`) passe une garde, qui
+     dit si un envoi ou une saisie a eu lieu pendant la lecture. La reponse ne
+     decrit alors plus l'etat d'ici : elle ne se compare a rien et ne pose
+     aucun repere. Sur ce chemin, une lecture qui echoue n'est pas un envoi
+     refuse : elle ne se note pas comme une erreur, et une lecture qui aboutit
+     efface celle qui restait d'avant, puisque rien n'attend ici. */
+  async function init(depasse = null) {
     if (!probed && !(await probe())) return { available: false };
     if (!available) return { available: false };
     let lu = null;
     try { lu = await pull(); }
     catch (e) {
-      status.error = e.message;
       if (e.bascule || enBascule) {
+        status.error = e.message;
         enBascule = true;
         return { available: true, bascule: true, attente: e.attente || 30 };
       }
+      if (!depasse) status.error = e.message;
       return { available: true, error: e.message };
+    }
+    if (depasse) {
+      if (depasse()) return { available: true, depasse: true };
+      status.error = null;
     }
     enBascule = false;
     const remote = lu ? lu.donnees : null;
@@ -339,7 +368,9 @@ const CloudSync = (() => {
        sans base, et c'est le serveur qui arbitre -- il n'insere que s'il n'y a
        toujours rien. Un `force` ici supprimerait cet arbitrage : si ce 204 est
        une fausse lecture, il ecraserait un patrimoine entier sans un mot. */
-    if (!remote) { markSynced(''); markSyncedRev(''); return { available: true, empty: true, user }; }
+    /* `lastPayload` s'efface aussi : sur une page deja ouverte, il porte le
+       dernier corps envoye, et l'envoi qui suit se croirait inutile. */
+    if (!remote) { markSynced(''); markSyncedRev(''); lastPayload = null; return { available: true, empty: true, user }; }
 
     if (Store.envoiSuspendu) {
       lastPayload = JSON.stringify(remote);
@@ -446,9 +477,41 @@ const CloudSync = (() => {
     return beacons.length || !aJour() ? push() : null;
   }
 
+  /* LE RETOUR SUR LA PAGE RELIT AUSSI CE QUI A BOUGE AILLEURS.
+
+     Une application installee sur telephone n'est presque jamais rechargee :
+     elle est gelee en arriere-plan, puis restauree telle quelle. Sans cette
+     relecture, ce qu'un autre appareil ou le connecteur MCP a ecrit pendant ce
+     temps n'apparait qu'a la prochaine ouverture a froid, alors que le site,
+     rouvert, le montre deja.
+
+     La relecture n'a lieu que si rien n'attend ici : ce qui reste a envoyer
+     passe par `reprendre()`, qui sait lire un refus. Elle rejoue `init()`, le
+     meme arbitrage qu'au demarrage, et rend son verdict a l'application, qui
+     l'applique comme au chargement. Un envoi ou une saisie pendant la lecture
+     la rend caduque (`depasse`) : la reponse peut decrire une version d'avant
+     cet envoi, et l'adopter remettrait l'ancien etat a l'ecran et l'ancienne
+     revision comme base. Une lecture coute peu, mais les retours
+     se suivent (un `visibilitychange` puis un `pageshow`, ou deux allers-retours
+     rapides) : une seule relecture en vol, et au plus une toutes les quinze
+     secondes. */
+  const RELECTURE_MIN = 15000;
+  let derniereRelecture = -Infinity;
+  let relectureEnVol = null;
+  function relireAuRetour(maintenant = Date.now()) {
+    if (!available || enBascule || enVol || relectureEnVol) return null;
+    if (beacons.length || !aJour()) return null;
+    if (maintenant - derniereRelecture < RELECTURE_MIN) return null;
+    derniereRelecture = maintenant;
+    const envois = envoisLances, corps = corpsLocal();
+    const depasse = () => !!enVol || beacons.length > 0 || envoisLances !== envois || corpsLocal() !== corps;
+    relectureEnVol = init(depasse).finally(() => { relectureEnVol = null; });
+    return relectureEnVol;
+  }
+
   return {
-    init, pull, push, schedulePush, probe, flushOnUnload, reprendre, setOnChange,
-    setOnConflit, noterVersionLue, arbitrer,
+    init, pull, push, schedulePush, probe, flushOnUnload, reprendre, relireAuRetour, setOnChange,
+    setOnConflit, noterVersionLue, arbitrer, versionJointe,
     isAvailable: () => available,
     enBascule: () => enBascule,
     aJour,

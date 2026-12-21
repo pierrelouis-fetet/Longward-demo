@@ -26,7 +26,7 @@ const BacASable = (() => {
     const s = { corps: initial ? JSON.stringify(initial) : null,
                 revision: initial ? (initial.meta?.savedAt || '') : '', n: 0,
                 puts: 0, refus: 0, anciens: 0, panne: false, lecturesEnPanne: 0, bascule: 0,
-                retenir: false, retenus: [] };
+                retenir: false, retenus: [], lectureLente: false, lecturesLentes: [] };
     s.poser = etat => { s.corps = JSON.stringify(etat); s.revision = 'r-ailleurs-' + (++s.n); };
     s.ecrire = (url, corps) => {
       const p = new URL(url, 'http://local').searchParams;
@@ -52,7 +52,11 @@ const BacASable = (() => {
       if ((init.method || 'GET') === 'GET') {
         if (s.lecturesEnPanne > 0) { s.lecturesEnPanne--; throw new Error('lecture coupee'); }
         if (s.bascule > 0) { s.bascule--; return reponse(503, { error: 'bascule en cours', bascule: true, attente: 1 }); }
-        return s.corps ? reponse(200, s.corps, { 'X-Longward-Revision': s.revision }) : reponse(204, null);
+        /* `lectureLente` : le serveur a repondu, mais la reponse arrive tard --
+           ce qu'elle porte est l'etat au moment de la lecture. */
+        const corps = s.corps, revision = s.revision;
+        if (s.lectureLente) await new Promise(r => s.lecturesLentes.push(r));
+        return corps ? reponse(200, corps, { 'X-Longward-Revision': revision }) : reponse(204, null);
       }
       if (s.retenir) await new Promise(r => s.retenus.push(r));
       const r = s.ecrire(url, init.body);
@@ -692,6 +696,137 @@ suite('Un état local illisible n’est plus écrasé', () => {
 /* --- Le change d'une devise de cours ----------------------------------------
    `quotes.js` dans le bac a sable : un faux `fetch` repond par symbole, et
    `Store.save` est un temoin. Les positions sont celles du fixture. */
+/* Une application installee sur telephone est gelee puis restauree, jamais
+   rechargee : au retour, ce qu'un autre appareil ou le connecteur MCP a ecrit
+   doit se relire, par le meme arbitrage qu'au demarrage. */
+suite('Le retour sur l’application relit ce qui a bougé ailleurs', () => {
+  test('un autre appareil a écrit : le retour rend sa version, à prendre', async () => {
+    const { srv, cs } = await appareilAligne();
+    srv.poser(etatSync(T2, { positions: [{ id: 'ailleurs' }] }));
+    const r = await cs.relireAuRetour(100000);
+    vrai(r && r.adopted, 'la version en ligne est à prendre, sans question');
+    eq(r.data.positions[0].id, 'ailleurs', 'et c’est bien celle écrite ailleurs');
+    eq(r.revision, srv.revision, 'avec sa révision, base du prochain envoi');
+    eq(srv.puts, 0, 'la relecture n’écrit rien');
+  });
+
+  test('même date, autre corps : le retour le voit aussi', async () => {
+    const { srv, cs } = await appareilAligne();
+    srv.poser(etatSync(T1, { positions: [{ id: 'derive' }] }));
+    const r = await cs.relireAuRetour(100000);
+    vrai(r && r.adopted, 'un corps changé sans changer la date se prend aussi');
+    eq(r.data.positions[0].id, 'derive', 'et c’est le corps en ligne');
+  });
+
+  test('rien n’a bougé : le retour ne prend rien et n’écrit rien', async () => {
+    const { srv, cs } = await appareilAligne();
+    const r = await cs.relireAuRetour(100000);
+    vrai(r && !r.adopted && !r.newer && !r.aEnvoyer, 'aucun verdict à appliquer');
+    eq(srv.puts, 0, 'aucune écriture');
+    vrai(cs.aJour(), 'et l’appareil reste aligné');
+  });
+
+  test('une saisie attend ici : pas de relecture par-dessus', async () => {
+    const { srv, store, cs } = await appareilAligne();
+    srv.poser(etatSync(T2, { positions: [{ id: 'ailleurs' }] }));
+    store.state = etatSync(T3, { positions: [{ id: 'saisie' }] });
+    eq(cs.relireAuRetour(100000), null, 'ce qui attend passe par reprendre(), qui sait lire un refus');
+  });
+
+  test('une relecture à la fois, au plus une toutes les quinze secondes', async () => {
+    const { srv, cs } = await appareilAligne();
+    srv.lectureLente = true;
+    const p = cs.relireAuRetour(100000);
+    vrai(!!p, 'le premier retour relit');
+    eq(cs.relireAuRetour(120000), null, 'un second retour pendant la lecture n’en lance pas une autre, même passé le délai');
+    srv.lectureLente = false;
+    srv.lecturesLentes.splice(0).forEach(r => r());
+    await p;
+    srv.poser(etatSync(T1, { positions: [{ id: 'temoin' }] }));
+    eq(cs.relireAuRetour(110000), null, 'le délai compte depuis la relecture précédente');
+    srv.poser(etatSync(T2, { positions: [{ id: 'ailleurs' }] }));
+    const r = await cs.relireAuRetour(115000);
+    vrai(r && r.adopted, 'quinze secondes après, la relecture repart et voit le changement');
+  });
+
+  test('un envoi pendant la lecture : la réponse, d’avant lui, ne s’applique pas', async () => {
+    const { srv, store, cs } = await appareilAligne();
+    srv.lectureLente = true;
+    const p = cs.relireAuRetour(100000);
+    await calme();
+    /* Un cours rafraichi pendant la lecture : meme date, autre corps, envoye
+       et accepte avant que la reponse de la lecture n'arrive. */
+    store.state = etatSync(T1, { quotes: { lastRun: 'frais' } });
+    const envoi = await cs.push();
+    vrai(envoi && envoi.ok, 'l’envoi passe');
+    srv.lectureLente = false;
+    srv.lecturesLentes.splice(0).forEach(r => r());
+    const r = await p;
+    vrai(r && r.depasse && !r.adopted && !r.newer, 'la réponse d’avant l’envoi ne s’adopte pas');
+    vrai(cs.aJour(), 'les repères restent ceux de l’envoi');
+    store.state = etatSync(T2, { quotes: { lastRun: 'frais' }, positions: [{ id: 'saisie' }] });
+    const suite = await cs.push();
+    vrai(suite && suite.ok, 'la saisie suivante part sur la bonne base');
+    eq(cs.status().conflict, null, 'sans conflit contre soi-même');
+  });
+
+  test('une saisie pendant la lecture : rien ne s’applique, la saisie partira', async () => {
+    const { srv, store, cs } = await appareilAligne();
+    srv.lectureLente = true;
+    const p = cs.relireAuRetour(100000);
+    await calme();
+    store.state = etatSync(T2, { positions: [{ id: 'saisie' }] });
+    srv.lectureLente = false;
+    srv.lecturesLentes.splice(0).forEach(r => r());
+    const r = await p;
+    vrai(r && r.depasse, 'la lecture est caduque');
+    const envoi = await cs.push();
+    vrai(envoi && envoi.ok, 'et la saisie part normalement');
+  });
+
+  test('hors ligne au retour : la lecture manquée n’est pas un envoi refusé', async () => {
+    const { srv, cs } = await appareilAligne();
+    srv.lecturesEnPanne = 1;
+    const r = await cs.relireAuRetour(100000);
+    vrai(r && r.error, 'la lecture échoue');
+    eq(cs.status().error, null, 'aucune erreur annoncée');
+  });
+
+  test('une lecture du retour qui aboutit efface l’erreur laissée par l’ouverture', async () => {
+    const { srv, st, store } = await appareilAligne();
+    /* L'application rouverte hors ligne : meme stockage, meme etat, et la
+       lecture du demarrage echoue. */
+    const cs = BacASable.charger({ srv, st, store });
+    srv.lecturesEnPanne = 1;
+    await cs.init();
+    vrai(!!cs.status().error, 'l’ouverture hors ligne laisse une erreur');
+    vrai(cs.aJour(), 'mais rien n’attend ici');
+    const r = await cs.relireAuRetour(100000);
+    vrai(r && !r.error, 'le réseau revenu, la relecture aboutit');
+    eq(cs.status().error, null, 'et l’erreur s’efface');
+  });
+
+  test('le cloud vidé pendant que la page est ouverte : l’état d’ici repart', async () => {
+    const { srv, cs } = await appareilAligne();
+    srv.corps = null;
+    const r = await cs.relireAuRetour(100000);
+    vrai(r && r.empty, 'rien en ligne');
+    const envoi = await cs.push();
+    vrai(envoi && envoi.ok, 'l’envoi ne se croit pas inutile');
+    eq(srv.puts, 1, 'l’état d’ici est de nouveau en ligne');
+  });
+
+  test('l’application applique le verdict du retour comme au chargement', () => {
+    const src = lireSource('assets/app.js');
+    vrai(/if \(CloudSync\.reprendre\(\)\) return;\s*const relue = CloudSync\.relireAuRetour\(\);/.test(src),
+      'au retour : envoyer ce qui attend, sinon relire');
+    vrai(/await brancherCloud\(await relue\)/.test(src), 'le verdict passe par brancherCloud, comme au chargement');
+    vrai(/if \(document\.hidden\) CloudSync\.flushOnUnload\(\);\s*else revenir\(\);/.test(src),
+      'le retour au premier plan relit');
+    vrai(/if \(e\.persisted\) revenir\(\);/.test(src), 'la page restaurée du cache aussi');
+  });
+});
+
 suite('Un cours qui change de devise prend son propre change', () => {
   function chargerQuotes(repondre) {
     const appels = [];
@@ -789,6 +924,36 @@ suite('Un cours qui change de devise prend son propre change', () => {
     eq(etf().fx, 1.17, 'son taux n’est pas réutilisé');
     vrai(r.changes.some(c => c.symbol === 'IWDA' && c.error), 'et elle le dit');
     Fixture.poser();
+  });
+});
+
+
+suite('Le relais du connecteur, côté application', () => {
+  /* Le serveur reconnait un appareil qui a deja la version ecrite par le
+     connecteur MCP, quand son lieu du reseau ne voit encore que l'ancienne :
+     la lecture dit donc la version qu'on a. */
+  test('la lecture dit la version qu’on a', async () => {
+    const srv = BacASable.serveur(etatSync(T1));
+    const urls = [];
+    const f = srv.fetch;
+    srv.fetch = (url, init) => { urls.push(url); return f(url, init); };
+    const cs = BacASable.charger({ srv, st: BacASable.stockage(), store: { state: etatSync(T1) } });
+    await cs.init();
+    eq(urls.filter(u => u.startsWith('/api/state'))[0], '/api/state', 'au premier contact, aucune révision connue');
+    await cs.pull();
+    eq(urls.at(-1), '/api/state?connu=' + encodeURIComponent(T1), 'ensuite, la révision lue part avec la lecture');
+  });
+
+  test('la version jointe à un refus se lit telle quelle', async () => {
+    const { cs } = await appareilAligne();
+    const texte = JSON.stringify(etatSync(T3, { note: 'du connecteur' }));
+    const lu = cs.versionJointe({ error: 'conflit', suite: { texte, revision: 'r1-connecteur' } });
+    eq(lu.revision, 'r1-connecteur', 'sa révision');
+    eq(lu.texte, texte, 'son texte exact');
+    eq(lu.donnees.note, 'du connecteur', 'ses données');
+    eq(cs.versionJointe({ error: 'conflit', remoteRevision: 'r1-autre' }), null, 'un refus ordinaire ne joint rien');
+    eq(cs.versionJointe({ suite: { texte: '{pas du json', revision: 'r1-x' } }), null, 'une pièce illisible est ignorée');
+    eq(cs.versionJointe({ suite: { texte } }), null, 'une pièce sans révision aussi');
   });
 });
 

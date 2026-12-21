@@ -87,6 +87,39 @@ async function valider(b, id, client = 'client-test') {
   return statut(b.apercu, id);
 }
 
+/* --- le relais (etat.js) ----------------------------------------------- */
+
+test('relais : chaque clé s’écrit une fois ; manquée à l’écriture, la finalisation la repose', async () => {
+  const b = banc();
+  const v = await b.preparer('prepare_set_cash_balance', { compte_id: 'c_courant', affectation: 'courant', montant: 3200, idempotency_key: 'relais-0001' });
+  await valider(b, v.change_id);
+  const rev = b.revision();
+  const cles = [`${CLE}:suite:r1-fictif`, `${CLE}:vue:r1-fictif`, `${CLE}:rev:${rev}`];
+  for (const c of cles) assert.equal(b.kv.ecritures().filter(o => o.cle === c).length, 1, c);
+
+  const b2 = banc();
+  const put = b2.kv.put;
+  const ratees = new Set();
+  b2.kv.put = async (cle, ...r) => {
+    if (/:(vue|suite|rev):/.test(cle) && !ratees.has(cle)) { ratees.add(cle); throw new Error('KV en panne'); }
+    return put(cle, ...r);
+  };
+  const v2 = await b2.preparer('prepare_set_cash_balance', { compte_id: 'c_courant', affectation: 'courant', montant: 3200, idempotency_key: 'relais-0002' });
+  await valider(b2, v2.change_id);
+  /* La suite manque a l'ecriture, la vue a la finalisation, rev: a la
+     premiere lecture du statut (qui finalise a nouveau) ; la seconde le
+     complete. Tant que rev: manque, le relais se reprend. */
+  assert.equal(b2.kv.donnees.get(`${CLE}:rev:${b2.revision()}`), undefined, 'pas de rev: sur un relais incomplet');
+  await b2.preparer('get_change_status', { change_id: v2.change_id });
+  await b2.preparer('get_change_status', { change_id: v2.change_id });
+  assert.equal(ratees.size, 3, 'chaque clé a manqué une fois');
+  const rev2 = b2.revision();
+  for (const c of [`${CLE}:suite:r1-fictif`, `${CLE}:vue:r1-fictif`, `${CLE}:rev:${rev2}`]) {
+    assert.equal(b2.kv.donnees.get(c)?.metadata?.revision, rev2, c);
+  }
+  assert.equal(b2.kv.donnees.get(`${CLE}:rev:${rev2}`).metadata.base, 'r1-fictif');
+});
+
 /* --- les scenarios demandes ------------------------------------------- */
 
 test('correction d’un solde : aperçu sans écriture, puis validation, sauvegarde, journal, équivalence app/MCP', async () => {

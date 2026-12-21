@@ -66,9 +66,14 @@ const ECRITURE_APPLICATION = /^mcp:(changement|journal|applique|tentative|lignee
 export function gardeEtat(kv, cleEtat, mode = 'lecture') {
   const refuser = quoi => { throw new ErreurGarde('kv_etat_' + quoi); };
   const sauvegarde = cle => typeof cle === 'string' && cle.startsWith(cleEtat + ':backup:mcp:');
-  const lisible = cle => cle === cleEtat || (mode !== 'lecture' && (LECTURE_CONNECTEUR.test(cle) || sauvegarde(cle) || cle === CLE_SUSPENSION));
+  /* Le relais (etat.js) : la vue se lit partout ou l'etat se lit ; la suite
+     et `rev:` ne se lisent, et le relais ne s'ecrit, qu'a l'application. */
+  const relais = (cle, sorte) => typeof cle === 'string' && cle.startsWith(`${cleEtat}:${sorte}:`) && cle.length > cleEtat.length + sorte.length + 2;
+  const lisible = cle => cle === cleEtat || relais(cle, 'vue')
+    || (mode === 'application' && (relais(cle, 'suite') || relais(cle, 'rev')))
+    || (mode !== 'lecture' && (LECTURE_CONNECTEUR.test(cle) || sauvegarde(cle) || cle === CLE_SUSPENSION));
   const inscriptible = cle => (mode === 'apercu' && ECRITURE_APERCU.test(cle))
-    || (mode === 'application' && (cle === cleEtat || sauvegarde(cle) || ECRITURE_APPLICATION.test(cle) || cle === CLE_SUSPENSION));
+    || (mode === 'application' && (cle === cleEtat || sauvegarde(cle) || relais(cle, 'vue') || relais(cle, 'suite') || relais(cle, 'rev') || ECRITURE_APPLICATION.test(cle) || cle === CLE_SUSPENSION));
   return {
     getWithMetadata: (cle, ...r) => (lisible(cle) ? kv.getWithMetadata(cle, ...r) : refuser('lecture')),
     get: (cle, ...r) => (lisible(cle) ? kv.get(cle, ...r) : refuser('lecture')),

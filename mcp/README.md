@@ -150,10 +150,36 @@ the model; the server does not check them.
 
 **Atomicity.** A change is applied in a single write of the state: all or
 nothing. Between the revision check and the write, a save from the app can
-slip in (a few milliseconds), and a read can return a version some tens of
-seconds old; the app has the same limit for its own saves. The backup taken
-before each write brings back the state the connector read; a save from the
-app made after that read and overwritten by the connector is not in it.
+slip in (a few milliseconds). The backup taken before each write brings back
+the state the connector read; a save from the app made after that read and
+overwritten by the connector is not in it.
+
+**The relay: your phone cannot undo the AI.** A KV read is cached where it
+is served, for a minute or more: the app's Worker, near your phone, can
+still see the version from before the AI's change, while the connector runs
+near the AI. Without more, a phone left on that version would save over the
+change. So after each write of R on a base B, the connector leaves three
+keys, kept a day:
+- `<key>:vue:<B>`, the version after B, which every read follows (here and
+  in the app's Worker);
+- `<key>:suite:<B>`, the same, read only by a write on base B, right before
+  writing, so that a cached absence cannot hide it;
+- `<key>:rev:<R>`, R and its base, to recognise a device that already has R
+  while its location still sees B.
+
+The app's Worker then refuses a save made on the replaced version and
+attaches the AI's latest version to the refusal, which the app takes as is;
+the app's reads say which version it has (`?connu=`), so a lagging location
+cannot send it back. The relay is written all or nothing (`rev:` last), and
+finishing a change writes it again if it is missing. The app writes no
+relay, to spare the write quota.
+
+What the relay does not cover: the connector writing on a version the app
+replaced elsewhere less than 30 s ago; a save from the app that fails and is
+retried within 30 s after the connector wrote on the same base (likewise an
+application of the connector that fails at one location, followed within
+30 s at the same location by another on the same base); and the few
+milliseconds between the check and the write.
 
 **One write per second.** KV refuses two writes of the same key less than a
 second apart (error 429). The connector retries once after 1.1 s.
@@ -161,7 +187,7 @@ second apart (error 429). The connector retries once after 1.1 s.
 **Quota.** At most 40 previews a day, Paris time (`mcp:quota:<day>`, an
 approximate counter: KV has no atomic increment); a refusal does not count,
 nor does a cancellation, and a failure right after the count can use one
-unit without a stored preview. An applied change costs about ten KV writes,
+unit without a stored preview. An applied change costs about a dozen KV writes,
 counted for the whole account (1,000 a day on the free plan): an AI stuck in
 a loop must not stop the app from saving.
 
@@ -279,12 +305,13 @@ use.
   to 1 ms of CPU on a laptop; that is only an indication, measure yours on
   Workers. These free plans are the sizing target, within the limits shared
   with the app: the connector's KV writes (OAuth tokens: a few per sign-in
-  and per hourly refresh; about ten per applied change) share the free
+  and per hourly refresh; about a dozen per applied change) share the free
   quota of 1,000 writes a day with it, hence the limit of 40 previews a
   day.
 - KV may return a version the app has just replaced, until its caches expire
   (60 seconds or more). Every read tool answer says `revision` and
-  `enregistre_le`.
+  `enregistre_le`. The other way round, the relay (see Writes) keeps the app
+  from saving over what the connector has just written.
 - The consent transaction is read, then deleted: two operations, not one
   atomic one. While KV propagates, the same consent could in theory be
   replayed from another point of the network; that would also take the

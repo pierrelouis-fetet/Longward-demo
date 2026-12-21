@@ -1848,7 +1848,7 @@ partieChargee('assets/app-11-fenetre-apercu.js');
 
   CloudSync.setOnConflit(async d => {
     try {
-      const lu = await CloudSync.pull();
+      const lu = CloudSync.versionJointe(d) || await CloudSync.pull();
       if (lu) {
         await prendreVersionEnLigne(lu.donnees,
           lu.donnees?.meta?.savedAt || d.remoteSavedAt,
@@ -1880,14 +1880,23 @@ partieChargee('assets/app-11-fenetre-apercu.js');
        `flushOnUnload` ne fait rien quand le corps n'a pas change, donc le double
        appel est sans effet. */
     if (cloud.available) {
+      /* Au retour : envoyer ce qui attend ici, sinon relire ce qui a bouge
+         ailleurs, et l'appliquer comme au chargement (`brancherCloud`). */
+      const revenir = async () => {
+        if (CloudSync.reprendre()) return;
+        const relue = CloudSync.relireAuRetour();
+        if (!relue) return;
+        try { await brancherCloud(await relue); }
+        catch (e) { console.warn('Synchro cloud indisponible', e); }
+      };
       window.addEventListener('pagehide', () => CloudSync.flushOnUnload());
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) CloudSync.flushOnUnload();
-        else CloudSync.reprendre();
+        else revenir();
       });
       /* Une page restauree du cache d'arriere-plan ne repasse pas toujours par
          `visibilitychange` : `pageshow` persiste couvre ce retour-la. */
-      window.addEventListener('pageshow', e => { if (e.persisted) CloudSync.reprendre(); });
+      window.addEventListener('pageshow', e => { if (e.persisted) revenir(); });
       window.addEventListener('online', () => CloudSync.push());
     }
   } catch (e) { console.warn('Synchro cloud indisponible', e); }

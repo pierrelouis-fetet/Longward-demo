@@ -25,7 +25,8 @@
    rangees dans le meme namespace que l'etat, sous des cles a part, avec une
    duree de vie. Le journal du Worker (journal.js) n'en garde que la nature. */
 
-import { lireEtat, ecrireEtat, cleEtat, ErreurEtat } from '../etat.js';
+import { lireEtat, ecrireEtat, cleEtat, ErreurEtat, assurerRelais } from '../etat.js';
+import { journaliser } from '../journal.js';
 import { noyauPour, jsonCanonique } from '../calculs.js';
 import { avecHorlogeFigee, aujourdhuiParis } from '../fuseau.js';
 import { differences, ancrerTableaux, appliquerInverse, copieJson, libelleChemin, generique } from './diff.js';
@@ -795,6 +796,13 @@ async function finaliser(env, rec, marqueur, resultat) {
       if (deja.revision !== cible) return autre();
       m = deja;
     }
+  }
+  /* Le relais de l'ecriture (etat.js), s'il manque : une ecriture dont le
+     relais n'est pas pose peut encore etre ecrasee par l'app pendant que le
+     lieu de son appareil ne la voit pas. */
+  if (m.revisionAvant && m.revision) {
+    const relais = await assurerRelais(env, m.revisionAvant, m.revision);
+    if (relais === 'pose' || relais === 'incomplet') journaliser('relais_' + relais, {});
   }
   const { aReparer, ...base } = rec;
   const r = { ...base, statut: 'applique', appliqueLe: m.at, revisionAvant: m.revisionAvant, revisionApres: m.revision,

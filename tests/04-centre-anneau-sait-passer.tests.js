@@ -1960,11 +1960,14 @@ suite('Synchronisation : c’est toujours la version en ligne', () => {
 
   test('une écriture refusée va chercher ce qui est en ligne', () => {
     /* Un refus veut dire qu'un autre appareil a enregistre depuis. Le corps du
-       409 ne porte que des dates, pas les donnees : il faut donc les lire. */
+       409 ne porte que des dates, sauf quand le connecteur MCP a ecrit sur
+       notre base : il joint alors sa version, que la lecture pourrait encore
+       ignorer. Sinon, il faut lire. */
     const app = lireSource('assets/app.js');
     const i = app.indexOf('CloudSync.setOnConflit(');
     const bloc = app.slice(i, app.indexOf('\n  });', i));
-    vrai(/await CloudSync\.pull\(\)/.test(bloc), 'elle lit la version en ligne');
+    vrai(/const lu = CloudSync\.versionJointe\(d\) \|\| await CloudSync\.pull\(\);/.test(bloc),
+      'elle prend la version jointe au refus, sinon lit la version en ligne');
     vrai(/prendreVersionEnLigne\(lu\.donnees,/.test(bloc) && /lu\.revision\);/.test(bloc), 'et la prend, avec sa révision');
     /* Le repli, qui compte autant : hors ligne, une lecture n'aboutit pas, et
        c'est justement le cas courant quand une ecriture vient d'echouer. */
