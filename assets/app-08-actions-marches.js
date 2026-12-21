@@ -9,7 +9,32 @@ Object.assign(ACTIONS, {
     const v = String(btn.dataset.range ?? btn.dataset.year ?? btn.value ?? '');
     if (v !== 'all' && !estAnnee(v)) return;
     salesRange = v;
+    JOURNAUX.ventes.titre = null;
     render();
+  },
+  'sales-account'(sel) {
+    choisirCompteJournalVentes(sel.value === '*' ? null : sel.value);
+    document.querySelector('[data-action-change="sales-account"]')?.focus({ preventScroll: true });
+  },
+  'ventes-compte'(btn) {
+    journalDeroule = true;
+    choisirCompteJournalVentes(btn.dataset.i);
+    ouvrirOperationsVentes();
+  },
+  'ventes-retour-comptes'() {
+    choisirCompteJournalVentes(null);
+    const titre = $('#titreVentesParCompte') || document.querySelector('[data-action-change="sales-account"]');
+    titre?.focus({ preventScroll: true });
+    titre?.scrollIntoView({ block: 'center' });
+  },
+  'ventes-titre'(btn) {
+    JOURNAUX.ventes.titre = { cle: btn.dataset.titre, nom: btn.dataset.nom };
+    ouvrirOperationsVentes();
+  },
+  'ventes-titre-effacer'() {
+    JOURNAUX.ventes.titre = null;
+    remplirJournal('ventes');
+    $('#pliVentes summary')?.focus();
   },
   async 'del-sale'(btn) {
     const i = +btn.dataset.i;
@@ -249,16 +274,37 @@ Object.assign(ACTIONS, {
     JOURNAUX[cle].requete = '';
     const champ = document.querySelector(`.journal-filtre-champ[data-journal="${cle}"]`);
     if (champ) { champ.value = ''; champ.focus({ preventScroll: true }); JOURNAUX.focus = cle; }
+    if (cle === 'ventes') {
+      JOURNAUX.ventes.titre = null;
+      actualiserBilanVentes();
+    }
     remplirJournal(cle);
+  },
+  async 'rattacher-vente'(btn) {
+    const vente = Store.state.sales?.[+btn.dataset.i];
+    if (!vente?.declaree) return;
+    const compte = suggererCompteVente(vente);
+    if (!compte || !await askConfirm(trad('Rattacher cette vente à {compte} ?').replace('{compte}', () => libelleCompteJournal(compte)),
+      { ok: 'Rattacher', danger: false })) return;
+    if (!Store.state.sales?.includes(vente) || suggererCompteVente(vente)?.id !== compte.id) return;
+    Store.addBackup('avant rattachement d’une vente');
+    renseignerVenteJournal(vente, { compteJournal: compte.id });
+    Store.save(); render();
+    openApercu('vente', Store.state.sales.indexOf(vente));
+    toast(trad('Compte rattaché à la vente'));
   },
 
   async 'edit-sale'(btn) {
     const i = +btn.dataset.i;
     const v = Store.state.sales?.[i];
     if (!v) return;
-    const dev = v.currency || 'EUR';
+    const dev = deviseVenteOrigine(v);
     /* Une operation de creance : memes champs, ses mots (`lectureReglement`). */
     const creance = estReglementCreance(v);
+    const resultat = resultatJournalVente(v);
+    const perimetre = venteDuJournalMarches(v, comptesVentesParId()) ? 'marches' : 'actifs';
+    const avecDevise = saisie => !!String(saisie.deviseOrigine || '').trim()
+      && String(saisie.deviseOrigine).trim().toUpperCase() !== deviseBase();
     const saisi = await askForm({
       titre: trad(creance ? 'Modifier l’opération' : 'Modifier la vente'),
       sous: v.declaree ? trad('déclarée, pour mémoire') : `${fmtDate(v.date)} · ${esc(v.name)}`,
@@ -269,34 +315,73 @@ Object.assign(ACTIONS, {
                              : 'elle décide de la période où la vente compte, donc de la barre où elle apparaît') },
         { cle: 'name', label: 'Nom', type: 'texte', valeur: v.name, max: NOM_LIGNE_MAX },
         ...(v.declaree ? [
-          { cle: 'gross', label: trad('Produit encaissé ({dev})'), type: 'nombre', valeur: num(v.gross) },
+          { cle: 'compteJournal', label: 'Compte', type: 'liste', valeur: compteJournalDeVente(v),
+            options: choixCompteVente(perimetre), aide: trad('Le rattachement ne modifie que le journal.') },
+          { cle: 'gross', label: trad('Produit encaissé ({dev})'), type: 'nombre', valeur: v.gross ?? '' },
           { cle: 'realised', label: trad('Plus ou moins-value réalisée ({dev})'), type: 'nombre',
-            valeur: num(v.realised),
+            valeur: v.realised ?? '', genre: 'signe',
             aide: trad('le prix de revient s’en déduit : produit moins plus-value') },
+          { cle: 'realisedBasis', label: 'Base du résultat saisi', type: 'liste',
+            valeur: v.realisedBasis || 'inconnu', options: BASES_RESULTAT_VENTE.map(base => [base, libelleBaseVente(base)]) },
+          { cle: 'deviseOrigine', label: 'Devise d’origine (code ISO)', type: 'texte', max: 3,
+            valeur: dev === deviseBase() ? '' : dev, exemple: 'USD',
+            aide: trad('Le produit et le résultat saisis restent en euros.') },
+          { cle: 'grossOriginal', label: 'Montant en devise d’origine', type: 'nombre',
+            valeur: v.grossOriginal ?? '', montreSi: avecDevise },
+          { cle: 'fxSell', label: 'Taux de change à la vente', type: 'nombre', genre: 'change',
+            valeur: dev === deviseBase() ? '' : v.fxSell ?? '', montreSi: avecDevise,
+            aide: trad('1 unité de devise = ce montant en euros') },
+          { cle: 'fxDate', label: 'Date du change', type: 'date', valeur: v.fxDate || '', montreSi: avecDevise },
+          { cle: 'fxSource', label: 'Source du change', type: 'texte', max: 120, valeur: v.fxSource || '', montreSi: avecDevise },
         ] : [
           { cle: 'lecture_montants', label: trad('Montants'), lecture: true,
-            valeur: creance ? lectureReglement(v) : (num(v.qty) ? `${num(v.qty)} × ${fmtCur(v.price, dev)} = ` : '')
-              /* Un resultat inconnu se dit tel : `fmtSigned(null)` ecrirait +0. */
-              + `${fmtEUR(num(v.gross))}, ${resultatVente(v).fiable ? fmtSigned(v.realised) : trad('non calculable')}`,
+            valeur: creance ? lectureReglement(v) : [
+              num(v.qty) && montantVenteConnu(v.price) !== null ? `${num(v.qty)} × ${fmtCur(v.price, dev)}` : '',
+              montantVenteConnu(v.gross) !== null ? fmtEUR(v.gross) : '',
+              resultat.fiable ? `${montantResultatVente(resultat.montant)} (${libelleBaseVente(resultat.base)})`
+                : trad('non calculable'),
+            ].filter(Boolean).join(' · '),
             aide: creance ? trad(v.cashAccount ? AIDE_EDITION_CREANCE : AIDE_EDITION_CREANCE_HORS) : v.typeActif === 'bien'
               ? trad('ils ont soldé ses crédits et archivé le bien le jour de la vente. Pour les corriger : '
                 + 'annuler cette vente, puis la ressaisir')
               : trad('ils ont crédité un compte et réduit une ligne le jour de la vente. Pour les '
               + 'corriger : annuler cette vente, puis la ressaisir, ce qui remet le cash et les titres d’aplomb') },
         ]),
+        ...(creance ? [] : [
+          { cle: 'feesEUR', label: 'Frais de cette exécution ({dev})', type: 'nombre', valeur: v.feesEUR ?? '',
+            aide: trad('Laisse vide si tu ne connais pas les frais en euros. Un zéro saisi confirme qu’il n’y en a pas.') },
+          { cle: 'orderId', label: 'Identifiant d’ordre', type: 'texte', valeur: v.orderId || '', max: 100,
+            aide: trad('Renseigne le même identifiant sur les exécutions d’un même ordre.') },
+        ]),
         { cle: 'note', label: 'Note', type: 'texte', valeur: v.note || '' },
       ],
+      valide: valeurs => {
+        if (v.declaree && avecDevise(valeurs)) {
+          const devise = valeurs.deviseOrigine.trim().toUpperCase();
+          if (!/^[A-Z]{3}$/.test(devise)) return trad('Indique le code à trois lettres de la devise.');
+          const taux = montantVenteConnu(valeurs.fxSell);
+          if (taux !== null && !(taux > 0)) return trad('Indique le taux de change de la vente.');
+          if (taux !== null && (taux !== changeVenteEnregistre(v) || devise !== dev) &&
+              !valeurs.fxDate && !String(valeurs.fxSource || '').trim())
+            return trad('Indique la date ou la source du change.');
+        }
+        if (!v.declaree || (montantVenteConnu(valeurs.gross) === montantVenteConnu(v.gross)
+            && montantVenteConnu(valeurs.realised) === montantVenteConnu(v.realised))) return null;
+        return verifierDeclaration(valeurs);
+      },
     });
-    if (!saisi) return;
+    if (!saisi || !Store.state.sales?.includes(v)) return;
     Store.addBackup('avant modification d’une vente');
     v.date = saisi.date || v.date;
     v.name = String(saisi.name || '').trim() || v.name;
     v.note = saisi.note || '';
-    if (v.declaree) {
+    if (v.declaree && (montantVenteConnu(saisi.gross) !== montantVenteConnu(v.gross)
+        || montantVenteConnu(saisi.realised) !== montantVenteConnu(v.realised))) {
       v.gross = round2(num(saisi.gross));
       v.realised = round2(num(saisi.realised));
       v.invested = round2(v.gross - v.realised);
     }
+    if (!creance) renseignerVenteJournal(v, saisi);
     Store.save(); render();
     toast(trad(creance ? 'Opération modifiée' : 'Vente modifiée'));
   },
@@ -399,6 +484,22 @@ Object.assign(ACTIONS, {
     }
   },
 });
+
+function choisirCompteJournalVentes(compte) {
+  salesAccount = compte;
+  JOURNAUX.ventes.titre = null;
+  render();
+}
+
+function ouvrirOperationsVentes() {
+  const journal = $('#pliVentes');
+  if (!journal) return;
+  journal.open = true;
+  remplirJournal('ventes');
+  const resume = journal.querySelector('summary');
+  resume?.focus({ preventScroll: true });
+  resume?.scrollIntoView({ block: 'center' });
+}
 
 async function annulerVenteDeBien(i, v) {
   const ou = v.cashAccount ? (compteById(v.cashAccount) && nomCompteV2(compteById(v.cashAccount))) || trad('le cash') : null;

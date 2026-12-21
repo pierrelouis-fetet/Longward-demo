@@ -636,7 +636,21 @@ function viewAccounts() {
         </button>
       </div>
     </section>`;
-  })()}`;
+  })()}
+  ${carteJournalActifs()}`;
+}
+
+let journalActifsDeroule = false;
+function carteJournalActifs() {
+  const j = journalVentes({ perimetre: 'actifs' });
+  if (!j.lignes.length) return '';
+  return `<div class="card" data-anchor="cessions-actifs">
+    <div class="card-head"><h2>${trad('Cessions et remboursements')}</h2></div>
+    <details class="data-view pli-journal" id="pliCessionsActifs" ${journalActifsDeroule ? 'open' : ''}>
+      <summary><span class="pli-compte">${trad('Opérations détaillées')}</span></summary>
+      <div class="liste-principale"></div>
+    </details>
+  </div>`;
 }
 
 /* --- les comptes qui ne comptent plus -----------------------------------
@@ -718,6 +732,17 @@ function viewComptesArchives() {
 }
 
 function mountAccounts() {
+  const journal = $('#pliCessionsActifs');
+  if (journal) {
+    const afficher = () => {
+      journalActifsDeroule = journal.open;
+      if (!journal.open) return;
+      const j = journalVentes({ perimetre: 'actifs' });
+      journal.querySelector('.liste-principale').innerHTML = j.lignes.map(lignesJournalVentes(j)).join('');
+    };
+    journal.ontoggle = afficher;
+    afficher();
+  }
   const cherche = $('#chercheCompte');
   if (cherche) {
     cherche.addEventListener('input', () => {

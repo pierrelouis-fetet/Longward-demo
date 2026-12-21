@@ -49,7 +49,7 @@ function ligneInsight(i, p, precedent, destinationsVues) {
   const cta = p.cta && !(destinationsVues || []).includes(destinationInsight(p))
     && !renvoiVersCarteMasquee(p) ? p.cta : null;
   return `
-      <li class="retenir-item">
+      <li class="retenir-item"${['wealth_pace_shift', 'liquidity_runway_shift'].includes(i.id) ? ' data-indicateur' : ''}>
         ${!oeil ? '' : `<span class="retenir-oeil">${trad(oeil)}</span>`}
         <b class="retenir-titre">${esc(typeof p.titre === 'function'
           ? p.titre(i.params) : trad(p.titre))}</b>
@@ -128,7 +128,7 @@ function viewOverview() {
       </div>
     </div>`;
 
-  /* --- LA COURBE DU VIDE DE DROITE --------------------------------------
+  /* --- LA COURBE DE LA VARIATION ----------------------------------------
 
      Cette courbe ne double pas la carte Evolution du patrimoine, deux cents
      pixels plus bas. Elle part du releve que `variationAn()` a retenu, celui
@@ -143,14 +143,19 @@ function viewOverview() {
      (`courbeAnTracable`) : le releve de la variation et la photo du jour font
      deja une vraie lecture. Aucun mois manquant n'est comble.
 
-     Elle ne porte ni chiffre permanent, ni axe, ni plage, ni selection de
-     periode : ce qui s'y ajoute est une infobulle au doigt, qui dit ce qu'on
+     Elle porte les dates aux extremites, sans graduation ni choix de
+     periode : l'infobulle au doigt dit ce qu'on
      avait a ce moment-la sans quitter l'apercu. Le trace reste `aria-hidden` :
      le montant, la variation et la periode sont ecrits en toutes lettres trois
      lignes plus haut, et l'onglet Historique donne l'acces detaille. */
   const pointsHero = varAn ? pointsAn(varAn.depuis, evoNet) : [];
   const blocSpark = !courbeAnTracable(pointsHero) ? ''
-    : `<div class="hero-spark" id="heroSpark"></div>`;
+    : `<div class="hero-graphique">
+      <div class="hero-spark" id="heroSpark"></div>
+      <div class="hero-dates" aria-hidden="true">
+        <span>${esc(pointsHero[0].label)}</span><span>${trad('Aujourd’hui')}</span>
+      </div>
+    </div>`;
 
   const moisEnAttente = currentMonthPending();
   const depEnAttente = depensesEnAttente();
@@ -158,6 +163,7 @@ function viewOverview() {
   const guideDevant = !aUnComptePropre();
   const sansComptes = pasAFaire('comptes');
   const cartes = cartesApercu({ sansComptes });
+  const duo = cartes.repartition && (moisEnAttente.missing || depEnAttente.missing) && !guide;
 
   return `
   ${guideDevant ? guide : ''}
@@ -171,8 +177,10 @@ function viewOverview() {
         aVerifier().length ? `<span class="muted">· ${trad('à vérifier')}</span>` : ''}
       ${basculesAffichees().netBrut ? `<span class="segmented seg-mini">
         <button data-action="hero-base" data-net="1" class="${evoNet ? 'on' : ''}"
+                aria-pressed="${evoNet}"
                 title="${trad('Tes avoirs moins tes crédits')}">${trad('Net')}</button>
         <button data-action="hero-base" data-net="" class="${evoNet ? '' : 'on'}"
+                aria-pressed="${!evoNet}"
                 title="${trad('La valeur de tes avoirs, crédits non déduits')}">${trad('Brut')}</button>
       </span>` : ''}
     </div>`}
@@ -203,8 +211,11 @@ function viewOverview() {
 
   ${cartes.tete}
 
+  ${duo ? '<div class="apercu-duo">' : ''}
+  ${cartes.repartition}
   ${(moisEnAttente.missing || depEnAttente.missing) && !guide ? `
   <section class="rappels" aria-label="${esc(trad('À faire'))}">
+  ${duo ? `<h2>${trad('À faire')}</h2>` : ''}
   ${moisEnAttente.missing && !guide ? `
   <div class="rappel card-cliquable">
     <button type="button" class="card-couvre" data-action="ajouter-releve"
@@ -226,6 +237,7 @@ function viewOverview() {
   </div>` : ''}
   </section>` : ''}
 
+  ${duo ? '</div>' : ''}
   ${cartes.suite}
 
   ${sansComptes ? `
@@ -291,7 +303,8 @@ function cartesApercu({ sansComptes = false } = {}) {
     .map(id => ({ id, html: CARTES_APERCU_VUE[id].rendu() }))
     .filter(c => c.html.trim());
   const tete = rendues[0] && rendues[0].id === 'retenir' ? rendues.shift().html : '';
-  return { tete, suite: rangeesApercu(rendues) };
+  const repartition = rendues[0]?.id === 'repartition' ? rendues.shift().html : '';
+  return { tete, repartition, suite: rangeesApercu(rendues) };
 }
 
 function rangeesApercu(rendues) {
@@ -565,9 +578,30 @@ function defilerHeros() {
   requestAnimationFrame(pas);
 }
 
+function resumerIndicateurs() {
+  const liste = $('#view > .hero + .retenir #retenirCorps');
+  if (!liste || liste.children.length !== 2) return;
+  const items = [...liste.children];
+  if (!items.every(item => item.matches('[data-indicateur]') && item.querySelector('.retenir-mesure'))) return;
+  for (const item of items) {
+    const details = document.createElement('details');
+    const resume = document.createElement('summary');
+    const mesure = item.querySelector('.retenir-mesure');
+    resume.append(...mesure.childNodes);
+    mesure.remove();
+    details.append(resume, ...item.childNodes);
+    item.append(details);
+  }
+  liste.classList.add('indicateurs');
+}
+
 function mountOverview() {
   if (!$('.apercu-edition')) { noterInsightsVus(); monterEvolution(); }
   else reprendreFocusApercu();
+  resumerIndicateurs();
+  const barre = $('#view > .hero .hero-barre');
+  const titre = $('#view .repart-synthese > .card-head');
+  if (barre && titre) titre.after(barre);
   /* La courbe du hero, sur la fenetre que la variation annonce. `mount()` sort
      en silence quand le conteneur n'est pas rendu, donc rien a garder ici. */
   (() => {
@@ -582,13 +616,8 @@ function mountOverview() {
        le point d'abscisse la plus proche, aucun patrimoine intermediaire n'est
        calcule. Les abscisses suivent les jours (`positions`). */
     const pts = pointsAn(v.depuis, evoNet);
-    /* `height` PLUS BASSE QUE LE DEFAUT DE QUARANTE-QUATRE, et elle se passe ici
-       et nulle part ailleurs : posee en CSS sur le SVG, elle ne l'aplatirait pas
-       -- la `viewBox` se recentre et le trace retrecit EN LARGEUR. Trente-six
-       pixels suffisent a lire une tendance, et rendent a la courbe son rang :
-       elle soutient le chiffre, elle ne le concurrence pas. */
     Charts.sparkline($('#heroSpark'), pts.map(p => p.valeur),
-      { labels: pts.map(p => p.label), height: 36, positions: pts.map(p => Date.parse(p.jour)) });
+      { labels: pts.map(p => p.label), height: 80, relief: true, positions: pts.map(p => Date.parse(p.jour)) });
   })();
   if (!$('.apercu-edition')) defilerHeros();
 }

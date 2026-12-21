@@ -288,6 +288,16 @@ suite('Import d’un tableau : les dépenses d’une banque', () => {
     vrai(avenir.aVenir && avenir.defaut === 'garder', 'à venir : pas importé par défaut');
   });
 
+  test('la couverture suit les dates du fichier et le remplacement suit la destination', () => {
+    const complet = { v: { Courses: 10 }, total: 10, du: '2024-02-01', au: '2024-02-29' };
+    const etat = (destination, p, existant = null) =>
+      etatMoisImport(destination, p, existant, '2024-04-04', 'operations', '2024-02-01');
+    eq(etat('2024-03-01', complet).defaut, 'remplacer', 'février complet relu pour mars');
+    eq(etat('2024-04-01', { ...complet, au: '2024-02-15' }).defaut, 'garder', 'février incomplet même vers le mois courant');
+    eq(etat('2024-03-01', complet, { v: { Restos: 21 } }).defaut, 'garder', 'la destination contient déjà des dépenses');
+    vrai(etat('2024-05-01', complet).aVenir, 'la destination est dans le futur');
+  });
+
   test('écrire remplace le mois, deux fois de suite donne le même état', () => {
     Fixture.poser(s => {
       s.budget.categories = ['Courses', 'Restos', 'Loisirs'];

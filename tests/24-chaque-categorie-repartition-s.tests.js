@@ -529,7 +529,7 @@ suite('Audit de la partie compte : quatre constats', () => {
     /* Les ecrans qui lisent le resultat savent se taire. */
     const src = app();
     vrai(/trad\('non calculable'\)/.test(src.slice(src.indexOf('function lignesJournalVentes('), src.indexOf('function lignesJournalVentes(') + 3000))
-      && /totalTexte: r\.fiable \? null : trad\('Résultat non calculable'\)/.test(src),
+      && /totalTexte: r\.fiable \? montantResultatVente\(r\.montant\) : trad\('Résultat non calculable'\)/.test(src),
       'la liste du journal et la fiche d’une vente disent « non calculable »');
     vrai(/\$\{!coutConnu\s*\n\s*\? trad\('non renseigné'\)/.test(src), 'et le prix de revient vendu aussi');
     vrai(/r\.fiable \? round2\(r\.montant\) : null,/.test(src),
@@ -897,8 +897,8 @@ suite('Marchés se range, et garde un journal des achats pour mémoire', () => {
       'les graphiques « Réalisée » et « Cumul » sont partis');
     vrai(/salesCard\(\)/.test(vue.slice(vue.indexOf('    ventes: () => `'), vue.indexOf('\n  };', vue.indexOf('    ventes: () => `')))),
       'et le journal des ventes la sienne');
-    vrai(/seulement: \(Store\.state\.sales \|\| \[\]\)\.length/.test(vue),
-      'le journal des achats existe même sans position');
+    vrai(/seulement: \['ventes', 'achats'\]/.test(vue),
+      'les deux journaux existent même sans position');
     vrai(/sousOngletActif\.positions !== 'cible'/.test(a.slice(a.indexOf('const enEditionMarches'))),
       'Cible ne se range pas');
     const comp = a.slice(a.indexOf('function composerMarches('), a.indexOf('const piedMarches'));
@@ -983,19 +983,19 @@ suite('Marchés : les journaux en bas, repliés, et une seule période', () => {
     vrai(/<details class="data-view pli-journal" id="pliVentes"/.test(ventes), 'les ventes dans un pli');
     vrai(/<div class="journal-corps" data-journal="ventes"><\/div>/.test(ventes) && !/\.slice\(0/.test(ventes),
       'toutes, construites à l’ouverture, sans « voir plus »');
-    vrai(/trad\(st\.partiel \? 'Résultat net partiel' : 'Résultat net des ventes'\)/.test(ventes) && /fmtSigned\(st\.realised\)/.test(ventes),
-      'le résumé fermé dit le nombre et le résultat');
+    vrai(ventes.includes('id="bilanJournalVentes"') && fonction(a, 'function actualiserBilanVentes()').includes('montantResultatVente(b.total)'),
+      'le bilan au-dessus du pli dit le résultat au centime par base de frais');
   });
 
   test('une seule période des ventes, hors des cartes, avant la première qui reste visible', () => {
     const a = app();
     eq((a.match(/data-action-change="sales-range"/g) || []).length, 1, 'un seul sélecteur de plage');
-    vrai(/\$\{selecteurAnneeTransactions\(\)\}/.test(fonction(a, 'function barrePeriodeTransactions()')),
+    vrai(/\$\{selecteurAnneeTransactions\(\)\}/.test(fonction(a, 'function barrePeriodeTransactions(')),
       'dans sa propre barre, avec les années des deux journaux');
     vrai(!/rangeControl\(/.test(fonction(a, 'function salesCard()')), 'le journal ne le porte plus');
     const comp = fonction(a, 'function composerMarches(');
     vrai(/visibles\.find\(periodeAdmissible\)/.test(comp)
-      && /id === premiere \? barrePeriodeTransactions\(\) : ''/.test(comp),
+      && /id === premiere \? barrePeriodeTransactions\(visibles.includes\('ventes'\)\) : ''/.test(comp),
       'posée au-dessus de la première carte de ventes visible, même si le journal est masqué');
     vrai(/const CARTES_VENTES = \['ventes'\];/.test(a), 'le journal des ventes lit la période');
   });
@@ -1003,7 +1003,7 @@ suite('Marchés : les journaux en bas, repliés, et une seule période', () => {
 
   test('sans titre, les ventes passées et le journal des achats restent accessibles', () => {
     const vue = app().slice(app().indexOf('function viewPositions() {'), app().indexOf('\nfunction salesCard()'));
-    vrai(/composerMarches\(blocsMarches, \{ seulement: \(Store\.state\.sales \|\| \[\]\)\.length\s*\n?\s*\? \['ventes', 'achats'\] : \['achats'\] \}\)/.test(vue),
+    vrai(/composerMarches\(blocsMarches, \{ seulement: \['ventes', 'achats'\] \}\)/.test(vue),
       'la page vide montre les cartes de ventes et d’achats, dans l’ordre et les masquages choisis');
     vrai(vue.indexOf('const blocsMarches = {') < vue.indexOf('if (!Store.state.positions.length) {'),
       'les cartes sont définies avant la page vide, qui s’en sert');
@@ -1016,6 +1016,174 @@ suite('Marchés : les journaux en bas, repliés, et une seule période', () => {
     const achats = fonction(app(), 'function carteAchats()');
     vrai(!/reduce\(/.test(achats), 'aucun total entre EUR et USD');
     vrai(!/Le journal, plus haut/.test(app()), 'plus aucun texte ne dit le journal « plus haut »');
+  });
+});
+
+suite('Le bilan des ventes et ses rattachements', () => {
+  const vente = (id, champs = {}) => ({ id, date: '2026-01-08', name: 'Élan fictif', isin: 'TEST-ELAN',
+    account: 'cto_fictif', currency: 'EUR', qty: 1, price: 115.26, gross: 115.26, buyPrice: 100,
+    invested: 100, realised: 15.26, ...champs });
+  const exemple = () => Fixture.poser(s => {
+    s.accounts.push({ id: 'pea_ancien_fictif', label: 'Ancien PEA Fictif Sud', broker: 'Courtier Sud', type: 'pea' });
+    s.comptes.push({ id: 'cto_fictif', type: 'cto', libelle: 'CTO Fictif Nord', cash: [], lignes: [] });
+    s.sales = [
+      vente('exec1', { orderId: '44', feesEUR: 1.10 }),
+      vente('exec2', { orderId: '44', gross: 97.83, realised: -3.17, realisedBasis: 'net', feesEUR: 1 }),
+      vente('neutre', { name: 'Neutre fictif', isin: '', gross: 100, realised: 0, feesEUR: 0 }),
+      vente('usd', { date: '2026-03-10', name: 'Dollars fictifs', isin: 'TEST-USD', currency: 'USD',
+        qty: 2, price: 60, grossOriginal: 120, fxSell: 0.9, fxDate: '2026-03-10', fees: 1,
+        feesCurrency: 'USD', gross: 108, invested: 95.66, realised: 12.34 }),
+      vente('brut', { date: '2026-03-20', gross: 94.68, realised: -5.32, feesEUR: '' }),
+      vente('memo', { name: 'Élan fictif', isin: '', declaree: true, compteJournal: 'cto_fictif',
+        gross: 107.07, realised: 7.07, qty: null, price: null }),
+      vente('pea', { date: '2026-02-01', account: 'pea_ancien_fictif', orderId: '44',
+        gross: 180, realised: 80, feesEUR: 0 }),
+      vente('2025', { date: '2025-12-10', feesEUR: 0 }),
+    ];
+  });
+  const bilan = filtre => bilanJournalVentes(journalVentes(filtre).lignes, filtre.range);
+  const base = (b, nom) => b.bases.find(x => x.base === nom);
+
+  test('le résultat par compte reprend les bases et les filtres du journal', () => {
+    exemple();
+    Store.state.sales.push(vente('memo_incomplete', { name: 'Titre sans résultat', isin: '',
+      declaree: true, account: '', realised: null }));
+    const b = bilan({ range: '2026', perimetre: 'marches' });
+    const cto = b.comptes.find(c => c.id === 'cto_fictif');
+    const pea = b.comptes.find(c => c.id === 'pea_ancien_fictif');
+    const sansCompte = b.comptes.find(c => c.id === '');
+    eq(b.comptes.length, 3);
+    pres(base(cto, 'net').total, 22.43);
+    pres(base(cto, 'brut').total, -5.32);
+    pres(base(cto, 'inconnu').total, 7.07);
+    pres(base(pea, 'net').total, 80);
+    eq(sansCompte.nonCalculables, 1);
+    vrai(sansCompte.bases.every(x => x.executions === 0), 'aucun zéro présenté comme un résultat');
+    for (const x of b.bases)
+      pres(b.comptes.reduce((s, c) => s + base(c, x.base).total, 0), x.total, 'chaque base retrouve son total');
+    const recherche = bilan({ range: '2026', perimetre: 'marches', requete: 'dollars' });
+    eq(recherche.comptes.map(c => c.id).join(','), 'cto_fictif');
+    pres(base(recherche.comptes[0], 'net').total, 11.44);
+  });
+
+  test('Marchés garde les ventes de titres et les comptes historiques, Actifs retrouve les autres opérations', () => {
+    exemple();
+    Store.state.comptes.push(
+      { id: 'cash_fictif', type: 'courant', libelle: 'Cash fictif', cash: [], lignes: [] },
+      { id: 'wallet_vide_fictif', type: 'crypto', libelle: 'Portefeuille sans transaction', cash: [], lignes: [] },
+      { id: 'wallet_actif_fictif', type: 'crypto', libelle: 'Portefeuille avec ventes', cash: [], lignes: [] },
+      { id: 'societe_fictive', type: 'pe', libelle: 'Société non cotée', cash: [], lignes: [] });
+    Store.state.sales.push(
+      vente('bien', { date: '2022-01-08', typeActif: 'bien', cession: 'vente', account: 'bien_fictif' }),
+      vente('parts', { typeActif: 'placement', cession: 'vente', account: 'societe_fictive' }),
+      vente('creance', { creance: true, account: 'cash_fictif' }),
+      vente('vente_cash', { declaree: true, compteJournal: 'cash_fictif' }),
+      vente('crypto', { typeActif: 'titre', account: 'wallet_actif_fictif' }),
+      vente('supprime', { typeActif: 'titre', account: 'cto_supprime_fictif', accountLabel: 'CTO fermé' }),
+      vente('sans_compte', { declaree: true, account: '', cashAccount: 'cash_fictif' }));
+    const avant = JSON.stringify(Store.state.sales);
+    const comptes = comptesDuJournalMarches().map(c => c.id);
+    vrai(['cto_fictif', 'pea_ancien_fictif', 'wallet_actif_fictif', 'cto_supprime_fictif'].every(id => comptes.includes(id)));
+    vrai(['cash_fictif', 'wallet_vide_fictif', 'societe_fictive', 'bien_fictif'].every(id => !comptes.includes(id)));
+    const marches = journalVentes({ range: 'all', perimetre: 'marches' });
+    const actifs = journalVentes({ range: 'all', perimetre: 'actifs' });
+    eq(actifs.lignes.map(v => v.id).sort().join(','), 'bien,creance,parts,vente_cash');
+    vrai(marches.lignes.some(v => v.id === 'sans_compte'), 'la destination cash ne décide pas du compte de vente');
+    eq(marches.lignes.length + actifs.lignes.length, Store.state.sales.length);
+    eq(anneesDesTransactions().includes('2022'), false, 'une année avec seulement une cession immobilière ne borne pas Marchés');
+    eq(JSON.stringify(Store.state.sales), avant);
+  });
+
+  test('2026 et CTO Fictif Nord excluent le PEA historique que Tous les comptes garde', () => {
+    exemple();
+    const filtre = { range: '2026', compte: 'cto_fictif' };
+    const j = journalVentes(filtre);
+    eq(j.lignes.length, 6);
+    vrai(j.lignes.every(v => compteJournalDeVente(v) === 'cto_fictif'));
+    eq(journalVentes({ range: '2026' }).lignes.length, 7);
+    vrai(comptesJournalVentes().some(c => c.id === 'pea_ancien_fictif'));
+    eq(bilan({ range: '2026' }).ordres, 6, 'un même identifiant sur un autre compte reste un autre ordre');
+    eq(bilan({ ...filtre, requete: 'dollars' }).ordres, 1, 'la recherche filtre aussi le récapitulatif');
+  });
+
+  test('un ordre fractionné compte une fois, le zéro ne gagne pas et le net ne retire pas deux fois les frais', () => {
+    exemple();
+    const b = bilan({ range: '2026', compte: 'cto_fictif' });
+    eq(b.ordres, 5);
+    eq(b.executions, 6);
+    eq(b.comparables, 5);
+    eq(b.gagnants, 3);
+    pres(base(b, 'net').total, 22.43);
+    pres(base(b, 'brut').total, -5.32);
+    pres(base(b, 'inconnu').total, 7.07);
+    pres(b.fraisConnus, 3);
+    eq(b.nbFraisConnus, 4, 'le zéro déclaré est inclus');
+    eq(b.fraisInconnus, 2);
+    eq(resultatJournalVente(vente('vide', { feesEUR: ' ' })).frais, null);
+    eq(resultatJournalVente(vente('net-inconnu', { realisedBasis: 'net' })).base, 'net');
+  });
+
+  test('le graphique additionne les bases, conserve les mois vides et utilise le change enregistré', () => {
+    exemple();
+    const v = Store.state.sales.find(v => v.id === 'usd');
+    const b = bilan({ range: '2026', compte: 'cto_fictif' });
+    eq(b.mois.length, 12);
+    pres(b.mois[0].montant, 18.06, 'janvier additionne net et base inconnue');
+    eq(b.mois[1].montant, 0);
+    pres(b.mois[2].montant, 6.12, 'mars additionne net et avant frais');
+    pres(b.mois[11].cumul, 24.18);
+    eq(v.grossOriginal, 120);
+    eq(changeVenteEnregistre(v), 0.9);
+    eq(fraisVenteJournal({ ...v, fxSell: null }), null);
+    const sansChange = bilanJournalVentes([{ ...v, fxSell: null }], '2026');
+    eq(sansChange.fraisSansChange, 1);
+    eq(sansChange.fraisInconnus, 0, 'le montant en devise existe toujours');
+    const vide = bilan({ range: '2024', compte: 'cto_fictif' });
+    eq(vide.ordres, 0);
+    eq(vide.fraisConnus, null);
+    vrai(vide.mois.every(m => m.montant === 0 && m.cumul === 0));
+    const absent = bilanJournalVentes([vente('inconnue', { realised: null })], '2026');
+    eq(absent.mois[0].montant, null, 'un montant inconnu reste distinct d’un mois à zéro');
+    eq(absent.comparables, 0);
+  });
+
+  test('les titres se cumulent et le détail conserve toutes les bases et les ventes sans ISIN du même titre', () => {
+    exemple();
+    const filtre = { range: '2026', compte: 'cto_fictif' };
+    const b = bilan(filtre);
+    eq(b.meilleur.nom, 'Élan fictif');
+    pres(b.meilleur.total / 100, 12.74);
+    eq(b.pire.nom, 'Neutre fictif');
+    const elan = identitesTitresVendus(Store.state.sales)(Store.state.sales[0]);
+    eq(journalVentes({ ...filtre, titre: elan }).lignes.length, 4);
+    const multi = bilan({ range: 'all', compte: 'cto_fictif' });
+    eq(multi.mois.length, 4);
+    eq(multi.mois[0].mois, '2025-12');
+    eq(multi.mois[2].montant, 0);
+  });
+
+  test('un compte suggéré attend une décision, un doublon est ambigu et la validation ne touche ni cash ni positions', () => {
+    exemple();
+    const avant = JSON.stringify([Store.state.comptes, Store.state.positions, Store.state.now, patrimoine()]);
+    const memo = declarerVente({ date: '2026-04-04', name: 'Titre fictif', gross: 23, realised: 3, note: 'Sur CTO Fictif Nord.' });
+    eq(compteJournalDeVente(memo), '');
+    eq(suggererCompteVente(memo)?.id, 'cto_fictif');
+    const doublon = [...comptesJournalVentes(), { id: 'autre', label: 'CTO Fictif Nord' }];
+    eq(suggererCompteVente(memo, doublon), null);
+    eq(suggererCompteVente({ ...memo, note: 'sur CTO Fictif Nord2' }), null, 'aucune correspondance partielle');
+    renseignerVenteJournal(memo, { compteJournal: 'cto_fictif' });
+    eq(compteJournalDeVente(memo), 'cto_fictif');
+    eq(memo.account, '');
+    eq(memo.cashAccount, '');
+    renseignerVenteJournal(memo, { deviseOrigine: 'USD', grossOriginal: 25, fxSell: 0.92, fxDate: '2026-04-04' });
+    eq(memo.grossOriginal, 25);
+    eq(memo.fxSell, 0.92);
+    eq(memo.gross, 23, 'le montant en euros reste celui du relevé');
+    eq(JSON.stringify([Store.state.comptes, Store.state.positions, Store.state.now, patrimoine()]), avant);
+    renseignerVenteJournal(memo, { compteJournal: '' });
+    eq(compteJournalDeVente(memo), '');
+    renseignerVenteJournal(Store.state.sales[1], { compteJournal: 'pea_ancien_fictif' });
+    eq(compteJournalDeVente(Store.state.sales[1]), 'cto_fictif', 'la source d’une vente exécutée reste en lecture seule');
   });
 });
 
@@ -1058,18 +1226,24 @@ suite('Une période commune aux ventes et aux achats', () => {
     vrai(/const periodeAdmissible = id => \(CARTES_VENTES\.includes\(id\) && \(Store\.state\.sales \|\| \[\]\)\.length > 0\)\s*\n\s*\|\| \(id === 'achats' && \(Store\.state\.purchases \|\| \[\]\)\.length > 0\);/.test(a),
       'une carte de ventes s’il y a des ventes, les achats s’il y a des achats');
     const comp = fonction(a, 'function composerMarches(');
-    vrai(/const premiere = visibles\.find\(journalPlein\) \|\| visibles\.find\(periodeAdmissible\);/.test(comp),
-      'au-dessus du premier journal qui a des opérations, à défaut de la première carte qui a des données');
-    eq((comp.match(/barrePeriodeTransactions\(\)/g) || []).length, 1, 'une seule barre');
+    vrai(/const premiere = visibles\.find\(journalPlein\) \|\| visibles\.find\(periodeAdmissible\) \|\| visibles\.find\(id => id === 'ventes'\);/.test(comp),
+      'au-dessus du premier journal avec des opérations, ou des ventes vides');
+    eq((comp.match(/barrePeriodeTransactions\(/g) || []).length, 1, 'une seule barre');
   });
 
-  test('sans transaction, ou toutes les cartes concernées masquées, pas de barre', () => {
+  test('sans transaction, la barre reste disponible sur le journal des ventes visible', () => {
     const comp = fonction(app(), 'function composerMarches(');
     vrai(/const visibles = d\.ordre\.filter\(id => !d\.masquees\.includes\(id\) && \(!seulement \|\| seulement\.includes\(id\)\)\);/.test(comp),
       'la recherche ne porte que sur les cartes visibles et retenues');
-    Fixture.poser(s => { s.sales = []; s.purchases = []; });
-    eq((Store.state.sales || []).length + (Store.state.purchases || []).length, 0,
-      'sans vente ni achat, aucune carte n’est admissible, donc `find` ne rend rien');
+    /* La composition jouee pour de bon, avec des cartes et une barre factices :
+       journaux vides, la barre se pose au-dessus des ventes ; les deux journaux
+       masques, elle disparait. */
+    const jouer = masquees => new Function('dispositionMarches', 'periodeAdmissible', 'symbolSearchCard',
+      'barrePeriodeTransactions', 'Store', comp + '\n}\nreturn composerMarches;')(
+      () => ({ ordre: ['titres', 'ventes', 'achats'], masquees }), () => false, () => '', () => '[barre]',
+      { state: { sales: [], purchases: [] } })({ titres: () => '[titres]', ventes: () => '[ventes]', achats: () => '[achats]' });
+    eq(jouer([]), '[titres][barre][ventes][achats]', 'sans transaction, la barre reste au-dessus du journal des ventes');
+    eq(jouer(['ventes', 'achats']), '[titres]', 'les deux journaux masqués, plus de barre');
   });
 
   test('le résumé dit « N achats sur M » et la date du dernier achat de la période', () => {
@@ -1100,7 +1274,7 @@ suite('Une période commune aux ventes et aux achats', () => {
     pres(salesStats('1y').realised, 30, 'un achat noté ne change rien aux ventes');
     eq(salesStats('all').count, 2);
     const a = app();
-    vrai(/const st = salesStats\(periodeTransactions\(\)\);/.test(fonction(a, 'function salesCard()')), 'le journal des ventes lit la plage commune');
+    vrai(/range: periodeTransactions\(\), compte: salesAccount/.test(a), 'le journal des ventes lit la plage commune');
     eq((a.match(/data-action-change="sales-range"/g) || []).length, 1, 'toujours un seul sélecteur');
   });
 });
@@ -1181,8 +1355,8 @@ suite('Des journaux longs : tout, par mois, et un nom pour retrouver', () => {
     const monter = fonction(a, 'function monterJournal(');
     vrai(/pli\.ontoggle = \(\) => \{ noterOuverture\(pli\.open\); if \(pli\.open\) remplirJournal\(cle\); \}/.test(monter),
       'les lignes se construisent à l’ouverture');
-    vrai(/champ\.oninput = \(\) => \{ JOURNAUX\[cle\]\.requete = champ\.value; JOURNAUX\.focus = cle; remplirJournal\(cle\); \}/.test(monter),
-      'la frappe ne reconstruit que le journal');
+    vrai(/JOURNAUX\[cle\]\.requete = champ\.value;[\s\S]*?actualiserBilanVentes\(\);[\s\S]*?remplirJournal\(cle\);/.test(monter),
+      'la frappe filtre aussi le bilan des ventes et laisse le champ en place');
     vrai(!/JOURNAUX\./.test(lireSource('assets/store.js')) && !/requete/.test(fonction(a, 'function ecrireDispositionMarches(') + JSON.stringify(Store.state.meta || {})),
       'et la recherche ne s’enregistre pas');
     const regles = (lireSource('assets/styles.css').match(/^\.(journal-|pli-journal)[^{]*\{[^}]*\}/gm) || []).join('\n');
@@ -1205,7 +1379,7 @@ suite('Des journaux longs : tout, par mois, et un nom pour retrouver', () => {
     const a = app();
     for (const f of ['function salesCard()', 'function carteAchats()'])
       vrai(!/Période : \{p\}|pli-periode/.test(fonction(a, f)), `${f} ne répète pas la période de la barre`);
-    vrai(/const premiere = visibles\.find\(journalPlein\) \|\| visibles\.find\(periodeAdmissible\);/.test(fonction(a, 'function composerMarches(')),
+    vrai(/const premiere = visibles\.find\(journalPlein\) \|\| visibles\.find\(periodeAdmissible\)/.test(fonction(a, 'function composerMarches(')),
       'au-dessus du premier journal qui a des opérations');
     for (const k of ['Choisir une année', 'Filtrer par nom', 'Effacer le filtre', 'Recherche : {n} sur {t}',
                      'Aucun résultat pour ce nom.', 'Sous-total du mois', 'Sans date'])
@@ -1246,8 +1420,8 @@ suite('Un seul sélecteur d’année pour les transactions', () => {
     const a = app();
     const p = fonction(a, 'function periodeTransactions()');
     vrai(/if \(r === 'all'\) return 'all';/.test(p)
-      && /estAnnee\(r\) && anneesDesTransactions\(\)\.map\(String\)\.includes\(String\(r\)\)\) return String\(r\);/.test(p)
-      && /return anneeParDefautTransactions\(\);/.test(p), 'une année sans opération retombe sur le défaut');
+      && /estAnnee\(r\) && anneesFiltreJournal\(\)\.includes\(String\(r\)\)\) return String\(r\);/.test(p)
+      && /return anneeParDefautTransactions\(\);/.test(p), 'une année absente du menu retombe sur le défaut');
     vrai(!/salesRange =/.test(p), 'et la lecture n’écrit rien : le choix revient s’il redevient valide');
     vrai(/let salesRange = null;/.test(a), 'rien de choisi au départ');
   });
@@ -1411,30 +1585,28 @@ suite('Le journal des ventes porte le résultat net, et dit ses limites', () => 
     vrai(q.realised != null && q.pct != null, 'avec un prix de revient, le résultat se calcule toujours');
   });
 
-  test('le résumé dit le résultat net, partiel ou impossible, avant frais et fiscalité', () => {
-    const c = fonction(app(), 'function salesCard()');
-    vrai(/!st\.fiables \? trad\('Aucun résultat calculable'\)/.test(c), 'sans vente fiable, aucun total');
-    vrai(/trad\(st\.partiel \? 'Résultat net partiel' : 'Résultat net des ventes'\)/.test(c), 'partiel, dit comme tel');
-    vrai(/trad\('avant frais et fiscalité'\)/.test(c), 'la limite des frais se lit sans ouvrir');
-    vrai(/trad\('\{n\} ventes exclues'\)/.test(c) && /trad\('1 vente exclue'\)/.test(c), 'et combien de ventes il écarte');
-    vrai(!/plus-values encaissées/i.test(c), 'jamais « plus-values encaissées »');
+  test('le résumé sépare les bases du résultat et indique les exécutions exclues', () => {
+    const c = fonction(app(), 'function actualiserBilanVentes()');
+    vrai(c.includes("trad('Aucun résultat calculable')"), 'sans vente fiable, aucun total');
+    vrai(c.includes('libelleBaseVente(b.base)') && c.includes('base de frais'), 'base visible pour chaque total');
+    vrai(c.includes('st.nonCalculables') && c.includes('st.fraisInconnus'), 'les deux types d’inconnues sont visibles');
   });
 
   test('la fiche, l’export et la signature suivent la même règle', () => {
     const a = app();
-    const fiche = a.slice(a.indexOf('  vente: (i) => {'), a.indexOf('  vente: (i) => {') + 3500);
-    vrai(/const r = resultatVente\(v\);/.test(fiche) && /const coutConnu = v\.invested != null && \(r\.fiable \|\| v\.declaree \|\| \(v\.cession && r\.raison !== 'prixDeRevient'\)\);/.test(fiche),
+    const fiche = a.slice(a.indexOf('  vente: (i) => {'), a.indexOf('  perfLatente: () => {'));
+    vrai(/const r = resultatJournalVente\(v\);/.test(fiche) && /const coutConnu = v\.invested != null && \(r\.fiable \|\| v\.declaree \|\| \(v\.cession && r\.raison !== 'prixDeRevient'\)\);/.test(fiche),
       'la fiche ne montre pas un coût jamais saisi');
-    vrai(/<dt>\$\{trad\('Prix de revient unitaire'\)\}<\/dt><dd>\$\{!coutConnu\s*\n\s*\? trad\('non renseigné'\)/.test(fiche),
+    vrai(fiche.includes('coutConnu && montantVenteConnu(v.buyPrice) !== null'),
       'ni un prix de revient unitaire à zéro');
-    vrai(/`\$\{motifVente\(r\)\}\. \$\{trad\('Pour le corriger, annule la vente puis ressaisis-la\.'\)\}`/.test(fiche),
-      'et dit ce qui manque, puis comment corriger');
+    vrai(fiche.includes('!r.fiable ? motifVente(r)') && fiche.includes('libelleBaseVente(r.base)'),
+      'et indique ce qui manque ou la base du montant');
     const exp = fonction(a, 'function sheetSales()');
     vrai(/resultatVente\(v\)/.test(exp) && /st\.partiel \? 'Total des ventes fiables' : 'Total'/.test(exp)
       && /!st\.fiables \? 'Aucune vente fiable'/.test(exp), 'l’export laisse vide et dit son périmètre');
     vrai(/st\.fiables \? round2\(st\.grossFiables\) : null/.test(exp), 'l’encaissé du total porte les mêmes ventes que le résultat');
     vrai(/coutConnu && estNombre\(v\.buyPrice\) \? round2\(num\(v\.buyPrice\)\) : null/.test(exp), 'et aucun prix de revient à zéro');
-    vrai(/v\.buyPrice, v\.cession\]/.test(fonction(a, 'function signatureJournal(')), 'le cache se renouvelle sur ces champs');
+    vrai(/v\.buyPrice, v\.cession, v\.orderId, resultatJournalVente\(v\)/.test(fonction(a, 'function signatureJournal(')), 'le cache se renouvelle sur ces champs');
     for (const k of ['non calculable', 'Résultat net des ventes', 'Résultat net partiel', 'Aucun résultat calculable',
                      '{n} ventes exclues', '1 vente exclue', 'avant frais et fiscalité', 'Sous-total partiel',
                      'Résultat non calculable', 'Résultat non calculable : prix de revient non renseigné',

@@ -1,0 +1,40 @@
+// The Longward MCP connector: a Worker of its own, separate from the app,
+// that reads the app's KV namespace. Nothing secret here: secrets are set
+// with `wrangler secret put` (see README.md). Replace every <...> value.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "longward-mcp",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: AsyncLocalStorage, used by the MCP SDK.
+  // global_fetch_strictly_public: required by the OAuth library to fetch the
+  // clients' CIMD documents (no access to internal addresses).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  // No preview URLs: they would be bound to the same KV namespace.
+  "preview_urls": false,
+  "build": { "command": "node scripts/construire-noyau.mjs" },
+  "kv_namespaces": [
+    // The KV namespace bound as WEALTH to your Longward deployment, bound
+    // twice: the app state (read only) and the OAuth grants and tokens.
+    { "binding": "WEALTH", "id": "<your-kv-namespace-id>" },
+    { "binding": "OAUTH_KV", "id": "<your-kv-namespace-id>" }
+  ],
+  "vars": {
+    "URL_MCP": "https://longward-mcp.<your-subdomain>.workers.dev/mcp",
+    // The key your app stores its state under: state:default for a
+    // single-owner deployment behind a password.
+    "ETAT_CLE": "state:default",
+    // Your Cloudflare Access for SaaS application (OIDC, PKCE without a
+    // client secret, policy: your own address only). The team domain and the
+    // client ID are public: they appear in every redirect to Access.
+    "ACCESS_TEAM_DOMAIN": "<your-team>.cloudflareaccess.com",
+    "ACCESS_CLIENT_ID": "<client-id-of-your-access-for-saas-app>"
+  },
+  "observability": {
+    "enabled": true,
+    // No automatic request logs (addresses, headers): only the lines written
+    // by src/journal.js, which carry no financial data.
+    "logs": { "invocation_logs": false }
+  }
+}

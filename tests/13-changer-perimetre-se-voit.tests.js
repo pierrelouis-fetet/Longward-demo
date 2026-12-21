@@ -33,15 +33,16 @@ suite('Changer de périmètre se voit, sans se rejouer tout seul', () => {
     const aire = src.slice(i, src.indexOf('function donut', i));
     vrai(aire.length > 2000, 'la fonction doit être trouvable');
 
-    /* 1. Aucun chemin courbe. `<polyline>` et `<polygon>` ne relient leurs
-       points que par des droites : le seul moyen d'introduire une courbe serait
-       un `<path>` avec un C, un S ou un Q. */
+    /* 1. Le chemin des separateurs utilise M pour reprendre apres un
+       chevauchement avec le total, puis L pour relier les points. */
     /* Commentaires retires : celui qui explique pourquoi il n'y a pas de spline
        contient le mot, et un controle qui crie sur sa propre explication finit
        par etre desactive. */
     const codeAire = aire.replace(/\/\*[\s\S]*?\*\//g, '');
-    vrai(!/<path\b/.test(codeAire),
-      'la pile se trace en polylignes : un <path> ouvrirait la porte aux courbes');
+    const separateurs = codeAire.slice(codeAire.indexOf('function tracerSeparateur'),
+                                      codeAire.indexOf('function empiler'));
+    eq([...separateurs.matchAll(/trait \+= `([A-Za-z])/g)].map(m => m[1]).join(''), 'ML',
+      'les séparateurs reprennent leur trait en M et ne dessinent que des lignes droites en L');
     for (const mot of ['curve', 'spline', 'basis', 'ezier', 'monotone']) {
       vrai(!codeAire.includes(mot),
         `« ${mot} » n’a rien à faire ici : la trajectoire ne se recalcule pas`);
@@ -53,7 +54,7 @@ suite('Changer de périmètre se voit, sans se rejouer tout seul', () => {
        trait de couleur qu'il souligne (1,75), cette pointe sortait du dessin sur
        les renversements francs. Deux traits arrondis et un troisieme anguleux se
        voient. */
-    const traits = [...aire.matchAll(/<polyline[\s\S]*?\/>/g)].map(m => m[0])
+    const traits = [...aire.matchAll(/<(?:polyline|path)\b[\s\S]*?\/>/g)].map(m => m[0])
       /* Ceux de la PILE : les deux traits de chaque bande, qui portent leur
          poche, et la ligne du total. Les pointilles de l'option `bande` ne sont
          pas de la partie -- ils appartiennent aux scenarios de la Projection,
@@ -1278,10 +1279,10 @@ suite('La plus-value ne dit que ce qu’elle peut prouver', () => {
       'et cette classe s’affiche à toutes les largeurs');
     vrai(!/liste-releves/.test(css) && !/liste-releves/.test(src),
       'un seul nom pour cette idée : celui qui nommait la première carte a été généralisé');
-    vrai(!/<table>/.test(bloc),
+    vrai(!/<table>/.test(src.slice(src.indexOf('function htmlJournal('), src.indexOf('function remplirJournal('))),
       'plus de tableau de dix colonnes, qui débordait latéralement sous 768 px');
-    vrai(!/Produit des ventes|Prix de revient vendu', st\.invested|Ventes gagnantes/.test(bloc),
-      'ni les trois tuiles, dont deux redisaient la tête de page');
+    vrai(!/Produit des ventes|Prix de revient vendu', st\.invested/.test(bloc),
+      'le produit et le prix de revient restent dans le détail');
     vrai(!/data-action="del-sale"/.test(bloc),
       'l’annulation quitte la liste : un geste irréversible collé au geste de lecture');
 
@@ -1293,14 +1294,14 @@ suite('La plus-value ne dit que ce qu’elle peut prouver', () => {
       'le journal se lit par date ou par montant');
     /* Le tri vit desormais dans `journalVentes`, cote modele, avec un departage
        stable par la place dans l'etat. */
-    vrai(/const cle = v => \{ const r = resultatVente\(v\); return r\.fiable \? r\.montant : -Infinity; \};/.test(lireSource('assets/store.js')),
+    vrai(/const cle = v => resultatJournalVente\(v\)\.montant \?\? -Infinity;/.test(lireSource('assets/store.js')),
       'et le tri par montant est signé, du plus gros gain à la pire perte');
     vrai(/let triVentes = 'date';/.test(src),
       'la date reste le défaut : un journal est un récit avant d’être un classement');
 
-    const ap = src.slice(src.indexOf('vente: (i) =>'), src.indexOf('vente: (i) =>') + 3600);
+    const ap = src.slice(src.indexOf('vente: (i) =>'), src.indexOf('perfLatente: () =>'));
     vrai(ap.length > 500, 'l’aperçu d’une vente doit être trouvable');
-    for (const champ of ['Produit encaissé', 'Prix de revient vendu', 'Plus-value']) {
+    for (const champ of ['Produit encaissé', 'Prix de revient vendu', 'Résultat réalisé']) {
       vrai(ap.includes(champ), `le détail porte « ${champ} », que la tuile disait pour la page`);
     }
     vrai(/data-action="del-sale" data-i="\$\{idx\}"/.test(ap),
@@ -1316,7 +1317,7 @@ suite('La plus-value ne dit que ce qu’elle peut prouver', () => {
        note ne touchent a rien d'autre. Les montants d'une vraie vente ont credite
        un compte et reduit une ligne : les corriger apres coup ferait dire au
        journal 900 EUR quand 950 sont arrives, sans que rien ne le signale. */
-    const ed = src.slice(src.indexOf("async 'edit-sale'"), src.indexOf("async 'edit-sale'") + 3000);
+    const ed = src.slice(src.indexOf("async 'edit-sale'"), src.indexOf("async 'open-position'"));
     vrai(ed.length > 500, 'l’édition d’une vente doit être trouvable');
     for (const champ of ['date', 'name', 'note']) {
       vrai(new RegExp(`cle: '${champ}'`).test(ed), `« ${champ} » se modifie sur toute vente`);
@@ -1327,8 +1328,8 @@ suite('La plus-value ne dit que ce qu’elle peut prouver', () => {
       'et sur une vraie vente ils s’affichent en lecture, pas en champ grisé');
     vrai(/annuler cette vente, puis la ressaisir/.test(ed),
       'la fenêtre dit le chemin exact au lieu de laisser chercher');
-    vrai(/if \(v\.declaree\) \{[\s\S]{0,400}?v\.invested = round2\(v\.gross - v\.realised\)/.test(ed),
-      'le prix de revient se dérive : trois champs pour deux libertés se contrediraient');
+    vrai(/if \(v\.declaree && \(montantVenteConnu\(saisi\.gross\)[\s\S]*?v\.invested = round2\(v\.gross - v\.realised\)/.test(ed),
+      'le prix de revient se dérive si les montants de la vente déclarée changent');
 
     vrai(/function fermerApercuSi\(cle\)/.test(src), 'la fermeture existe');
     eq((src.match(/fermerApercuSi\('vente'\)/g) || []).length, 4,
@@ -1361,8 +1362,6 @@ suite('La plus-value ne dit que ce qu’elle peut prouver', () => {
     /* "7 ventes sur 11" compte une part d'un ensemble : "of". La clef
        `sur.investis` rend "on", juste devant un montant investi, et le journal
        affichait "7 sales on 11". Un homographe, une clef par sens. */
-    vrai(/trad\('sur\.total', 'sur'\)/.test(carte),
-      'le « sur » du décompte a sa propre clef');
     eq(I18N.en['sur.total'], 'of', 'qui rend « of » et non « on »');
     eq(I18N.en['sur.investis'], 'on', 'l’autre sens reste intact');
   });

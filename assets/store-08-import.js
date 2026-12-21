@@ -541,15 +541,15 @@ function planOperations(lignes, choix) {
 
 const dernierJourDuMois = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10);
 
-function etatMoisImport(m, e, existant, aujourdhui = todayISO(), forme = 'operations') {
+function etatMoisImport(m, e, existant, aujourdhui = todayISO(), forme = 'operations', source = m) {
   const courant = `${String(aujourdhui).slice(0, 7)}-01`;
   const total = existant ? round2(expenseRowTotalBrut(existant)) : 0;
   const disparues = existant && forme === 'operations' ? Object.keys(existant.v || {})
     .filter(c => num(existant.v[c]) && !(c in (e.v || {}))).map(c => ({ categorie: c, montant: num(existant.v[c]) })) : [];
   const aVenir = m > courant;
   const enCours = m === courant;
-  const incomplet = forme === 'operations' && !enCours && !aVenir && !!e.du
-    && (+e.du.slice(8, 10) > 3 || e.au < dernierJourDuMois(m));
+  const incomplet = forme === 'operations' && source < courant && !!e.du
+    && (+e.du.slice(8, 10) > 3 || e.au < dernierJourDuMois(source));
   const saisi = total > 0.005;
   const defaut = aVenir ? 'garder' : saisi ? 'garder' : incomplet ? 'garder' : 'remplacer';
   return { mois: m, total, importe: e.total, disparues, aVenir, enCours, incomplet, saisi, defaut };

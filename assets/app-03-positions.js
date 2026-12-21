@@ -128,10 +128,12 @@ const rafraichirRevenus = () => { if (revenusOuvert) fenetreRevenus(); };
    l'annee supprimee -- se lit au defaut sans etre efface, et revient s'il
    redevient valide pendant la visite. */
 let salesRange = null;
+let salesAccount = null;
+const anneesFiltreJournal = () => [...new Set([todayISO().slice(0, 4), ...anneesDesTransactions().map(String)])].sort().reverse();
 function periodeTransactions() {
   const r = salesRange;
   if (r === 'all') return 'all';
-  if (r != null && estAnnee(r) && anneesDesTransactions().map(String).includes(String(r))) return String(r);
+  if (r != null && estAnnee(r) && anneesFiltreJournal().includes(String(r))) return String(r);
   return anneeParDefautTransactions();
 }
 /* "Toutes les annees" pour 'all' : sur cette barre, on choisit des annees.
@@ -563,7 +565,7 @@ const NOMS_CARTES_MARCHES = {
   retenir: () => trad('À retenir'),
   titres: () => trad('Lignes de titres'),
   reperes: () => trad('Repères de marché'),
-  ventes: () => trad('Journal des opérations'),
+  ventes: () => trad('Journal des ventes'),
   achats: () => trad('Journal des achats'),
 };
 const CARTES_VENTES = ['ventes'];
@@ -576,22 +578,30 @@ function composerMarches(blocs, { seulement = null } = {}) {
   const visibles = d.ordre.filter(id => !d.masquees.includes(id) && (!seulement || seulement.includes(id)));
   const journalPlein = id => (id === 'ventes' && (Store.state.sales || []).length > 0)
     || (id === 'achats' && (Store.state.purchases || []).length > 0);
-  const premiere = visibles.find(journalPlein) || visibles.find(periodeAdmissible);
+  const premiere = visibles.find(journalPlein) || visibles.find(periodeAdmissible) || visibles.find(id => id === 'ventes');
   const recherche = seulement ? '' : symbolSearchCard();
-  return visibles.map(id => (id === premiere ? barrePeriodeTransactions() : '')
+  return visibles.map(id => (id === premiere ? barrePeriodeTransactions(visibles.includes('ventes')) : '')
       + blocs[id]() + (id === 'titres' ? recherche : '')).join('')
     + (seulement || visibles.includes('titres') ? '' : recherche);
 }
-function barrePeriodeTransactions() {
+function barrePeriodeTransactions(avecVentes = false) {
+  const comptes = avecVentes ? choixCompteVente() : [];
+  if (avecVentes && salesAccount !== null && !comptes.some(([id]) => id === salesAccount)) salesAccount = null;
   return `
   <div class="periode-ventes" role="group" aria-label="${esc(trad('Période des transactions'))}">
     <span class="periode-ventes-titre">${trad('Période des transactions')}</span>
-    <div class="carte-filtres">${selecteurAnneeTransactions()}</div>
+    ${avecVentes ? `<div class="ventes-filtres">
+      <label>${trad('Année')}${selecteurAnneeTransactions()}</label>
+      <label>${trad('Compte')}<select data-action-change="sales-account" aria-label="${esc(trad('Compte'))}">
+        <option value="*"${salesAccount === null ? ' selected' : ''}>${trad('Tous les comptes')}</option>
+        ${optionsCompteVente(salesAccount, comptes)}
+      </select></label>
+    </div>` : `<div class="carte-filtres">${selecteurAnneeTransactions()}</div>`}
   </div>`;
 }
 function selecteurAnneeTransactions() {
   const p = periodeTransactions();
-  const annees = anneesDesTransactions().map(String);
+  const annees = anneesFiltreJournal();
   return `
     <div class="plage">
       <select data-action-change="sales-range" class="annee on"
@@ -601,23 +611,34 @@ function selecteurAnneeTransactions() {
       </select>
     </div>`;
 }
+const choixCompteVente = (perimetre = 'marches') => [
+  ['', trad('Compte non renseigné')],
+  ...(perimetre === 'marches' ? comptesDuJournalMarches() : comptesJournalVentes())
+    .map(c => [c.id, libelleCompteJournal(c)]),
+];
+const optionsCompteVente = (actuel, choix = choixCompteVente()) => choix
+  .map(([id, label]) => `<option value="${esc(id)}"${id === actuel ? ' selected' : ''}>${esc(label)}</option>`).join('');
 const piedMarches = () => `
   <p class="apercu-pied">
     <button type="button" class="lien-vue" data-action="marches-editer">${trad('Personnaliser Marchés')}</button>
   </p>`;
 
-const JOURNAUX = { ventes: { requete: '', cache: null }, achats: { requete: '', cache: null }, focus: null };
+const JOURNAUX = { ventes: { requete: '', titre: null, cache: null }, achats: { requete: '', cache: null }, focus: null };
+const filtresJournalVentes = () => ({
+  range: periodeTransactions(), compte: salesAccount, requete: JOURNAUX.ventes.requete, perimetre: 'marches',
+});
 function listeJournal(cle) {
   return cle === 'ventes'
-    ? journalVentes({ range: periodeTransactions(), tri: triVentes, requete: JOURNAUX.ventes.requete })
+    ? journalVentes({ ...filtresJournalVentes(), tri: triVentes, titre: JOURNAUX.ventes.titre?.cle ?? null })
     : journalAchats({ range: periodeTransactions(), requete: JOURNAUX.achats.requete });
 }
 function signatureJournal(cle, j) {
+  const comptes = cle === 'ventes' ? comptesVentesParId() : null;
   const ligne = cle === 'ventes'
     ? v => [j.rang.get(v), v.id, v.date, v.name, v.realised, v.invested, v.gross, v.qty, v.price, v.currency, v.declaree,
-            v.buyPrice, v.cession]
+            v.buyPrice, v.cession, v.orderId, resultatJournalVente(v), compteAfficheVente(v, comptes)]
     : a => [a.id, a.date, a.name, a.qty, a.price, a.currency, a.note];
-  return JSON.stringify([cle, periodeTransactions(), cle === 'ventes' ? triVentes : '', JOURNAUX[cle].requete,
+  return JSON.stringify([cle, periodeTransactions(), cle === 'ventes' ? [triVentes, salesAccount, JOURNAUX.ventes.titre?.cle] : '', JOURNAUX[cle].requete,
     currentLang(), masqueActif(), j.total, j.lignes.map(ligne)]);
 }
 const libelleMois = mois => {
@@ -626,12 +647,15 @@ const libelleMois = mois => {
 };
 function htmlJournal(cle, j) {
   const q = JOURNAUX[cle].requete.trim();
-  const tete = !q ? '' : `
+  const titre = cle === 'ventes' ? JOURNAUX.ventes.titre : null;
+  const cible = titre ? `<p class="journal-recherche"><span>${trad('Titre sélectionné')} · ${esc(titre.nom)}</span>
+    <button type="button" class="lien-vue" data-action="ventes-titre-effacer">${trad('Tous les titres')}</button></p>` : '';
+  const tete = cible + (!q ? '' : `
     <p class="journal-recherche"><span>${trad('Recherche : {n} sur {t}')
       .replace('{n}', j.lignes.length).replace('{t}', j.total)}</span>
       <button type="button" class="lien-vue" data-action="journal-effacer" data-journal="${cle}"
-              >${trad('Effacer le filtre')}</button></p>`;
-  if (!j.lignes.length) return tete + `<p class="empty">${trad('Aucun résultat pour ce nom.')}</p>`;
+              >${trad('Effacer le filtre')}</button></p>`);
+  if (!j.lignes.length) return tete + `<p class="empty">${trad(q ? 'Aucun résultat pour ce nom.' : 'Aucune opération sur cette période.')}</p>`;
   const ligne = cle === 'ventes' ? lignesJournalVentes(j) : ligneJournalAchat;
   if (!j.groupes) return tete + `<div class="liste-principale">${j.lignes.map(ligne).join('')}</div>`;
   return tete + j.groupes.map(g => {
@@ -646,8 +670,7 @@ function htmlJournal(cle, j) {
     return `
     <section class="journal-mois">
       <div class="journal-mois-tete"><h3 class="journal-mois-nom">${esc(libelleMois(g.mois))}</h3><span
-        class="journal-mois-chiffres">${compte}${cle !== 'ventes' || !nv ? '' : ` · ${trad(g.partiel ? 'Sous-total partiel' : 'Sous-total du mois')} ${
-        g.sousTotal == null ? trad('non calculable') : `<b class="${cls(g.sousTotal)}">${fmtSigned(g.sousTotal)}</b>`}`}</span></div>
+        class="journal-mois-chiffres">${compte}</span></div>
       <div class="liste-principale">${g.lignes.map(ligne).join('')}</div>
     </section>`;
   }).join('');
@@ -678,12 +701,22 @@ function monterJournal(cle, pli, noterOuverture) {
   if (!pli) return;
   pli.ontoggle = () => { noterOuverture(pli.open); if (pli.open) remplirJournal(cle); };
   if (pli.open) remplirJournal(cle);
-  const champ = pli.querySelector('.journal-filtre-champ');
+  if (cle === 'ventes') actualiserBilanVentes();
+  const champ = document.querySelector(`.journal-filtre-champ[data-journal="${cle}"]`);
   if (!champ) return;
-  champ.oninput = () => { JOURNAUX[cle].requete = champ.value; JOURNAUX.focus = cle; remplirJournal(cle); };
+  champ.oninput = () => {
+    JOURNAUX[cle].requete = champ.value;
+    JOURNAUX.focus = cle;
+    if (cle === 'ventes') {
+      JOURNAUX.ventes.titre = null;
+      actualiserBilanVentes();
+      pli.open = true;
+    }
+    remplirJournal(cle);
+  };
   champ.onfocus = () => { JOURNAUX.focus = cle; };
   champ.onblur = () => { if (champ.isConnected && JOURNAUX.focus === cle) JOURNAUX.focus = null; };
-  if (JOURNAUX.focus === cle && pli.open) {
+  if (JOURNAUX.focus === cle && (pli.open || cle === 'ventes')) {
     champ.focus({ preventScroll: true });
     const n = champ.value.length;
     champ.setSelectionRange(n, n);
@@ -981,8 +1014,7 @@ function viewPositions() {
     return comptesOuverts().some(c => porteurs.some(t => t.id === c.type))
       ? symbolSearchCard() : '';
   })()}
-  ${composerMarches(blocsMarches, { seulement: (Store.state.sales || []).length
-    ? ['ventes', 'achats'] : ['achats'] })}
+  ${composerMarches(blocsMarches, { seulement: ['ventes', 'achats'] })}
   ${piedMarches()}`;
   }
 
@@ -1056,65 +1088,139 @@ function viewPositions() {
 }
 
 function salesCard() {
-  const toutes = Store.state.sales || [];
-  const aVendre = (Store.state.positions || []).length;
-
-  const st = salesStats(periodeTransactions());
-  const ventesToutes = toutes.filter(v => !estReglementCreance(v)).length;
-  const creancesPeriode = st.sales.filter(estReglementCreance).length;
-
-  /* La carte porte le bouton qui l'alimente, et elle se rend meme vide.
-
-     Le geste de vendre se trouve la ou on lit ses ventes : quand une page doit
-     donner l'itineraire vers son propre geste, c'est le geste qui est mal
-     place. La fiche d'une ligne porte aussi un bouton Vendre : deux portes sur
-     la meme fenetre de vente, `sell-position` demandant la ligne, et jamais
-     deux saisies de vente.
-
-     Vide, la carte se rend quand meme : sans elle, le bouton manquerait pour
-     la premiere vente, le cas qu'un jeu de donnees bien rempli ne montre pas. */
   return `
   <div class="card" data-anchor="ventes">
     <div class="card-head">
-      <h2>${trad('Journal des opérations')}${toutes.length && !ventesToutes
-        ? aide(trad(PHRASE_CREANCES_JOURNAL))
-        : (Store.state.sales || []).some(v => v.typeActif === 'bien')
-        ? aide(`${trad('Résultat brut, avant frais et fiscalité : le traitement fiscal dépend de ce qui est vendu, de l’enveloppe qui le portait et de ta situation.')} ${
-            trad('Un bien vendu compte les frais de son crédit dans ce qu’il encaisse, pas dans son résultat.')}${
-            ventesToutes < toutes.length ? ` ${trad(PHRASE_CREANCES_JOURNAL)}` : ''}`)
-        : aide(trad('Résultat brut, avant frais et fiscalité : '
-        + 'le traitement fiscal dépend de l’enveloppe (PEA, CTO) et de ta situation.')
-          + (ventesToutes < toutes.length ? ` ${trad(PHRASE_CREANCES_JOURNAL)}` : ''))}</h2>
+      <h2>${trad('Journal des ventes')}${
+        aide(trad('Résultat des ventes en euros, avant fiscalité. Le rendement YTD du compte inclut aussi les positions encore ouvertes.'))}</h2>
       <button class="btn sm ghost" data-action="sell-position"
               title="${trad('Enregistrer une vente et sa plus-value, ou en déclarer une passée')}">− ${trad('Vendre')}</button>
     </div>
-    ${!toutes.length ? `<p class="empty">${trad('Aucune vente enregistrée.')} ${aVendre
-      ? trad('Le bouton « Vendre » enregistre la vente, sa plus-value, et crédite le compte de ton choix.')
-      : trad('Il faut une ligne de titres avant de pouvoir en vendre une.')}</p>` : `
-    ${st.sales.length ? `<details class="data-view pli-journal" id="pliVentes" ${journalDeroule ? 'open' : ''}>
-      <summary><span class="pli-compte">${[
-        st.count ? `${st.count} ${st.count > 1 ? trad('ventes') : trad('vente')}${
-          st.count === ventesToutes ? '' : ` ${trad('sur.total', 'sur')} ${ventesToutes}`}` : '',
-        !creancesPeriode ? '' : (creancesPeriode > 1 ? trad('{n} opérations de créance') : trad('1 opération de créance'))
-          .replace('{n}', creancesPeriode)].filter(Boolean).join(' · ')}</span>${!st.count ? '' : `<span
-        class="pli-detail">${!st.fiables ? trad('Aucun résultat calculable')
-          : `${trad(st.partiel ? 'Résultat net partiel' : 'Résultat net des ventes')} <b class="${cls(st.realised)}">${
-          fmtSigned(st.realised)}</b>`}<span class="pli-note">${[trad('avant frais et fiscalité'),
-          !st.nonFiables ? '' : (st.nonFiables > 1 ? trad('{n} ventes exclues') : trad('1 vente exclue'))
-            .replace('{n}', st.nonFiables)].filter(Boolean).join(' · ')}</span></span>`}</summary>
-      <div class="segmented seg-mini" style="margin:4px 0 8px">
+    ${champFiltreJournal('ventes')}
+    <div id="bilanJournalVentes" class="ventes-bilan"></div>
+    <details class="data-view pli-journal" id="pliVentes" ${journalDeroule ? 'open' : ''}>
+      <summary><span class="pli-compte">${trad('Opérations détaillées')}</span></summary>
+      ${salesAccount !== null ? `<button type="button" class="btn sm ghost ventes-retour-comptes"
+        data-action="ventes-retour-comptes">${trad('Tous les comptes')}</button>` : ''}
+      <div class="segmented seg-mini">
         <button data-action="tri-ventes" data-tri="date" class="${triVentes === 'date' ? 'on' : ''}"
                 aria-pressed="${triVentes === 'date'}">${trad('Par date')}</button>
         <button data-action="tri-ventes" data-tri="montant" class="${triVentes === 'montant' ? 'on' : ''}"
                 aria-pressed="${triVentes === 'montant'}">${trad('Par montant')}</button>
       </div>
-${champFiltreJournal('ventes')}
       <div class="journal-corps" data-journal="ventes"></div>
-    </details>` : `<p class="empty">${trad('Aucune opération sur cette période.')}</p>`}`}
+    </details>
   </div>`;
 }
 
-const PHRASE_CREANCES_JOURNAL = 'Les restitutions et remboursements de tes créances y figurent à leur date. Ils ne comptent pas dans le résultat des ventes.';
+const libelleBaseVente = base => trad({
+  net: 'Net de frais', brut: 'Avant frais', inconnu: 'Base de frais non précisée',
+}[base]);
+const montantResultatVente = montant => montantSigne(montant, v => fmtEUR(v, 2));
+const comptesVentesParId = () => new Map(comptesJournalVentes().map(c => [c.id, c]));
+const compteAfficheVente = (v, comptes = comptesVentesParId()) => libelleCompteJournal(comptes.get(compteJournalDeVente(v)));
+
+function resultatsVentesParCompte(comptes, catalogue) {
+  if (!comptes.length) return '';
+  const lignes = comptes.map(c => ({ ...c, nom: libelleCompteJournal(catalogue.get(c.id)) }))
+    .sort((a, b) => Number(a.id === '') - Number(b.id === '') || a.nom.localeCompare(b.nom, locale()));
+  return `<section class="ventes-comptes" aria-labelledby="titreVentesParCompte">
+    <h3 id="titreVentesParCompte" tabindex="-1">${trad('Résultat par compte')}</h3>
+    <div class="liste-principale">${lignes.map(c => {
+      const bases = c.bases.filter(b => b.executions > 0);
+      return ligneListe({
+        action: 'ventes-compte', index: esc(c.id), titre: c.nom, classe: 'ventes-compte',
+        sous: c.nonCalculables && bases.length ? trad('Résultat partiel') : '',
+        valeur: bases.length ? bases.map(b => `<span class="ventes-compte-base">
+          <strong class="${cls(b.total)}">${montantResultatVente(b.total)}</strong>
+          <small>${libelleBaseVente(b.base)}</small></span>`).join('')
+          : `<span class="muted">${trad('Aucun résultat calculable')}</span>`,
+      });
+    }).join('')}</div>
+  </section>`;
+}
+
+function actualiserBilanVentes() {
+  const bloc = $('#bilanJournalVentes');
+  if (!bloc) return;
+  const filtres = filtresJournalVentes();
+  const j = journalVentes(filtres);
+  const st = bilanJournalVentes(j.lignes, filtres.range);
+  const aRattacher = j.lignes.filter(v => v.declaree && !compteJournalDeVente(v)).length;
+  const bases = st.bases.filter(b => b.executions > 0);
+  const basesMixtes = bases.length > 1;
+  const libelleGraphique = trad('Résultat mensuel et cumul');
+  const libelleMontant = trad(basesMixtes ? 'Résultat enregistré' : 'Résultat réalisé');
+  const baseGraphique = basesMixtes ? trad('Résultats enregistrés · bases de frais mixtes')
+    : bases.length ? libelleBaseVente(bases[0].base) : '';
+  const catalogue = comptesVentesParId();
+  const compte = filtres.compte === null ? trad('Tous les comptes') : libelleCompteJournal(catalogue.get(filtres.compte));
+  const actif = [filtres.range === 'all' ? trad('Toutes les années') : filtres.range, compte,
+    filtres.requete.trim() ? `« ${filtres.requete.trim()} »` : ''].filter(Boolean).join(' · ');
+  const nonCalculables = trad('{n} exécution(s) sans résultat calculable').replace('{n}', st.nonCalculables);
+  const resultat = bases.map(b => `<span><b class="${cls(b.total)}">${montantResultatVente(b.total)}</b>
+    <small>${libelleBaseVente(b.base)} · ${b.executions} ${trad('exéc.')}</small></span>`).join('');
+  const resultatVide = st.executions ? trad('Aucun résultat calculable') : '…';
+  const pointMois = m => ({
+    label: libelleMois(m.mois),
+    etiquette: st.mois.length > 12 ? m.mois : moisCourts()[Number(m.mois.slice(5)) - 1],
+    value: m.montant, cumul: m.cumul,
+    note: m.incomplet ? trad('Une partie du résultat de ce mois est inconnue.') : '',
+  });
+  const points = st.mois.map(pointMois);
+  const titreExtreme = (t, label) => `<button type="button" class="btn ghost sm ventes-extreme"
+      data-action="ventes-titre" data-titre="${esc(t.cle)}" data-nom="${esc(t.nom)}">
+    <span><small>${trad(label)}</small><b>${esc(t.nom)}</b></span>
+    <strong class="${cls(t.total)}">${montantResultatVente(t.total / 100)}</strong></button>`;
+  const afficherGraphe = points.length > 0 && !masqueActif();
+  bloc.innerHTML = `
+    <p class="hint ventes-actifs">${trad('Filtres actifs')} · ${esc(actif)}</p>
+    <dl class="ventes-stats">
+      <div class="ventes-resultat"><dt>${trad('Résultat réalisé')}</dt>
+        <dd>${resultat || resultatVide}</dd></div>
+      <div><dt>${trad('Nombre de ventes')}</dt><dd><b>${st.ordres}</b>
+        ${st.executions !== st.ordres ? `<small>${st.executions} ${trad('exécutions')}</small>` : ''}</dd></div>
+      <div><dt>${trad('Ventes gagnantes')}</dt><dd><b>${st.comparables
+        ? fmtPct(st.gagnants * 100 / st.comparables, 0) : '…'}</b>
+        ${st.comparables ? `<small>${st.gagnants} / ${st.comparables} ${trad('ordres comparables')}</small>` : ''}</dd></div>
+      <div><dt>${trad('Frais connus en euros')}</dt><dd><b>${st.fraisConnus === null ? '…' : fmtEUR(st.fraisConnus, 2)}</b>
+        ${st.executions ? `<small>${st.nbFraisConnus} / ${st.executions} ${trad('exéc.')}</small>` : ''}</dd></div>
+    </dl>
+    ${filtres.compte === null ? resultatsVentesParCompte(st.comptes, catalogue) : ''}
+    ${st.nonCalculables ? `<p class="hint">${nonCalculables}</p>` : ''}
+    ${st.fraisInconnus ? `<p class="hint">${trad('Frais inconnus sur {n} exécution(s).').replace('{n}', st.fraisInconnus)}</p>` : ''}
+    ${st.fraisSansChange ? `<p class="hint">${trad('Frais en devise sans équivalent en euros sur {n} exécution(s).')
+      .replace('{n}', st.fraisSansChange)}</p>` : ''}
+    ${aRattacher ? `<p class="hint">${trad('{n} vente(s) pour mémoire sans compte. Ouvre une vente pour vérifier le rattachement.')
+      .replace('{n}', aRattacher)}</p>` : ''}
+    ${st.comparables && (bases.length !== 1 || bases[0]?.base !== 'net')
+      ? `<p class="hint">${trad('Le taux utilise le résultat disponible de chaque ordre, selon sa base de frais.')}</p>` : ''}
+    ${st.comparables < st.ordres ? `<p class="hint">${trad('{n} ordre(s) sans résultat comparable.')
+      .replace('{n}', st.ordres - st.comparables)}</p>` : ''}
+    ${!st.executions ? `<p class="empty">${trad('Aucune vente pour ces filtres.')}</p>` : ''}
+    ${afficherGraphe || st.meilleur ? `<div class="ventes-evolution">
+      <div class="ventes-evolution-tete"><h3>${libelleGraphique}</h3>
+        ${baseGraphique ? `<span class="hint">${baseGraphique}</span>` : ''}
+      </div>
+      ${afficherGraphe ? `<div id="graphiqueJournalVentes" class="ventes-graphique"></div>
+        <p class="hint">${trad('Barres · résultat du mois. Courbe · cumul des montants connus.')}</p>
+        <details class="ventes-mois"><summary>${trad('Montants par mois')}</summary>
+          <table><thead><tr><th scope="col">${trad('Mois')}</th><th scope="col">${libelleMontant}</th>
+            <th scope="col">${trad('Cumul')}</th></tr></thead><tbody>
+            ${points.map(p => `<tr><th scope="row">${esc(p.label)}${p.note ? ` <small>${trad('Partiel')}</small>` : ''}</th>
+              <td>${p.value === null ? '…' : montantResultatVente(p.value)}</td><td>${montantResultatVente(p.cumul)}</td></tr>`).join('')}
+          </tbody></table>
+        </details>` : ''}
+      ${st.meilleur ? `<div class="ventes-extremes">
+        ${st.meilleur === st.pire ? titreExtreme(st.meilleur, 'Seul titre')
+          : titreExtreme(st.meilleur, 'Meilleur titre') + titreExtreme(st.pire, 'Pire titre')}
+      </div>${basesMixtes ? `<p class="hint">${trad('Classement sur les résultats enregistrés, toutes bases de frais confondues.')}</p>` : ''}` : ''}
+    </div>` : ''}`;
+  if (afficherGraphe) Charts.deltaBars($('#graphiqueJournalVentes'), {
+    items: points, cumuler: true, height: 190, libelle: [libelleGraphique, baseGraphique].filter(Boolean).join(' · '),
+    libelleMontant,
+  });
+}
 
 /* Les lignes du journal des ventes, pour le journal que `journalVentes` a
    retenu : chaque vente, sa porte, et la barre de son ampleur. */
@@ -1128,15 +1234,16 @@ const motifVente = r => trad(MOTIFS_VENTE[r.raison] || MOTIFS_VENTE.resultat);
 function lignesJournalVentes(j) {
   /* Barres et pourcentages sur les seules ventes fiables, la regle de
      `resultatVente` : une vente sans base n'a ni ampleur ni taux. */
+  const comptes = comptesVentesParId();
   const plusGrand = j.lignes.reduce((m, v) => {
     if (estReglementCreance(v)) return m;
-    const r = resultatVente(v);
+    const r = resultatJournalVente(v);
     return r.fiable ? Math.max(m, Math.abs(r.montant)) : m;
   }, 0);
   return v => {
-    const dev = v.currency || 'EUR';
+    const dev = deviseVenteOrigine(v);
     if (estReglementCreance(v)) return ligneOperationCreance(v, j);
-    const r = resultatVente(v);
+    const r = resultatJournalVente(v);
     const pct = r.fiable && num(v.invested) ? r.montant / num(v.invested) * 100 : null;
     const part = r.fiable && plusGrand ? Math.abs(r.montant) / plusGrand * 100 : 0;
     const teinte = r.fiable && r.montant >= 0 ? 'var(--good)' : 'var(--critical)';
@@ -1151,12 +1258,12 @@ function lignesJournalVentes(j) {
     return ligneListe({
       action: 'open-sale', index: j.rang.get(v),
       titre: v.name,
-      sous: [fmtDate(v.date), v.declaree ? trad('déclarée, pour mémoire')
+      sous: [fmtDate(v.date), compteAfficheVente(v, comptes), v.declaree ? trad('déclarée, pour mémoire')
                : v.typeActif === 'bien' ? trad('vendu {m}, ta part').replace('{m}', fmtEUR(num(v.gross)))
-               : num(v.qty) ? `${num(v.qty)} × ${fmtCur(v.price, dev)}`
-               : trad('{m} reçus').replace('{m}', fmtEUR(num(v.gross))),
-             r.fiable ? '' : motifVente(r)].filter(Boolean).join(' · '),
-      valeur: r.fiable ? `<span class="${cls(r.montant)}">${fmtSigned(r.montant)}</span>`
+               : num(v.qty) && montantVenteConnu(v.price) !== null ? `${num(v.qty)} × ${fmtCur(v.price, dev)}`
+               : montantVenteConnu(v.gross) !== null ? trad('{m} reçus').replace('{m}', fmtEUR(v.gross)) : '',
+             r.fiable ? libelleBaseVente(r.base) : motifVente(r)].filter(Boolean).join(' · '),
+      valeur: r.fiable ? `<span class="${cls(r.montant)}">${montantResultatVente(r.montant)}</span>`
         : `<span class="muted">${trad('non calculable')}</span>`,
       second: pct == null ? '' : fmtSignedPct(pct),
       classeSecond: r.fiable ? cls(r.montant) : 'muted',

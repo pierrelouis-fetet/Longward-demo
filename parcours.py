@@ -63,6 +63,222 @@ const confirmeOuverte = () => { const c = document.querySelector('#confirm'); re
 # pose un etat illisible et remet le profil propre avant de rendre la main.
 PARCOURS = [
     (
+        "Courbe du patrimoine sur mobile : un seul contour extérieur",
+        "#/overview", "overview", 375,
+        r"""
+        const zone = document.createElement('div');
+        zone.className = 'chart';
+        document.querySelector('#view').append(zone);
+        const series = [
+          { key: 'cash', color: '#598ddb' }, { key: 'bourse', color: '#36a8a2' },
+          { key: 'pe', color: '#c7699c' }, { key: 'creances', color: '#aa9e8d' },
+        ];
+        const points = [0, 0, 1800].map((creances, i) => ({
+          label: ['oct.', 'nov.', 'déc.'][i], cash: 3000, bourse: 20000, pe: 27000, creances,
+        }));
+        const dessiner = () => Charts.stackedArea(zone, { points, series, parts: true });
+        const trait = cle => zone.querySelector(`path[data-trait="${cle}"]`)?.getAttribute('d');
+        try {
+          dessiner();
+          const total = zone.querySelector('.chart-trace > polyline').getAttribute('points').split(' ');
+          const bande = zone.querySelector('polygon[data-bande="creances"]').getAttribute('points').split(' ');
+          if (bande[2] !== total[2] || total[1].split(',')[1] === total[2].split(',')[1])
+            return 'la créance du dernier mois doit encore augmenter la surface et son total';
+          if (trait('pe') !== '' || trait('creances') !== '') return 'un trait double encore le contour du dernier mois';
+          if (!trait('bourse')) return 'un séparateur intérieur lisible a disparu';
+          points[1].creances = 1700;
+          dessiner();
+          if (!/^M[^ML]+L[^ML]+$/.test(trait('pe') || '')) return 'la bordure intérieure doit réapparaître sur un intervalle complet';
+          return true;
+        } finally {
+          zone.remove();
+        }
+        """,
+    ),
+    (
+        "Aperçu sur mobile : patrimoine et courbe lisibles",
+        "#/overview", "overview", 375,
+        r"""
+        const precedent = Store.state, sauver = Store.save, netAvant = evoNet;
+        const reduit = window.matchMedia;
+        try {
+          await new Promise((ok, ko) => {
+            const script = document.createElement('script');
+            script.src = '/tests/fixture.js';
+            script.onload = ok; script.onerror = ko;
+            document.head.append(script);
+          });
+          Store.save = () => {};
+          const an = Number(todayISO().slice(0, 4)), mois = Number(todayISO().slice(5, 7));
+          Fixture.poser(s => {
+            const photo = s.monthly[0];
+            const jour = d => d.toISOString().slice(0, 10);
+            s.monthly = [
+              { ...photo, date: jour(new Date(Date.UTC(an - 1, mois - 1, 1))), v: { ...photo.v, c_pea: 7300 } },
+              { ...photo, date: jour(new Date(Date.UTC(an, mois - 7, 1))), v: { ...photo.v, c_pea: 9100 } },
+            ];
+          });
+          window.matchMedia = query => query === '(prefers-reduced-motion: reduce)' ? { matches: true } : reduit.call(window, query);
+          evoNet = true;
+          render();
+          const hero = () => document.querySelector('#view > .hero');
+          const montant = hero()?.querySelector('.hero-value');
+          const graphe = hero()?.querySelector('.hero-spark svg');
+          const zone = hero()?.querySelector('.hero-haut');
+          if (!montant || !graphe || !zone) return 'le montant ou la courbe manque';
+          const m = montant.getBoundingClientRect(), g = graphe.getBoundingClientRect(), z = zone.getBoundingClientRect();
+          if (!(g.top > m.bottom && g.width >= z.width - 1 && g.height >= 80)) return 'la courbe ne prend pas sa place sous le montant';
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'Aperçu déborde à 375 px';
+          if (hero().querySelectorAll('.hero-value').length !== 1 || !montant.textContent.includes(fmtEUR0Texte(nowTotals().total)))
+            return 'le patrimoine net manque ou est dupliqué';
+          if (hero().querySelectorAll('.hero-dates span').length !== 2) return 'les dates de la courbe manquent';
+          const repartition = document.querySelector('#view .repart-synthese');
+          if (!repartition || !repartition.querySelector('.hero-barre') ||
+              document.querySelectorAll('#view .hero-barre').length !== 1)
+            return 'la barre doit accompagner sa légende une seule fois';
+          const brut = hero().querySelector('[data-action="hero-base"][data-net=""]');
+          if (!brut) return 'la bascule net brut manque';
+          brut.click();
+          if (evoNet || !hero().querySelector('.hero-label').textContent.includes(trad('Patrimoine brut'))
+              || !hero().querySelector('svg polyline')) return 'la bascule ne met pas à jour la lecture';
+          Store.state.monthly = [];
+          render();
+          if (!hero()?.querySelector('.hero-value') || hero().querySelector('#heroSpark')) return 'une courbe est dessinée sans historique';
+          return true;
+        } finally {
+          window.matchMedia = reduit;
+          Store.save = sauver;
+          Store.state = precedent;
+          evoNet = netAvant;
+          refreshAccounts(); render();
+        }
+        """,
+    ),
+    (
+        "Journal des ventes sur mobile : période, compte, frais et rattachement",
+        "#/positions", "positions", 375,
+        r"""
+        const precedent = Store.state, sauver = Store.save, sauvegarder = Store.addBackup;
+        const range = salesRange, compte = salesAccount, deroule = journalDeroule;
+        const controle = JOURNAUX.ventes;
+        const cto = 'cto_parcours_ventes', pea = 'pea_parcours_ventes';
+        const memo = { id: 'm', date: '2026-01-20', name: 'Titre à rattacher', account: '', cashAccount: '',
+          declaree: true, gross: 102.15, realised: 2.15, invested: 100, note: 'Vente sur CTO Fictif Nord' };
+        const vente = { id: 'v', date: '2026-03-10', name: 'Titre fictif USD', account: cto, qty: 2,
+          currency: 'USD', price: 60, buyPrice: 55, grossOriginal: 120, fxSell: .9, fxDate: '2026-03-10',
+          gross: 108, invested: 95.66, realised: 12.34, fees: 1, feesCurrency: 'USD' };
+        const ancien = { ...vente, id: 'p', date: '2026-02-02', name: 'Titre fictif PEA', account: pea,
+          currency: 'EUR', fees: undefined, feesEUR: 0 };
+        const cession = { ...vente, id: 'b', name: 'Bien fictif vendu', account: 'bien_fictif',
+          typeActif: 'bien', cession: 'vente', gross: 300, invested: 100, realised: 200 };
+        const el = s => document.querySelector(s);
+        const choix = (action, valeur) => {
+          const champ = el(`select[data-action-change="${action}"]`);
+          if (!champ || ![...champ.options].some(o => o.value === valeur)) return false;
+          champ.value = valeur;
+          champ.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        };
+        const bilan = () => el('#bilanJournalVentes').textContent;
+        const lignes = () => [...document.querySelectorAll('#pliVentes [data-action="open-sale"]')];
+        try {
+          Store.save = () => {};
+          Store.addBackup = () => {};
+          Store.state = { ...precedent, meta: { ...precedent.meta, marches: null, autoRefresh: false },
+            etabs: [], comptes: [{ id: cto, type: 'cto', libelle: 'CTO Fictif Nord', cash: [], lignes: [] },
+              { id: 'cash_fictif', type: 'courant', libelle: 'Cash fictif', cash: [], lignes: [] },
+              { id: 'wallet_fictif', type: 'crypto', libelle: 'Wallet fictif', cash: [], lignes: [] }],
+            accounts: [{ id: pea, label: 'Ancien PEA Fictif Sud', type: 'pea' }],
+            sales: [memo, vente, ancien, cession], positions: [], now: {},
+            purchases: [{ id: 'a', date: '2024-01-02', name: 'Achat fictif', qty: 1, price: 1, currency: 'EUR' }] };
+          refreshAccounts();
+          salesRange = '2026'; salesAccount = null; journalDeroule = true;
+          JOURNAUX.ventes = { requete: '', titre: null, cache: null };
+          render();
+          const an = el('[data-action-change="sales-range"]').getBoundingClientRect();
+          const ac = el('[data-action-change="sales-account"]').getBoundingClientRect();
+          if (!(an.right < ac.left && an.top === ac.top && ac.height >= 44)) return 'les deux filtres ne tiennent pas côte à côte';
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'la page déborde sur mobile';
+          const comptesFiltre = [...el('[data-action-change="sales-account"]').options].map(o => o.value);
+          if (!comptesFiltre.includes(pea) || ['cash_fictif', 'wallet_fictif', 'bien_fictif'].some(id => comptesFiltre.includes(id)))
+            return 'le menu conserve des comptes hors marchés ou omet le PEA historique';
+          if (lignes().some(b => b.textContent.includes(cession.name))) return 'une cession immobilière reste dans le journal de Marchés';
+          if (el('.ventes-evolution select') || !bilan().includes('bases de frais mixtes'))
+            return 'le graphique doit réunir les bases sans sélecteur';
+          const mois = [...document.querySelectorAll('.ventes-mois tbody tr')];
+          if (!mois[0]?.cells[1].textContent.includes('2,15') || !mois[2]?.cells[2].textContent.includes('25,93'))
+            return 'janvier et le cumul doivent inclure toutes les bases de frais';
+          if (!lignes().some(b => b.textContent.includes(ancien.name))) return 'le PEA historique manque dans Tous les comptes';
+          const ligneCompte = id => [...document.querySelectorAll('[data-action="ventes-compte"]')].find(b => b.dataset.i === id);
+          if (!ligneCompte(cto)?.textContent.includes('11,44') || !ligneCompte(pea)?.textContent.includes('12,34')
+              || !ligneCompte('')?.textContent.includes('2,15') || ligneCompte(cto).getBoundingClientRect().height < 44)
+            return 'le résultat de chaque compte manque à la lecture mobile';
+          const saisie = el('.journal-filtre-champ[data-journal="ventes"]');
+          saisie.value = 'Titre fictif'; saisie.dispatchEvent(new Event('input'));
+          ligneCompte(cto).click();
+          if (el('[data-action-change="sales-account"]').value !== cto
+              || el('[data-action-change="sales-range"]').value !== '2026'
+              || el('.journal-filtre-champ[data-journal="ventes"]').value !== 'Titre fictif'
+              || !el('#pliVentes').open || lignes().length !== 1)
+            return 'la ligne du compte perd le filtre ou ses opérations';
+          el('[data-action="ventes-retour-comptes"]').click();
+          if (el('[data-action-change="sales-account"]').value !== '*' || !ligneCompte(pea)) return 'le retour à tous les comptes ne fonctionne pas';
+          const rechercheRendue = el('.journal-filtre-champ[data-journal="ventes"]');
+          rechercheRendue.value = ''; rechercheRendue.dispatchEvent(new Event('input'));
+          if (!choix('sales-account', cto) || lignes().length !== 1 || lignes()[0].textContent.includes(ancien.name))
+            return 'le filtre CTO laisse une vente d’un autre compte';
+          if (!bilan().includes('11,44') || !el('#graphiqueJournalVentes polyline')
+              || el('#graphiqueJournalVentes').querySelectorAll('g.vb').length !== 12) return 'le bilan ou les 12 mois du graphique ne suivent pas les filtres';
+          const recherche = el('.journal-filtre-champ[data-journal="ventes"]');
+          recherche.value = 'introuvable'; recherche.dispatchEvent(new Event('input'));
+          if (!bilan().includes('introuvable') || lignes().length || bilan().includes('11,44')) return 'la recherche ne filtre pas toute la section';
+          recherche.value = ''; recherche.dispatchEvent(new Event('input'));
+          el('[data-action="ventes-titre"]').click();
+          if (!el('#pliVentes').open || lignes().length !== 1) return 'le titre n’ouvre pas ses opérations';
+          lignes()[0].click();
+          const detail = el('#modalBody').textContent;
+          if (!detail.includes('USD') || !detail.includes('0,900000') || !detail.includes('11,44') || !detail.includes('CTO Fictif Nord'))
+            return 'le détail a perdu la devise, le change, le résultat au centime ou le compte';
+          el('#modalClose').click();
+          if (!choix('sales-range', '2024') || !bilan().includes('Aucune vente') || lignes().length)
+            return 'une année vide ne s’affiche pas correctement';
+          choix('sales-range', '2026');
+          choix('sales-account', '');
+          lignes()[0].click();
+          if (!el('[data-action="rattacher-vente"]') || memo.compteJournal) return 'la suggestion ne reste pas à valider';
+          el('[data-action="rattacher-vente"]').click();
+          if (!confirmeOuverte()) return 'la suggestion est appliquée sans confirmation';
+          el('#confirmYes').click();
+          if (!await attendre(() => memo.compteJournal === cto && !el('[data-action="rattacher-vente"]')
+              && el('#modalBody').textContent.includes('CTO Fictif Nord'))) return 'le compte suggéré n’est pas écrit ou le détail n’est pas actualisé';
+          el('#modalBody [data-action="edit-sale"]').click();
+          if (!await attendre(() => el('#f_compteJournal')?.value === cto)) return 'le compte historique n’est pas modifiable';
+          el('#f_compteJournal').value = '';
+          el('#frmOk').click();
+          if (!await attendre(() => memo.compteJournal === '')) return 'le rattachement ne peut pas être retiré';
+          if (memo.account || memo.cashAccount || Store.state.positions.length || Store.state.comptes[0].cash.length)
+            return 'un rattachement a modifié une source de vente, une position ou le cash';
+          location.hash = '#/accounts';
+          if (!await attendre(() => el('#pliCessionsActifs'))) return 'l’historique des cessions manque dans Actifs';
+          el('#pliCessionsActifs summary').click();
+          if (!await attendre(() => el('#pliCessionsActifs [data-action="open-sale"]')?.textContent.includes(cession.name)))
+            return 'la cession n’est plus consultable';
+          el('#pliCessionsActifs [data-action="open-sale"]').click();
+          if (!el('#modalTitle').textContent.includes(cession.name) || !el('#modalBody [data-action="del-sale"]'))
+            return 'le détail de la cession a perdu le geste d’annulation';
+          return true;
+        } finally {
+          if (confirmeOuverte()) el('#confirmNo').click();
+          if (!el('#modal').hidden) el('#modalClose').click();
+          Store.state = precedent;
+          Store.save = sauver; Store.addBackup = sauvegarder;
+          salesRange = range; salesAccount = compte; journalDeroule = deroule;
+          JOURNAUX.ventes = controle;
+          refreshAccounts(); render();
+        }
+        """,
+    ),
+    (
         "« Annuler » défait le dernier geste, et l'enregistrement suit",
         "#/data", "data", 1280,
         r"""
@@ -159,6 +375,183 @@ PARCOURS = [
         } finally {
           Quotes.healthData = sante0;
           window.fetch = fetch0;
+        }
+        """,
+    ),
+    (
+        "Importer reste disponible après avoir choisi un mois passé déjà rempli",
+        "#/budget", "budget", 390,
+        r"""
+        const sauve = Store.state, annee0 = budgetYear, sante0 = Quotes.healthData;
+        const fetch0 = window.fetch, cles = [cleStockage(), cleSauvegardes()];
+        const bruts = cles.map(c => localStorage.getItem(c));
+        const aujourdHui = todayISO(), courant = aujourdHui.slice(0, 7) + '-01';
+        const d = new Date(Date.UTC(+todayISO().slice(0, 4), +todayISO().slice(5, 7) - 2, 1));
+        const mois = d.toISOString().slice(0, 7) + '-01';
+        const cat = expenseCategories()[0];
+        if (!cat) return 'aucune catégorie de dépenses pour le parcours';
+        try {
+          const s = structuredClone(sauve);
+          s.budget.expenses = [{ month: mois, note: '', v: { [cat]: 37 } }];
+          Store.state = s; budgetYear = mois.slice(0, 4); render();
+          Quotes.healthData = () => Promise.resolve({ ok: true, lecture: true });
+          window.fetch = async (url, o) => String(url).endsWith('/api/lire-captures')
+            ? new Response(JSON.stringify({ operations: [
+                { date: aujourdHui, libelle: 'CB ESSAI', montant: -12,
+                  capture: 1, incertain: false, categorie: cat },
+              ] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+            : fetch0(url, o);
+          if (!cliquerVisible('.liste-mobile [data-action="edit-expense-month"]')) return 'la ligne du mois passé ne s’ouvre pas';
+          if (!await attendre(() => document.querySelector('#depImporter'))) return 'le bouton d’import manque dans le mois passé';
+          document.querySelector('#depNote').value = 'Note provisoire';
+          document.querySelector('#depImporter').click();
+          if (!await attendre(() => (document.querySelector('#impFichier')?.accept || '').includes('image/png')))
+            return 'l’import ouvert depuis le mois passé ne prend pas les captures';
+          if (Store.state.budget.expenses[0].note !== 'Note provisoire') return 'la saisie en cours a été perdue';
+          const champ = document.querySelector('#impFichier');
+          const toile = document.createElement('canvas');
+          toile.width = 40; toile.height = 80;
+          toile.getContext('2d').fillRect(0, 0, 40, 80);
+          const blob = await new Promise(r => toile.toBlob(r, 'image/png'));
+          const fichiers = new DataTransfer();
+          fichiers.items.add(new File([blob], 'capture.png', { type: 'image/png' }));
+          champ.files = fichiers.files;
+          champ.dispatchEvent(new Event('change', { bubbles: true }));
+          if (!await attendre(() => document.querySelector('#modalBody .imp-mois')?.textContent.includes(fmtMonth(mois))))
+            return 'les opérations lues ne sont pas proposées sur le mois ouvert';
+          const choisir = cible => {
+            const champ = document.querySelector('#impDestination');
+            champ.value = cible.slice(0, 7);
+            champ.dispatchEvent(new Event('change', { bubbles: true }));
+          };
+          if (document.querySelector('#impDestination').value !== mois.slice(0, 7))
+            return 'le sélecteur ne propose pas le mois de la fiche';
+          choisir(courant);
+          const resume = () => document.querySelector('#modalBody .imp-mois')?.textContent || '';
+          if (!resume().includes(fmtMonth(courant)) || resume().includes(fmtMonth(mois)))
+            return 'l’aperçu ne suit pas le mois choisi';
+          choisir(mois);
+          const importer = document.querySelector('#impOk');
+          if (importer.disabled || !resume().includes(trad('déjà saisi')) || document.querySelector('select[data-mois]'))
+            return 'le mois rempli grise encore l’import ou demande un choix supplémentaire';
+          if (Store.state.budget.expenses[0].v[cat] !== 37) return 'la lecture a modifié les montants avant validation';
+          const avantSauvegardes = localStorage.getItem(cles[1]);
+          importer.click();
+          if (!document.querySelector('#confirmTitle').textContent.includes(fmtMonth(mois))
+              || !document.querySelector('#confirmMsg').textContent.includes(trad('Cet import remplace tous les montants de dépenses du mois.')))
+            return 'la validation ne demande pas de confirmer le remplacement du mois choisi';
+          if (!document.querySelector('#modal').inert) return 'la destination reste modifiable pendant la confirmation';
+          document.querySelector('#confirmNo').click();
+          if (!await attendre(() => !importer.disabled && !document.querySelector('#modal').inert))
+            return 'annuler bloque la reprise de l’import';
+          if (Store.state.budget.expenses[0].v[cat] !== 37 || localStorage.getItem(cles[1]) !== avantSauvegardes
+              || document.querySelector('#impDestination')?.value !== mois.slice(0, 7))
+            return 'annuler modifie l’aperçu, les dépenses ou les sauvegardes';
+          importer.click();
+          document.querySelector('#confirmYes').click();
+          const depenses = () => Store.state.budget.expenses;
+          if (!await attendre(() => depenses().find(r => r.month === mois)?.v[cat] === 12))
+            return 'la capture n’est pas écrite sur le mois choisi';
+          if (depenses().find(r => r.month === mois)?.note !== 'Note provisoire'
+              || expenseRowTotalBrut(depenses().find(r => r.month === courant)))
+            return 'l’import modifie la note ou le mois lu à la place du mois choisi';
+          return true;
+        } finally {
+          Quotes.healthData = sante0; window.fetch = fetch0;
+          Store.state = sauve; budgetYear = annee0;
+          cles.forEach((c, i) => { if (bruts[i] === null) localStorage.removeItem(c); else localStorage.setItem(c, bruts[i]); });
+          render();
+        }
+        """,
+    ),
+    (
+        "Un CSV mono-mois peut mettre à jour un autre mois déjà rempli",
+        "#/budget", "budget", 375,
+        r"""
+        const sauve = Store.state, cles = [cleStockage(), cleSauvegardes()];
+        const bruts = cles.map(c => localStorage.getItem(c));
+        try {
+          Store.state = structuredClone(sauve);
+          Store.state.budget.categories = ['Courses', 'Voyages'];
+          Store.state.budget.expenses = [{ month: '2024-01-01', note: '', v: { Courses: 30, Voyages: -30 } }];
+          const lire = async lignes => {
+            importerTableau('depenses', new File([lignes], 'suivi.csv', { type: 'text/csv' }));
+            if (!await attendre(() => document.querySelector('#impSuite')?.onclick)) return false;
+            document.querySelector('#impSuite').click();
+            return document.querySelector('#impOk')?.onclick;
+          };
+          if (!await lire('Mois;Courses\n2024-02;13,20\n2024-03;4,10')) return 'le CSV multi-mois ne se lit pas';
+          if (document.querySelector('#impDestination') || document.querySelectorAll('.imp-mois').length !== 2)
+            return 'le CSV multi-mois ne garde pas les dates de ses lignes';
+          document.querySelector('#modalClose').click();
+          if (!await lire('Mois;Courses\n2024-02;13,20')) return 'le CSV mono-mois ne se lit pas';
+          const champ = document.querySelector('#impDestination');
+          if (champ?.value !== '2024-02') return 'le mois d’origine du CSV n’est pas proposé';
+          champ.value = '2024-01';
+          champ.dispatchEvent(new Event('change', { bubbles: true }));
+          const importer = document.querySelector('#impOk');
+          if (importer.disabled || document.querySelector('#impRemplacer'))
+            return 'le CSV demande toujours une autorisation cachée pour un mois rempli';
+          importer.click();
+          if (!document.querySelector('#confirmTitle').textContent.includes(fmtMonth('2024-01-01'))
+              || !document.querySelector('#confirmMsg').textContent.includes(trad('Seules les catégories du fichier sont mises à jour.')))
+            return 'le mois rempli, de total nul, ne demande pas de confirmer la mise à jour par catégorie';
+          document.querySelector('#confirmYes').click();
+          const montant = m => Store.state.budget.expenses.find(r => r.month === m)?.v.Courses;
+          if (!await attendre(() => montant('2024-01-01') === 13.2) || montant('2024-02-01'))
+            return 'le CSV est écrit sur le mauvais mois';
+          if (Store.state.budget.expenses.find(r => r.month === '2024-01-01')?.v.Voyages !== -30)
+            return 'le CSV efface une catégorie absente du fichier';
+          return true;
+        } finally {
+          Store.state = sauve;
+          cles.forEach((c, i) => { if (bruts[i] === null) localStorage.removeItem(c); else localStorage.setItem(c, bruts[i]); });
+          render();
+        }
+        """,
+    ),
+    (
+        "Tout effacer vide les dépenses du mois confirmé",
+        "#/budget", "budget", 375,
+        r"""
+        const sauve = Store.state, annee0 = budgetYear, cle = cleStockage(), brut = localStorage.getItem(cle);
+        try {
+          Store.state = structuredClone(sauve);
+          const b = Store.state.budget;
+          b.categories = ['Courses', 'Voyages'];
+          const ligne = { month: '2024-11-01', note: 'Note gardée', v: { Courses: 27, Voyages: 16 },
+            avantRegroupement: { v: { Courses: 27, Voyages: 16 }, total: 43 } };
+          const autre = { month: '2024-12-01', note: '', v: { Courses: 81 } };
+          b.expenses = [ligne, autre];
+          const voisin = JSON.stringify(autre), charges = JSON.stringify(b.fixedCharges);
+          budgetYear = '2024'; render();
+          if (!cliquerVisible('.liste-mobile [data-action="edit-expense-month"][data-i="0"]'))
+            return 'le mois à effacer ne s’ouvre pas';
+          const bouton = document.querySelector('#depToutEffacer');
+          if (!bouton || bouton.disabled) return 'le bouton Tout effacer manque';
+          document.querySelector('#depNote').value = 'Note en cours';
+          bouton.click();
+          if (!document.querySelector('#confirmTitle').textContent.includes(fmtMonth(ligne.month)))
+            return 'la confirmation ne nomme pas le mois';
+          document.querySelector('#confirmNo').click();
+          await attendre(() => document.activeElement === bouton);
+          if (expenseRowTotalBrut(ligne) !== 43) return 'annuler a effacé les dépenses';
+          bouton.click();
+          document.querySelector('#confirmYes').click();
+          if (!await attendre(() => bouton.disabled)) return 'le formulaire ne se vide pas';
+          const stocke = JSON.parse(localStorage.getItem(cle)).budget;
+          const vide = stocke.expenses.find(r => r.month === ligne.month);
+          if (Object.keys(vide.v).length || vide.avantRegroupement || expenseRowTotalBrut(ligne))
+            return 'des dépenses restent dans le mois vidé';
+          if (vide.note !== 'Note gardée' || document.querySelector('#depNote').value !== 'Note en cours')
+            return 'la note enregistrée ou sa modification en cours a changé';
+          if (JSON.stringify(stocke.expenses.find(r => r.month === autre.month)) !== voisin
+              || JSON.stringify(stocke.fixedCharges) !== charges) return 'une donnée hors du mois a changé';
+          return true;
+        } finally {
+          Store.state = sauve; budgetYear = annee0;
+          if (brut === null) localStorage.removeItem(cle); else localStorage.setItem(cle, brut);
+          render();
         }
         """,
     ),
@@ -519,8 +912,11 @@ PARCOURS = [
         Store.save(); render();
         await pause(150);
         if (!currentMonthPending().missing || !depensesEnAttente().missing) return 'les deux rappels ne s’allument pas';
-        const carte = document.querySelector('#view > .rappels');
+        const carte = document.querySelector('#view .rappels');
         if (!carte) return 'aucune carte ne porte les rappels';
+        const duo = carte.closest('.apercu-duo');
+        if (duo && !carte.previousElementSibling?.matches('.repart-synthese'))
+          return 'la répartition doit précéder les rappels';
         const rangees = [...carte.querySelectorAll(':scope > .rappel')];
         if (rangees.length !== 2) return `${rangees.length} rangée(s) au lieu de deux`;
         for (const r of rangees) {
@@ -540,9 +936,9 @@ PARCOURS = [
         """,
         "TOUCHE:Enter",
         r"""
-        if (!await attendre(() => document.querySelectorAll('#view > .rappels > .rappel').length === 1)) return 'Entrée sur « Plus tard » ne retire pas sa rangée';
-        document.querySelector('#view > .rappels [data-action="taire-rappel"]').click();
-        if (!await attendre(() => !document.querySelector('#view > .rappels'))) return 'après la dernière croix, une carte vide reste';
+        if (!await attendre(() => document.querySelectorAll('#view .rappels > .rappel').length === 1)) return 'Entrée sur « Plus tard » ne retire pas sa rangée';
+        document.querySelector('#view .rappels [data-action="taire-rappel"]').click();
+        if (!await attendre(() => !document.querySelector('#view .rappels'))) return 'après la dernière croix, une carte vide reste';
         return true;
         """],
     ),

@@ -387,7 +387,7 @@ function render() {
   }
   host.innerHTML = html;
 
-  if (lavisAvant !== null) {
+  if (lavisAvant !== null && (!arrivee || changeOnglet)) {
     const seg = $('.sous-onglets .segmented');
     const i = seg && [...seg.children].findIndex(b => b.classList.contains('on'));
     if (seg && i >= 0 && i !== lavisAvant) {

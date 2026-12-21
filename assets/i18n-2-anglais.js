@@ -378,6 +378,7 @@ Object.assign(I18N.en, {
     "Rythme d'accumulation": "Accumulation pace",
     "Récupérer les cours de bourse": "Fetch market prices",
     "Saisir les dépenses du mois": "Enter the month's spending",
+    "Importer un fichier ou une capture": "Import a file or screenshot",
     "Suis ce que tu dépenses chaque mois. Saisis un premier mois pour découvrir ta moyenne mensuelle et ce qu’il te reste réellement.": "Track what you spend each month. Enter a first month to see your monthly average and what you really have left.",
     "Régler un objectif mensuel": "Set a monthly target",
     "Sans ça, ton patrimoine baisserait du montant vendu": "Without it, your wealth would drop by the amount sold",

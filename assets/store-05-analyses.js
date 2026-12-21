@@ -529,6 +529,7 @@ function destinationDeVente(v) {
 function champsCession({ actifId, typeActif, source, destination, credite, produit, sortie }) {
   return {
     actifId: actifId || '', typeActif,
+    accountLabel: ACC[source]?.label || '',
     destination: !destination ? 'hors' : destination === destinationAuto(source) ? 'auto' : 'choisie',
     perimetre: credite || !num(produit) ? 'interne' : 'sortie',
     sortie: round2(num(sortie)),
@@ -554,7 +555,7 @@ function salePreview(p, qty, price, fxSell) {
   };
 }
 
-function sellPosition({ index, qty, price, fxSell, cashAccount, cashPart, date, note }) {
+function sellPosition({ index, qty, price, fxSell, fxDate, fxSource, cashAccount, cashPart, date, note }) {
   const erreur = verifierVente({ index, qty, price, fxSell, cashAccount, cashPart, date });
   if (erreur) return { erreur };
   const p = Store.state.positions[index];
@@ -573,6 +574,7 @@ function sellPosition({ index, qty, price, fxSell, cashAccount, cashPart, date, 
     ...(cashAccount ? { cashPart: String(cashPart || '').replace(/\+$/, '') } : {}),
     qty: ap.qty, price: num(price), currency: p.currency || 'EUR',
     fxSell: num(fxSell) || 1, buyPrice: num(p.buyPrice), fxBuy: tauxAchat(p),
+    ...(p.currency && p.currency !== deviseBase() ? { grossOriginal: round2(ap.qty * num(price)), fxDate, fxSource } : {}),
     gross: round2(ap.gross), invested: ap.invested,
     realised: ap.realised == null ? null : round2(round2(ap.gross) - ap.invested),
     note: note || '',
@@ -1091,7 +1093,7 @@ function annulerVenteBienSansVerifier(i, v) {
    qu'elle n'a rien a rendre. Deux montants saisis -- l'encaisse et le
    resultat -- et le prix de revient s'en derive : c'est ce qu'on sait
    encore d'une vente d'il y a trois ans. */
-function declarerVente({ date, name, gross, realised, note }) {
+function declarerVente({ date, name, gross, realised, note, compteJournal, realisedBasis, feesEUR, orderId }) {
   const erreur = verifierDeclaration({ date, name, gross, realised });
   if (erreur) return { erreur };
   Store.state.sales = Store.state.sales || [];
@@ -1107,7 +1109,41 @@ function declarerVente({ date, name, gross, realised, note }) {
     note: note || '',
     declaree: true,
   });
-  return Store.state.sales[0];
+  const vente = Store.state.sales[0];
+  renseignerVenteJournal(vente, { compteJournal, realisedBasis, feesEUR, orderId });
+  return vente;
+}
+
+function renseignerVenteJournal(v, { compteJournal, realisedBasis, feesEUR, orderId,
+    deviseOrigine, grossOriginal, fxSell, fxDate, fxSource }) {
+  if (v.declaree) {
+    const compte = compteJournal && comptesJournalVentes().find(c => c.id === compteJournal);
+    if (compteJournal === '' || compte) {
+      v.compteJournal = compteJournal;
+      v.accountLabel = compte ? libelleCompteJournal(compte) : '';
+    }
+    if (['net', 'brut', 'inconnu'].includes(realisedBasis)) v.realisedBasis = realisedBasis;
+    if (deviseOrigine != null) {
+      const devise = String(deviseOrigine).trim().toUpperCase() || deviseBase();
+      if (devise === deviseBase() && deviseVenteOrigine(v) !== deviseBase()) {
+        v.currency = devise;
+        delete v.grossOriginal;
+        delete v.fxSell;
+        delete v.fxDate;
+        delete v.fxSource;
+      } else if (devise !== deviseBase() && /^[A-Z]{3}$/.test(devise)) {
+        v.currency = devise;
+        v.grossOriginal = montantVenteConnu(grossOriginal);
+        v.fxSell = montantVenteConnu(fxSell);
+        v.fxDate = fxDate || '';
+        v.fxSource = String(fxSource || '').trim();
+      }
+    }
+  }
+  if (feesEUR === '') delete v.feesEUR;
+  else if (montantVenteConnu(feesEUR) !== null && nombreValide(feesEUR, 'montant'))
+    v.feesEUR = round2(montantVenteConnu(feesEUR));
+  if (orderId != null) v.orderId = String(orderId).trim();
 }
 
 function annulerVente(i) {
@@ -1250,12 +1286,17 @@ function resultatVente(v) {
   if (estReglementCreance(v)) return non('creance');
   const sansCout = !v.declaree && (v.cession ? v.invested == null : !(num(v.buyPrice) > 0));
   if (sansCout) return non('prixDeRevient');
-  if (!estNombre(v.realised)) return non('resultat');
-  const r = Number(v.realised);
+  const r = montantVenteConnu(v.realised);
+  if (r === null) return non('resultat');
   if (!v.declaree) {
-    if (!estNombre(v.gross) || !estNombre(v.invested)) return non('historique');
-    const attendu = Number(v.gross) - Number(v.invested);
-    if (Math.abs(r - attendu) > 0.05) return non('incoherent');
+    const produit = montantVenteConnu(v.gross), investi = montantVenteConnu(v.invested);
+    if (produit === null || investi === null) return non('historique');
+    let attendu = produit - investi;
+    if (v.realisedBasis === 'net' && v.grossBasis !== 'net') {
+      const frais = fraisVenteJournal(v);
+      attendu = frais === null ? null : attendu - frais;
+    }
+    if (attendu !== null && Math.abs(r - attendu) > 0.05) return non('incoherent');
   }
   return { montant: r, fiable: true, raison: null };
 }
@@ -1270,7 +1311,7 @@ function statsDesVentes(ventes) {
   /* Les sommes ne portent que sur les ventes fiables : une vente sans base ne
      compte ni pour zero ni pour son produit. `partiel` le dit. */
   const fiables = ventes.filter(v => resultatVente(v).fiable);
-  const realised = fiables.reduce((s, v) => s + Number(v.realised), 0);
+  const realised = fiables.reduce((s, v) => s + montantVenteConnu(v.realised), 0);
   const invested = fiables.reduce((s, v) => s + num(v.invested), 0);
   const grossFiables = fiables.reduce((s, v) => s + num(v.gross), 0);
   const encaisseFiables = fiables.reduce((s, v) => s + encaisseNetVente(v), 0);
@@ -1286,7 +1327,7 @@ function statsDesVentes(ventes) {
        La regle de la maison, deja tenue par `deltas()` : un pourcentage
        n'existe que sur une base positive, et l'ecran se contente de l'euro. */
     pct: invested > 0 ? realised / invested * 100 : null,
-    wins: fiables.filter(v => Number(v.realised) > 0).length,
+    wins: fiables.filter(v => montantVenteConnu(v.realised) > 0).length,
   };
 }
 
@@ -1305,6 +1346,199 @@ const nomCorrespond = (nom, requete) => {
   const q = sansAccents(String(requete || '').trim());
   return !q || sansAccents(nom).includes(q);
 };
+
+const BASES_RESULTAT_VENTE = ['net', 'brut', 'inconnu'];
+const montantVenteConnu = valeur => typeof valeur === 'number'
+  ? Number.isFinite(valeur) ? valeur : null
+  : lireNombre(valeur);
+const deviseVenteOrigine = v => /^[A-Z]{3}$/.test(v.currency || '') ? v.currency : deviseBase();
+const changeVenteEnregistre = v => {
+  const taux = montantVenteConnu(v.fxSell);
+  return taux > 0 ? taux : null;
+};
+
+function fraisVenteDevise(v) {
+  const montant = montantVenteConnu(v.fees);
+  return montant !== null && montant >= 0 && /^[A-Z]{3}$/.test(v.feesCurrency || '')
+    ? { montant, devise: v.feesCurrency } : null;
+}
+
+function fraisVenteJournal(v) {
+  const euros = montantVenteConnu(v.feesEUR);
+  if (euros !== null && euros >= 0) return round2(euros);
+  const frais = fraisVenteDevise(v);
+  if (!frais) return null;
+  const { montant, devise } = frais;
+  if (devise === deviseBase() || montant === 0) return round2(montant);
+  const taux = devise === deviseVenteOrigine(v) ? changeVenteEnregistre(v) : null;
+  return taux === null ? null : round2(montant * taux);
+}
+
+function resultatJournalVente(v) {
+  const resultat = resultatVente(v);
+  const frais = fraisVenteJournal(v);
+  const base = BASES_RESULTAT_VENTE.includes(v.realisedBasis) ? v.realisedBasis
+    : v.declaree ? 'inconnu' : 'brut';
+  const passeAuNet = base === 'brut' && frais !== null;
+  return { ...resultat, frais, base: passeAuNet ? 'net' : base,
+    montant: resultat.fiable ? round2(resultat.montant - (passeAuNet ? frais : 0)) : null };
+}
+
+const compteJournalDeVente = v => v.declaree && v.compteJournal != null
+  ? v.compteJournal : v.account || '';
+
+function comptesJournalVentes() {
+  const comptes = new Map((Store.state.accounts || []).map(c => [c.id, { ...c }]));
+  for (const c of COMPTES()) comptes.set(c.id, {
+    id: c.id, label: nomCompteV2(c), broker: nomEtabDe(c), type: c.type,
+  });
+  for (const v of Store.state.sales || []) {
+    const id = compteJournalDeVente(v);
+    if (id && (!comptes.has(id) || !comptes.get(id).label))
+      comptes.set(id, { ...comptes.get(id), id, label: v.accountLabel || id });
+  }
+  return [...comptes.values()].sort((a, b) => String(a.label || a.id).localeCompare(String(b.label || b.id), locale()));
+}
+
+function venteDuJournalMarches(v, comptes) {
+  if (estReglementCreance(v) || v.cession) return false;
+  if (v.typeActif) return v.typeActif === 'titre';
+  if (['immobilier', 'nonCote', 'creance', 'creances', 'bienValeur', 'garanti', 'liquidites'].includes(v.assetClass)) return false;
+  const compte = comptes.get(compteJournalDeVente(v));
+  const type = TYPES_COMPTE.find(t => t.id === compte?.type) || typesPerso().find(t => t.id === compte?.type);
+  if (type) return !!type.titres;
+  return true;
+}
+
+function ventesDuJournalMarches(ventes = Store.state.sales || [], comptes = comptesJournalVentes()) {
+  const parId = new Map(comptes.map(c => [c.id, c]));
+  return ventes.filter(v => venteDuJournalMarches(v, parId));
+}
+
+function comptesDuJournalMarches() {
+  const comptes = comptesJournalVentes();
+  const ventes = ventesDuJournalMarches(Store.state.sales || [], comptes);
+  const historique = new Set(ventes.map(compteJournalDeVente));
+  const positions = new Set((Store.state.positions || []).map(p => p.account));
+  return comptes.filter(c => {
+    if (historique.has(c.id)) return true;
+    const compte = compteById(c.id);
+    if (!compte || compte.statut === 'archive' || !typeCompte(c.type).titres) return false;
+    return c.type !== 'crypto' || positions.has(c.id);
+  });
+}
+
+function libelleCompteJournal(c) {
+  if (!c) return trad('Compte non renseigné');
+  const nom = c.label || c.id;
+  return c.broker && !nomCorrespond(nom, c.broker) ? `${nom} · ${c.broker}` : nom;
+}
+function suggererCompteVente(vente, comptes = comptesJournalVentes()) {
+  if (!vente.declaree || compteJournalDeVente(vente)) return null;
+  const normaliser = valeur => sansAccents(valeur).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const note = ` ${normaliser(vente.note)} `;
+  const matches = comptes.filter(({ label, broker, type }) => {
+    const variantes = [label, broker && `${label} ${broker}`, broker && type && `${type} ${broker}`,
+      broker && type && `${broker} ${type}`];
+    if (normaliser(broker) === 'interactive brokers' && type) variantes.push(`${type} ibkr`, `ibkr ${type}`);
+    return variantes.map(normaliser).some(nom => nom.includes(' ') && note.includes(` ${nom} `));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function cleTitreVendu(v) {
+  if (v.isin) return `isin:${String(v.isin).trim().toUpperCase()}`;
+  if (v.symbol) return `symbole:${String(v.symbol).trim().toUpperCase()}:${deviseVenteOrigine(v)}`;
+  return `nom:${sansAccents(v.name).trim()}`;
+}
+
+function identitesTitresVendus(ventes) {
+  const noms = new Map(), symboles = new Map();
+  const nom = v => sansAccents(v.name).trim();
+  const symbole = v => v.symbol ? `${String(v.symbol).trim().toUpperCase()}:${deviseVenteOrigine(v)}` : '';
+  const ajouter = (map, alias, cle) => {
+    if (!alias) return;
+    if (!map.has(alias)) map.set(alias, cle);
+    else if (map.get(alias) !== cle) map.set(alias, null);
+  };
+  for (const v of ventes) if (v.isin) ajouter(symboles, symbole(v), cleTitreVendu(v));
+  const identifiant = v => v.isin ? cleTitreVendu(v) : symboles.get(symbole(v)) || cleTitreVendu(v);
+  for (const v of ventes) if (v.isin || v.symbol) ajouter(noms, nom(v), identifiant(v));
+  return v => v.isin || v.symbol ? identifiant(v) : noms.get(nom(v)) || cleTitreVendu(v);
+}
+
+function bilanJournalVentes(lignes, range, cleTitre = identitesTitresVendus(Store.state.sales || lignes)) {
+  const ventes = lignes.filter(v => !estReglementCreance(v));
+  const ordres = new Map();
+  const moisAvecVentes = new Map();
+  const creerBases = () => Object.fromEntries(BASES_RESULTAT_VENTE.map(base => [base, { total: 0, executions: 0 }]));
+  const lireBases = donnees => BASES_RESULTAT_VENTE.map(base => ({
+    base, total: donnees[base].total / 100, executions: donnees[base].executions,
+  }));
+  const parBase = creerBases(), parCompte = new Map();
+  const resultatsMensuels = new Map(), resultatsTitres = new Map();
+  let fraisConnus = 0, nbFraisConnus = 0, fraisSansChange = 0, nonCalculables = 0;
+  for (const v of ventes) {
+    const r = resultatJournalVente(v);
+    const compte = compteJournalDeVente(v), titre = cleTitre(v);
+    if (!parCompte.has(compte)) parCompte.set(compte, { bases: creerBases(), nonCalculables: 0 });
+    const bilanCompte = parCompte.get(compte);
+    const id = String(v.orderId ?? '').trim();
+    const ordre = id && compte ? JSON.stringify([compte, titre, id]) : v;
+    const execut = ordres.get(ordre) || [];
+    execut.push(r);
+    ordres.set(ordre, execut);
+    if (r.frais !== null) {
+      fraisConnus += Math.round(r.frais * 100);
+      nbFraisConnus++;
+    } else if (fraisVenteDevise(v)) fraisSansChange++;
+    const mois = dateISOValide(v.date) ? v.date.slice(0, 7) : '';
+    if (mois) moisAvecVentes.set(mois, (moisAvecVentes.get(mois) || 0) + Number(!r.fiable));
+    if (!r.fiable) { nonCalculables++; bilanCompte.nonCalculables++; continue; }
+    const centimes = Math.round(r.montant * 100);
+    parBase[r.base].total += centimes;
+    parBase[r.base].executions++;
+    bilanCompte.bases[r.base].total += centimes;
+    bilanCompte.bases[r.base].executions++;
+    if (mois) resultatsMensuels.set(mois, (resultatsMensuels.get(mois) || 0) + centimes);
+    const groupe = resultatsTitres.get(titre) || { cle: titre, nom: v.name, total: 0 };
+    groupe.total += centimes;
+    resultatsTitres.set(titre, groupe);
+  }
+  let gagnants = 0, comparables = 0;
+  for (const executions of ordres.values()) {
+    if (executions.some(r => !r.fiable || r.base !== executions[0].base)) continue;
+    comparables++;
+    if (executions.reduce((s, r) => s + Math.round(r.montant * 100), 0) > 0) gagnants++;
+  }
+  const dates = [...moisAvecVentes.keys()].sort();
+  const debut = estAnnee(range) ? `${range}-01` : dates[0];
+  const fin = estAnnee(range) ? `${range}-12` : dates.at(-1);
+  const periode = [];
+  if (debut && fin) {
+    const indice = m => Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1;
+    for (let i = indice(debut); i <= indice(fin); i++)
+      periode.push(`${String(Math.floor(i / 12)).padStart(4, '0')}-${String(i % 12 + 1).padStart(2, '0')}`);
+  }
+  const bases = lireBases(parBase);
+  const comptes = [...parCompte].map(([id, bilan]) => ({
+    id, bases: lireBases(bilan.bases), nonCalculables: bilan.nonCalculables,
+  }));
+  let cumul = 0;
+  const mois = periode.map(m => {
+    const incomplet = (moisAvecVentes.get(m) || 0) > 0;
+    const montant = resultatsMensuels.get(m);
+    cumul += montant ?? 0;
+    return { mois: m, montant: incomplet && montant === undefined ? null : (montant ?? 0) / 100,
+      cumul: cumul / 100, incomplet };
+  });
+  const titres = [...resultatsTitres.values()].sort((a, b) => b.total - a.total
+    || String(a.nom).localeCompare(String(b.nom), locale()));
+  return { bases, comptes, mois, meilleur: titres[0] || null, pire: titres.at(-1) || null,
+    ordres: ordres.size, executions: ventes.length, comparables, gagnants,
+    fraisConnus: nbFraisConnus ? fraisConnus / 100 : null, nbFraisConnus,
+    fraisSansChange, fraisInconnus: ventes.length - nbFraisConnus - fraisSansChange, nonCalculables };
+}
 function grouperParMois(lignes, lireDate) {
   const groupes = [];
   for (const x of lignes) {
@@ -1319,15 +1553,27 @@ function grouperParMois(lignes, lireDate) {
    groupe par mois avec le sous-total du resultat ; par montant, un classement
    global, pertes en fin, sans mois : grouper detruirait le classement. `rang`
    est la place de chaque vente dans l'etat, celle que la fiche d'une vente lit. */
-function journalVentes({ range, tri = 'date', requete = '' } = {}) {
+function journalVentes({ range, tri = 'date', requete = '', compte = null, titre = null, perimetre = null } = {}) {
   const toutes = Store.state.sales || [];
   const rang = new Map(toutes.map((v, i) => [v, i]));
-  const periode = salesStats(range).sales;
-  const retenues = periode.filter(v => nomCorrespond(v.name, requete));
+  const marches = perimetre ? ventesDuJournalMarches(toutes) : toutes;
+  const aVoir = perimetre === 'actifs' ? (() => {
+    const retenues = new Set(marches);
+    return toutes.filter(v => !retenues.has(v));
+  })() : marches;
+  const { debut, fin } = rangeBornes(range);
+  const periode = aVoir.filter(v => {
+    const date = String(v.date || '');
+    return (!debut || date >= debut) && (!fin || date <= fin)
+      && (compte === null || compteJournalDeVente(v) === compte);
+  });
+  const cleTitre = titre === null ? null : identitesTitresVendus(toutes);
+  const retenues = periode.filter(v => nomCorrespond(`${v.name || ''} ${v.symbol || ''} ${v.isin || ''}`, requete)
+    && (!cleTitre || cleTitre(v) === titre));
   /* Par montant, les ventes sans resultat fiable vont en fin : elles n'ont pas
      de rang dans un classement de resultats. Une operation de creance non plus :
      `resultatVente()` ne lui en connait pas. */
-  const cle = v => { const r = resultatVente(v); return r.fiable ? r.montant : -Infinity; };
+  const cle = v => resultatJournalVente(v).montant ?? -Infinity;
   const lignes = tri === 'montant'
     ? retenues.slice().sort((a, b) => (cle(b) - cle(a)) || rang.get(a) - rang.get(b))
     : retenues.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))
@@ -1338,7 +1584,7 @@ function journalVentes({ range, tri = 'date', requete = '' } = {}) {
     const ventes = g.lignes.filter(v => !estReglementCreance(v));
     const fiables = ventes.filter(v => resultatVente(v).fiable);
     return { ...g, partiel: fiables.length < ventes.length,
-             sousTotal: fiables.length ? round2(fiables.reduce((s, v) => s + Number(v.realised), 0)) : null };
+             sousTotal: fiables.length ? round2(fiables.reduce((s, v) => s + montantVenteConnu(v.realised), 0)) : null };
   });
   return { lignes, groupes, total: periode.length, rang };
 }
@@ -1348,7 +1594,7 @@ function journalAchats({ range, requete = '' } = {}) {
   return { lignes, groupes: grouperParMois(lignes, a => a.date), total: periode.length };
 }
 const anneesDesTransactions = () => anneesPresentes([
-  ...(Store.state.sales || []).map(v => v.date), ...(Store.state.purchases || []).map(a => a.date)]);
+  ...ventesDuJournalMarches().map(v => v.date), ...(Store.state.purchases || []).map(a => a.date)]);
 function anneeParDefautTransactions(aujourdhui = todayISO()) {
   const annees = anneesDesTransactions().map(String);
   if (!annees.length) return 'all';

@@ -19,6 +19,13 @@ desktop.ini
 .DS_Store
 _validate_palette.mjs
 
+# Connecteur MCP : dependances, etat local de wrangler, secrets locaux, noyau genere
+mcp/node_modules/
+mcp/.wrangler/
+mcp/.dev.vars*
+mcp/.env*
+mcp/src/noyau.genere.js
+
 # Le journal du projet reste local. Il ne porte aucun montant reel, mais il
 # decrit le profil d'investisseur du proprietaire — ses classes, ses habitudes
 # d'achat, ses arbitrages — et un depot public n'a pas besoin de ca. Il continue

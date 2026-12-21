@@ -1265,8 +1265,8 @@ suite('Un non coté se cède, et la cession s’inscrit quelque part', () => {
     const app = lireSource('assets/app.js');
     const i = app.indexOf("action: 'open-sale'");
     vrai(i > 0, 'la ligne du journal doit être trouvable');
-    const bloc = app.slice(i, i + 600);
-    vrai(/num\(v\.qty\) \?/.test(bloc),
+    const bloc = app.slice(i, i + 750);
+    vrai(/num\(v\.qty\) && montantVenteConnu\(v\.price\) !== null \?/.test(bloc),
       'le sous-titre demande à la vente si elle porte une quantité');
     vrai(/trad\('\{m\} reçus'\)/.test(bloc),
       'et sans quantité, il dit le montant reçu plutôt que deux zéros');

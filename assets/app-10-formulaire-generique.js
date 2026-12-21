@@ -109,6 +109,9 @@ function askExpenseMonth(index) {
     $('#modalSub').innerHTML = cible ? `${trad('Objectif mensuel :')} ${fmtEUR0(cible)}` : '';
     $('#modalBody').innerHTML = `
       <div class="dep-total" id="depTotal"></div>
+      <div class="row" style="margin:8px 0 12px">
+        <button class="btn sm ghost" id="depImporter" type="button">${trad('Importer un fichier ou une capture')}</button>
+      </div>
       ${(() => {
         const grille = liste => `
       <div class="dep-grille">
@@ -122,7 +125,7 @@ function askExpenseMonth(index) {
         if (!repliees.length) return grille(ouvertes);
         const somme = repliees.reduce((s, c) => s + num(r.v?.[c]), 0);
         return grille(ouvertes) + `
-      <details class="data-view" style="margin-top:12px">
+      <details class="data-view" id="depRepliees" style="margin-top:12px">
         <summary>${(repliees.length > 1
             ? trad('{n} montants déjà répartis, {v}')
             : trad('{n} montant déjà réparti, {v}'))
@@ -147,6 +150,9 @@ function askExpenseMonth(index) {
         <label>${trad('Note du mois')}</label>
         <textarea id="depNote" rows="3"
                   placeholder="${trad('Ce qui explique ce mois-là…')}">${esc(r.note || '')}</textarea>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn sm ghost danger" id="depToutEffacer" type="button">${trad('Tout effacer')}</button>
       </div>`;
     $('#modalFoot').innerHTML =
       `<button class="btn ghost sm sans-coupure" id="depAutres" type="button">${trad('Autres mois')}</button>
@@ -157,6 +163,7 @@ function askExpenseMonth(index) {
 
     const champs = $$('#modalBody [data-cat]');
     const champDe = cat => champs.find(c => c.dataset.cat === cat);
+    const boutonEffacer = $('#depToutEffacer');
     /* Un "+" sans rien apres est un geste inacheve, pas une saisie invalide :
        on l'ignore au lieu de rejeter le champ entier. Sinon, le total
        tomberait a zero entre le clic sur "+" et la frappe du second montant.
@@ -172,6 +179,7 @@ function askExpenseMonth(index) {
     const majTotal = () => {
       const t = champs.reduce((s, c) => s + valeurChamp(c), 0);
       const ecart = t - cible;
+      boutonEffacer.disabled = !r.avantRegroupement && !Object.keys(r.v || {}).length && !champs.some(c => c.value);
       $('#depTotal').innerHTML = `
         <span class="dep-somme">${fmtEUR(t)}</span>
         ${cible ? `<span class="dep-ecart ${classeDepassement(t, cible)}">
@@ -283,10 +291,24 @@ function askExpenseMonth(index) {
       toast(`${fmtMonth(r.month)} · ${fmtEUR0(expenseRowTotal(r2 || r))}`);
     };
 
+    boutonEffacer.onclick = async () => {
+      const ligne = await ACTIONS['del-expense-month']({ dataset: { mois: r.month } }, { garderNote: true });
+      if (!ligne) {
+        boutonEffacer.focus({ preventScroll: true });
+        return;
+      }
+      for (const c of champs) c.value = '';
+      if ($('#depRepliees')) $('#depRepliees').hidden = true;
+      depart = JSON.stringify({ v: {}, note: ligne.note || '' });
+      majTotal();
+      $('#depOk').focus({ preventScroll: true });
+    };
+
     $('#depFermer').onclick = annulerOuDemander;
     $('#modalClose').onclick = annulerOuDemander;
     $('#depOk').onclick = enregistrer;
     $('#depAutres').onclick = () => fermer({ ...saisie(), versTableau: true });
+    $('#depImporter').onclick = () => fermer({ ...saisie(), versImport: true });
   });
 }
 
@@ -734,7 +756,7 @@ function lignesActifs(lignes, montrer = 0) {
     </div>`;
 }
 
-function detailVenteBien(v, r) {
+function detailVenteBien(v) {
   const e = round2(num(v.encaisse));
   const compte = v.cashAccount && compteById(v.cashAccount);
   return `
@@ -744,9 +766,6 @@ function detailVenteBien(v, r) {
           <dt>${trad(e < 0 ? 'Débité' : 'Encaissé')}</dt><dd>${fmtEUR(Math.abs(e))}</dd>
           <dt>${trad('Coût d’acquisition')}</dt><dd>${v.invested == null
             ? trad('non renseigné') : fmtEUR(num(v.invested))}</dd>
-          <dt>${trad('Plus-value')}</dt>
-            <dd class="${r.fiable ? cls(r.montant) : 'muted'}"><b>${r.fiable
-              ? fmtSigned(r.montant) : trad('non calculable')}</b></dd>
           ${compte ? `<dt>${trad(e < 0 ? 'Débité de' : 'Encaissé sur')}</dt><dd>${esc(nomCompteV2(compte))}</dd>` : ''}`;
 }
 
@@ -1401,12 +1420,14 @@ const APERCUS = {
     const idx = Number(i);
     const v = (Store.state.sales || [])[idx];
     if (!v) return null;
-    const dev = v.currency || 'EUR';
-    const r = resultatVente(v);
+    const dev = deviseVenteOrigine(v);
+    const r = resultatJournalVente(v);
     const pct = r.fiable && num(v.invested) ? r.montant / num(v.invested) * 100 : null;
     const coutConnu = v.invested != null && (r.fiable || v.declaree || (v.cession && r.raison !== 'prixDeRevient'));
-    const depuis = v.account ? (ACC[v.account]?.label || '') : '';
+    const depuis = compteAfficheVente(v);
     const vers = v.cashAccount ? (ACC[v.cashAccount]?.label || '') : '';
+    const marche = venteDuJournalMarches(v, comptesVentesParId());
+    const retour = marche ? { vue: 'positions', ancre: 'ventes' } : { vue: 'accounts', ancre: 'cessions-actifs' };
     if (estReglementCreance(v)) {
       const m = libelleReglement(v);
       const nul = m.absolu < 0.005;
@@ -1421,6 +1442,7 @@ const APERCUS = {
           <dt>${trad('Reçu')}</dt><dd>${fmtEUR(num(v.gross))}</dd>
           <dt>${trad('Écart')}</dt><dd class="${nul ? 'muted' : cls(m.montant)}">${nul
             ? trad(m.ecart) : `${trad(m.ecart)} ${trad('de')} ${fmtEUR(m.absolu)}`}</dd>
+          <dt>${trad('Compte')}</dt><dd>${esc(depuis)}</dd>
           ${vers ? `<dt>${trad('Encaissé sur')}</dt><dd>${esc(vers)}</dd>` : ''}
           ${v.note ? `<dt>${trad('Note')}</dt><dd>${esc(v.note)}</dd>` : ''}
         </dl>
@@ -1428,42 +1450,64 @@ const APERCUS = {
           <button class="btn sm" data-action="edit-sale" data-i="${idx}">${trad('Modifier')}</button>
           <button class="btn ghost sm" data-action="del-sale" data-i="${idx}">${trad('Annuler l’opération')}</button>
         </div>`,
-        vue: 'positions', ancre: 'ventes', cta: trad('Rester ici'),
+        ...retour, cta: trad('Rester ici'),
       };
     }
+    const quantite = montantVenteConnu(v.qty);
+    const prix = montantVenteConnu(v.price);
+    const taux = dev === deviseBase() ? null : changeVenteEnregistre(v);
+    const montantOriginal = montantVenteConnu(v.grossOriginal)
+      ?? (quantite !== null && prix !== null ? quantite * prix : null);
+    const fraisDevise = fraisVenteDevise(v);
+    const fraisAffiches = [r.frais === null ? '' : fmtEUR(r.frais, 2),
+      fraisDevise && fraisDevise.devise !== deviseBase() ? fmtCur(fraisDevise.montant, fraisDevise.devise) : '']
+      .filter(Boolean).join(' · ');
+    const tauxNote = [
+      dateISOValide(v.fxDate) ? fmtDate(v.fxDate) : '',
+      v.fxSource === 'saisi' ? trad('Taux saisi') : v.fxSource === 'position' ? trad('Taux repris de la position') : v.fxSource || '',
+    ].filter(Boolean).join(' · ');
+    const suggestion = suggererCompteVente(v);
     return {
       titre: v.name || trad('Vente'),
       sous: [fmtDate(v.date), v.declaree ? trad('déclarée, pour mémoire') : '']
             .filter(Boolean).join(' · '),
       total: r.fiable ? r.montant : 0,
-      totalTexte: r.fiable ? null : trad('Résultat non calculable'),
-      totalNote: !r.fiable ? `${motifVente(r)}. ${trad('Pour le corriger, annule la vente puis ressaisis-la.')}`
-        : pct == null ? trad('prix de revient non renseigné')
-        : `${fmtSignedPct(pct)} ${trad('sur.investis', 'sur')} ${fmtEUR0(v.invested)} ${trad('investis')}`,
+      totalTexte: r.fiable ? montantResultatVente(r.montant) : trad('Résultat non calculable'),
+      totalNote: !r.fiable ? motifVente(r) : [libelleBaseVente(r.base),
+        pct == null ? '' : `${fmtSignedPct(pct)} ${trad('sur.investis', 'sur')} ${fmtEUR(v.invested, 2)} ${trad('investis')}`].filter(Boolean).join(' · '),
       html: `
         <dl class="kv">
-          ${v.typeActif === 'bien' ? detailVenteBien(v, r) : `
-          ${v.declaree ? '' : `
-          <dt>${trad('Quantité vendue')}</dt><dd>${num(v.qty)}</dd>
-          <dt>${trad('Prix de vente')}</dt><dd>${fmtCurEur(v.price, dev, v.fxSell)}</dd>
-          <dt>${trad('Prix de revient unitaire')}</dt><dd>${!coutConnu
-            ? trad('non renseigné') : fmtCurEur(v.buyPrice, dev, v.fxBuy)}</dd>`}
-          <dt>${trad('Produit encaissé')}</dt><dd>${fmtEUR(num(v.gross))}</dd>
+          <dt>${trad('Compte')}</dt><dd>${esc(depuis)}</dd>
+          <dt>${trad('Date')}</dt><dd>${fmtDate(v.date)}</dd>
+          ${v.typeActif === 'bien' ? detailVenteBien(v) : `
+          ${quantite === null ? '' : `<dt>${trad('Quantité vendue')}</dt><dd>${quantite.toLocaleString(locale(), { maximumFractionDigits: 8 })}</dd>`}
+          ${prix === null ? '' : `<dt>${trad('Prix de vente')}</dt><dd>${fmtCur(prix, dev, Number.isInteger(prix * 100) ? 2 : 6)}</dd>`}
+          ${coutConnu && montantVenteConnu(v.buyPrice) !== null ? `<dt>${trad('Prix de revient unitaire')}</dt>
+            <dd>${fmtCur(v.buyPrice, dev)}</dd>` : ''}
+          ${montantVenteConnu(v.gross) === null ? '' : `<dt>${trad('Produit encaissé')}</dt><dd>${fmtEUR(v.gross)}</dd>`}
           <dt>${trad('Prix de revient vendu')}</dt><dd>${!coutConnu
             ? trad('non renseigné') : fmtEUR(num(v.invested))}</dd>
-          <dt>${trad('Plus-value')}</dt>
-            <dd class="${r.fiable ? cls(r.montant) : 'muted'}"><b>${r.fiable
-              ? fmtSigned(r.montant) : trad('non calculable')}</b></dd>
-          ${depuis ? `<dt>${trad('Ligne vendue sur')}</dt><dd>${esc(depuis)}</dd>` : ''}
           ${vers ? `<dt>${trad('Encaissé sur')}</dt><dd>${esc(vers)}</dd>` : ''}`}
+          ${dev !== deviseBase() ? `
+            <dt>${trad('Devise d’origine')}</dt><dd>${esc(dev)}</dd>
+            ${montantOriginal === null ? '' : `<dt>${trad('Montant en devise d’origine')}</dt><dd>${fmtCur(montantOriginal, dev)}</dd>`}
+            <dt>${trad('Change enregistré')}</dt><dd>${taux === null ? trad('non renseigné') : `
+              1 ${esc(dev)} = ${fmtEUR(taux, 6)} · ${esc(tauxNote || trad('Date ou source non renseignée'))}`}</dd>` : ''}
+          <dt>${trad('Frais de vente')}</dt><dd>${fraisAffiches || trad('Frais inconnus')}</dd>
+          <dt>${trad('Résultat réalisé')}</dt>
+            <dd class="${r.fiable ? cls(r.montant) : 'muted'}"><b>${r.fiable
+              ? montantResultatVente(r.montant) : trad('non calculable')}</b>${r.fiable ? ` · ${libelleBaseVente(r.base)}` : ''}</dd>
+          ${v.orderId ? `<dt>${trad('Identifiant d’ordre')}</dt><dd>${esc(v.orderId)}</dd>` : ''}
           ${v.note ? `<dt>${trad('Note')}</dt><dd>${esc(v.note)}</dd>` : ''}
         </dl>
+        ${suggestion ? `<p class="hint">${trad('Compte suggéré d’après la note')} · <b>${esc(libelleCompteJournal(suggestion))}</b></p>
+        <button type="button" class="btn ghost sm" data-action="rattacher-vente" data-i="${idx}">${trad('Valider le rattachement')}</button>` : ''}
         <div class="row" style="margin-top:12px">
           <button class="btn sm" data-action="edit-sale" data-i="${idx}">${trad('Modifier')}</button>
           <button class="btn ghost sm" data-action="del-sale" data-i="${idx}">${
             v.declaree ? trad('Retirer du journal') : trad('Annuler cette vente')}</button>
         </div>`,
-      vue: 'positions', ancre: 'ventes', cta: trad('Rester ici'),
+      ...retour, cta: trad('Rester ici'),
     };
   },
 

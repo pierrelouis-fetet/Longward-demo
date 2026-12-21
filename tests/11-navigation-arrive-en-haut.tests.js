@@ -133,9 +133,9 @@ suite('Une vente déclarée n’écrit que le journal', () => {
       'la ligne dit d’où elle vient au lieu d’annoncer une quantité nulle');
     vrai(/num\(v\.qty\)\} × \$\{fmtCur\(v\.price, dev\)\}/.test(carte),
       'et la quantité ne s’affiche que sur une vente qui en a une');
-    const ap = src.slice(src.indexOf('vente: (i) =>'), src.indexOf('vente: (i) =>') + 3600);
-    vrai(/\$\{v\.declaree \? '' : `/.test(ap),
-      'le panneau tait les trois champs de prix sur une vente déclarée');
+    const ap = src.slice(src.indexOf('vente: (i) =>'), src.indexOf('perfLatente: () =>'));
+    vrai(ap.includes("quantite === null ? ''") && ap.includes("prix === null ? ''"),
+      'le panneau tait la quantité et le prix si la vente ne les porte pas');
     vrai(/if \(v\.declaree\) \{\n    Store\.state\.sales\.splice/.test(lireSource('assets/store.js')),
       'l’annulation la retire sans rien défaire d’autre');
   });

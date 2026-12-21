@@ -773,7 +773,7 @@ suite('Une vente datee dans le passe ne prend pas le cours du jour', () => {
 
     /* Il se rejoue sur la date ET sur le prix : corriger l'un doit pouvoir
        eteindre l'avis, sinon il reste allume sur une saisie devenue juste. */
-    vrai(/\$\('#veDate'\)\.oninput = avisCoursDuJour/.test(src),
+    vrai(/\$\('#veDate'\)\.oninput = \(\) => \{[\s\S]*?avisCoursDuJour\(\);/.test(src),
       'la date rejoue le controle');
     vrai(/majApercuVente\(\); avisCoursDuJour\(\);/.test(src),
       'le prix aussi');

@@ -1353,21 +1353,20 @@ suite('La réserve fiscale se dit dans une bulle', () => {
 
   test('elle vit sur le titre de la carte, plus sous la liste', () => {
     const bloc = journal();
-    vrai(/aide\((?:`\$\{)?trad\('Résultat brut, avant frais et fiscalité/.test(bloc),
+    vrai(/aide\(trad\('Résultat des ventes en euros, avant fiscalité/.test(bloc),
       'la réserve est une bulle du titre : elle vaut pour chaque ligne du '
       + 'journal, et ne se relit pas');
     vrai(!/<p class="hint"[^>]*>\$\{trad\('Résultat brut/.test(bloc),
       'et plus une phrase en pied de carte, qui prenait trois lignes d’écran');
   });
 
-  test('et sa traduction reste celle qui existait', () => {
+  test('la réserve indique la différence avec le rendement du compte dans les deux langues', () => {
     /* La cle ne bouge pas en changeant de place : une bulle qui perd sa
        traduction s'afficherait en francais dans la version anglaise, et c'est
        exactement le defaut que cette phrase-la a deja eu. */
-    const phrase = 'Résultat brut, avant frais et fiscalité : le traitement fiscal '
-      + 'dépend de l’enveloppe (PEA, CTO) et de ta situation.';
+    const phrase = 'Résultat des ventes en euros, avant fiscalité. Le rendement YTD du compte inclut aussi les positions encore ouvertes.';
     enLangue('en', () => {
-      vrai(/^Gross result/.test(trad(phrase)), 'la version anglaise répond');
+      vrai(/^Sale results in euros/.test(trad(phrase)), 'la version anglaise répond');
     });
   });
 });

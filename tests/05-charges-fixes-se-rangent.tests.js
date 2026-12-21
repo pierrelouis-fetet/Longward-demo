@@ -1145,13 +1145,12 @@ suite('Pièges de source', () => {
        rendre rouge. */
     const appel = source.slice(source.indexOf('Charts.sparkline('),
                                source.indexOf(';', source.indexOf('Charts.sparkline(')));
-    /* `height` est permis : c'est lui qui rabaisse la courbe au rang de
-       support. Ce que ce controle garde, c'est qu'elle ne devienne pas un
-       graphique -- axes, plage, legende, zoom. */
+    /* La hauteur appartient au graphique. Les axes et la plage restent
+       dans la carte d'evolution. */
     for (const interdit of ['axis', 'ticks', 'legend', 'zoom', 'range']) {
       vrai(!appel.includes(interdit), `la petite courbe ne reçoit pas ${interdit}`);
     }
-    vrai(/height: 36/.test(appel), 'et sa hauteur se passe à la construction');
+    vrai(/height: 80, relief: true/.test(appel), 'et sa hauteur se passe à la construction');
     /* Un seul endroit remplit le conteneur de la courbe d'evolution. Compter
        tous les `Charts.stackedArea` serait faux : la projection en appelle un
        aussi, sur une serie qui n'a rien a voir. */

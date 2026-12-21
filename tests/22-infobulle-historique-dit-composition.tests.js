@@ -1137,7 +1137,9 @@ suite('Le hero illustre sa variation, ses points espacés selon leur date', () =
     /* Discrete : un trait fin, un remplissage a douze pour cent, aucune ombre. */
     vrai(/stroke-width="2"/.test(f), 'trait fin');
     vrai(/fill-opacity="\.12"/.test(f), 'remplissage très léger');
-    for (const interdit of ['filter:', 'drop-shadow', 'animate', 'linearGradient']) {
+    vrai(/opts\.relief \? `<defs><linearGradient/.test(f) && f.includes("cssv('--accent')"),
+      'le dégradé reprend l’accent et reste réservé à la courbe de l’accueil');
+    for (const interdit of ['filter:', 'drop-shadow', 'animate']) {
       vrai(!f.includes(interdit), `aucun ${interdit}`);
     }
   });
@@ -1200,14 +1202,10 @@ suite('Le hero illustre sa variation, ses points espacés selon leur date', () =
       'et la colonne gauche accepte de se comprimer, sinon un gros montant la fait déborder');
   });
 
-  test('elle reste à droite à toutes les largeurs, téléphone compris', () => {
+  test('le tracé garde la pleine largeur sous le montant sur téléphone', () => {
     const css = lireSource('assets/styles.css');
-    /* DEUX ESSAIS L'ONT PRECEDE ET AUCUN NE TENAIT : l'effacer sous 560 px la
-       faisait simplement manquer, la passer sous la lecture l'eloignait du
-       chiffre qu'elle illustre. A 375 px la lecture tombe a 167 px et la courbe
-       prend son plancher de 120 : rien ne deborde. */
-    vrai(!/@media[^{]*\{\s*\.hero-(haut|spark)/.test(css),
-      'aucune requête de média ne la déplace ni ne la masque');
+    vrai(/@media \(max-width: 700px\)\s*\{\s*body\[data-vue="overview"\] #view > \.hero \.hero-haut \{\s*grid-template-columns: minmax\(0, 1fr\);/.test(css),
+      'une seule colonne sur téléphone, dans Aperçu');
     vrai(/\.hero-spark \{\s*min-width: 0;/.test(css),
       'la colonne de droite prend tout ce qui reste, sans plafond');
     /* PAS DE SELECTION NATIVE SOUS LE DOIGT : un appui maintenu sur un telephone

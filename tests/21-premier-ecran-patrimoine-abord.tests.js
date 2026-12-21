@@ -1195,11 +1195,24 @@ suite('Le site ne sert que l’application', () => {
     for (const p of ['/tests.html', '/tests/store.tests.js', '/tests/harness.js', '/tests/fixture.js',
                      '/CLAUDE.md', '/AGENTS.md', '/regles/tests.md', '/README.md', '/DEPLOY.md', '/ICONES.md', '/schema.sql', '/wrangler.json',
                      '/serve.py', '/executer-tests.py', '/captures.py', '/icones.py',
-                     '/.github/workflows/tests.yml', '/.github/workflows/claude.yml']) {
+                     '/.github/workflows/tests.yml', '/.github/workflows/claude.yml',
+                     '/ETAT.md', '/mcp', '/mcp/', '/mcp/package.json', '/mcp/src/index.js', '/mcp/README.md', '/mcp/test/oauth.test.mjs']) {
       vrai(re.test(p), `${p} n’a rien à faire sur le site`);
     }
-    vrai(/if \(FICHIERS_DE_DEVELOPPEMENT\.test\(path\)\) return new Response\('Not found', \{ status: 404/.test(worker()),
+    vrai(/const fichier = cheminDeFichier\(path\);\s*if \(fichier === null \|\| FICHIERS_DE_DEVELOPPEMENT\.test\(fichier\)\) return new Response\('Not found', \{ status: 404/.test(worker()),
       'et le worker les refuse avant de servir les fichiers');
+  });
+
+  test('un chemin encodé ou aux barres doublées ne contourne pas la liste', () => {
+    const re = motif();
+    const m = worker().match(/const cheminDeFichier = (p => \{.*\});/);
+    vrai(m, 'le worker déclare cheminDeFichier');
+    const chemin = new Function('return ' + m[1])();
+    for (const p of ['/m%63p/src/index.js', '//mcp/package.json', '/tests%2Fstore.tests.js', '/%41GENTS.md', '//tests.html']) {
+      vrai(re.test(chemin(p)), `${p} reste refusé une fois décodé`);
+    }
+    eq(chemin('/%E0%A4%A'), null, 'un encodage invalide ne sert rien');
+    eq(chemin('/assets/parties.js'), '/assets/parties.js');
   });
 
   test('l’application, ses pages publiques et ses assets restent servis', () => {

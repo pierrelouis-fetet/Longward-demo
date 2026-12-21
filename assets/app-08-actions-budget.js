@@ -105,6 +105,10 @@ Object.assign(ACTIONS, {
     if (!saisi) return;
     const r = Store.state.budget.expenses[i];
     ecrireDepensesMois(i, saisi);
+    if (saisi.versImport) {
+      render();
+      return importerTableau('depenses', null, r.month);
+    }
     if (saisi.rouvrir) { render(); return ACTIONS['edit-expense-month'](btn); }
     if (saisi.versTableau) {
       budgetYear = String(r.month).slice(0, 4);   // sinon le mois quitte serait filtre
@@ -183,20 +187,31 @@ Object.assign(ACTIONS, {
     toast(`${trad('Colonne')} ${guill(cat)} ${trad('supprimée')}`);
     redessinerCategories({ cat: voisine, action: 'del-category' });
   },
-  async 'del-expense-month'(btn) {
-    const i = +btn.dataset.i, r = Store.state.budget.expenses[i];
+  async 'del-expense-month'(btn, { garderNote = false } = {}) {
+    const { i, mois } = btn.dataset;
+    const r = mois ? Store.state.budget.expenses.find(ligne => ligne.month === mois)
+      : Store.state.budget.expenses[+i];
     if (!r) return;
-    const calendrier = isCalendarMonth(r.month);
+    const calendrier = garderNote || isCalendarMonth(r.month);
     if (!await askConfirm(calendrier
       ? trad('Effacer les dépenses de {m} ?').replace('{m}', fmtMonth(r.month)) + '\n\n'
-        + trad("La ligne reste dans le tableau, vide, les douze mois de l'année restent affichés.")
-        + '\n\n' + trad('Réversible avec Ctrl+Z.')
+        + (garderNote ? trad('La note du mois est conservée.')
+          : trad("La ligne reste dans le tableau, vide, les douze mois de l'année restent affichés.")
+            + '\n\n' + trad('Réversible avec Ctrl+Z.'))
       : trad('Supprimer la ligne du {d} des dépenses ?').replace('{d}', fmtDate(r.month))
-        + '\n\n' + trad('Réversible avec Ctrl+Z.'))) return;
-    if (calendrier) clearMonthRow(r, 'note');
-    else Store.state.budget.expenses.splice(i, 1);
+        + '\n\n' + trad('Réversible avec Ctrl+Z.'), { ok: garderNote ? 'Tout effacer' : 'Confirmer' })) return;
+    const lignes = Store.state.budget.expenses;
+    const index = lignes.findIndex(ligne => ligne.month === r.month);
+    if (index < 0) return;
+    const ligne = lignes[index];
+    if (calendrier) {
+      if (garderNote) ligne.v = {};
+      else clearMonthRow(ligne, 'note');
+      delete ligne.avantRegroupement;
+    } else lignes.splice(index, 1);
     Store.save(); render();
     toast(calendrier ? `${fmtMonth(r.month)} ${trad('vidé')}` : trad('Mois supprimé'));
+    return ligne;
   },
   async 'ajouter-apport'(btn) {
     const sortie = btn?.dataset.sens === 'sortie';

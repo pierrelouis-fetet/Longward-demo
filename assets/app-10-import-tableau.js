@@ -73,7 +73,7 @@ const EXEMPLE_OPERATIONS = [
   ['28/10/2026', 'VIR SALAIRE', 2000],
 ];
 
-function importerTableau(cible, fichierDonne = null) {
+function importerTableau(cible, fichierDonne = null, moisPrefere = null) {
   return new Promise(resolve => {
     const m = $('#modal');
     apercuOuvert = null;
@@ -218,6 +218,7 @@ function importerTableau(cible, fichierDonne = null) {
       etat.doublons = {};
       etat.remplacer = false;
       etat.aVenir = false;
+      etat.destination = null;
       etat.choix = null;
       etat.confirmes = new Set();
       etat.decisions = {};
@@ -441,6 +442,30 @@ function importerTableau(cible, fichierDonne = null) {
       return verificationTableau();
     };
 
+    const destinationImport = (sources, plan) => {
+      if (!depenses || sources.size !== 1) return { mois: plan };
+      const source = sources.values().next().value;
+      const destination = etat.destination?.source === source ? etat.destination.mois : (moisPrefere || source);
+      return { source, destination, mois: plan[source] ? { [destination]: plan[source] } : plan };
+    };
+    const champDestination = ({ destination }) => destination ? `
+      <div class="field" style="margin-bottom:12px">
+        <label for="impDestination">${trad('Mois de destination')}</label>
+        <input id="impDestination" type="month" min="1900-01" max="2200-12" required
+          pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="${trad('AAAA-MM')}" value="${esc(destination.slice(0, 7))}">
+      </div>` : '';
+    const depensesDuMois = m => Store.state.budget.expenses.find(x => x.month === m);
+    const depensesSaisies = r => Object.values(r?.v || {}).some(v => Math.abs(num(v)) > 0.005);
+    const plageIncomplete = p => trad('du {a} au {b} : mois incomplet ?')
+      .replace('{a}', fmtDate(p.du)).replace('{b}', fmtDate(p.au));
+    const confirmationMois = (mois, remplacement, ...messages) => {
+      const titre = remplacement ? trad('Remplacer les montants de {m} ?') : trad('Importer pour {m} ?');
+      return {
+        texte: [titre.replace('{m}', fmtMonth(mois)), ...messages.filter(Boolean)].join('\n'),
+        options: { ok: remplacement ? 'Remplacer' : 'Importer', danger: remplacement },
+      };
+    };
+
     const verificationOperations = () => {
       const { lignes, ecartees } = lignesOperations(etat.grille, etat.debut, etat.col,
         { ordre: ordreEffectif(), sens: etat.sens });
@@ -456,11 +481,24 @@ function importerTableau(cible, fichierDonne = null) {
         groupes.get(cle).push(i);
       });
       const plan = planOperations(lignes, etat.choix);
+      const cibleMois = destinationImport(new Set(lignes.filter(l => !l.credit).map(l => `${l.date.slice(0, 7)}-01`)), plan.mois);
+      const { destination, mois: parMois } = cibleMois;
       const aujourdhui = todayISO();
-      const mois = Object.keys(plan.mois).sort();
-      const etats = Object.fromEntries(mois.map(m => [m, etatMoisImport(m, plan.mois[m],
-        Store.state.budget.expenses.find(x => x.month === m), aujourdhui, 'operations')]));
-      for (const m of mois) if (!(m in etat.decisions)) etat.decisions[m] = etats[m].defaut;
+      const mois = Object.keys(parMois).sort();
+      const etats = Object.fromEntries(mois.map(m => [m, etatMoisImport(m, parMois[m],
+        depensesDuMois(m), aujourdhui, 'operations', cibleMois.source || m)]));
+      if (!destination) {
+        for (const m of mois) if (!(m in etat.decisions)) etat.decisions[m] = etats[m].defaut;
+      }
+      const remplace = () => !!destination && depensesSaisies(depensesDuMois(destination));
+      const incomplet = etats[destination]?.incomplet;
+      const confirmation = () => {
+        const remplacement = remplace();
+        if (!remplacement && !incomplet) return null;
+        return confirmationMois(destination, remplacement,
+          remplacement && trad('Cet import remplace tous les montants de dépenses du mois.'),
+          incomplet && plageIncomplete(parMois[destination]));
+      };
       const rap = rapprochementOperations(lignes, ecartees, plan);
       const nouvelles = [...new Set([...lignes.map(l => l.categorieBanque), ...etat.choix].filter(estNouvelle))];
       const options = choix => `<option value=""${!choix ? ' selected' : ''}>${trad('À choisir')}</option>${
@@ -488,32 +526,35 @@ function importerTableau(cible, fichierDonne = null) {
           </details>`;
         }).join('');
       const moisHtml = mois.map(m => {
-        const e = etats[m], p = plan.mois[m];
+        const e = etats[m], p = parMois[m];
         const bloque = e.aVenir && !etat.aVenir;
+        const saisi = destination ? remplace() : e.saisi;
         const notes = [
-          e.saisi ? `${trad('déjà saisi')} ${fmtEUR(e.total)}` : '',
-          e.incomplet ? trad('du {a} au {b} : mois incomplet ?').replace('{a}', fmtDate(p.du)).replace('{b}', fmtDate(p.au)) : '',
+          saisi ? `${trad('déjà saisi')} ${fmtEUR(e.total)}` : '',
+          e.incomplet ? plageIncomplete(p) : '',
           e.enCours ? trad('mois en cours') : '',
           e.aVenir ? trad('mois à venir') : '',
           e.disparues.length ? `${trad('disparaîtraient')} : ${e.disparues.map(x => `${x.categorie} ${fmtEUR(x.montant)}`).join(', ')}` : '',
         ].filter(Boolean).join(' · ');
         return `<div class="imp-mois"><span><b>${esc(fmtMonth(m))}</b> · ${fmtEUR(p.total)}${notes ? `<span class="sub">${esc(notes)}</span>` : ''}</span>
-          <select data-mois="${m}"${bloque ? ' disabled' : ''} aria-label="${esc(fmtMonth(m))}">
+          ${destination ? '' : `<select data-mois="${m}"${bloque ? ' disabled' : ''} aria-label="${esc(fmtMonth(m))}">
             <option value="remplacer"${!bloque && etat.decisions[m] === 'remplacer' ? ' selected' : ''}>${e.saisi ? trad('Remplacer') : trad('Importer')}</option>
             <option value="garder"${bloque || etat.decisions[m] === 'garder' ? ' selected' : ''}>${e.saisi ? trad('Garder') : trad('Ne pas importer')}</option>
-          </select></div>`;
+          </select>`}</div>`;
       }).join('');
       const blocages = blocagesOperations({ col: etat.col, ordreADemander: ordreInfo().aDemander, ordre: etat.ordre,
         lignes, choix: etat.choix, ecartees, ecarteesAcceptees: etat.ecarteesAcceptees });
-      const retenus = mois.filter(m => etat.decisions[m] === 'remplacer' && !(etats[m].aVenir && !etat.aVenir));
+      const retenus = mois.filter(m => (destination || etat.decisions[m] === 'remplacer') && !(etats[m].aVenir && !etat.aVenir));
+      const bilanMois = `
+        <div class="imp-liste">${moisHtml || `<p class="hint" style="margin:4px 0 0">${trad('Les mois apparaissent dès que leurs dépenses sont rangées.')}</p>`}</div>
+        ${mois.some(m => etats[m].aVenir) ? `<label class="small row" style="gap:6px;margin-top:8px">
+          <input type="checkbox" id="impAVenir" style="width:auto"${etat.aVenir ? ' checked' : ''}> ${trad('Importer aussi les mois à venir')}</label>` : ''}`;
       $('#modalBody').innerHTML = `
+        ${destination ? `${champDestination(cibleMois)}<div style="margin-bottom:12px">${bilanMois}</div>` : ''}
         ${resumeLecture()}
         <p class="hint" style="margin:0 0 8px">${trad('Une catégorie par marchand : elle s’applique à toutes ses lignes, et Longward s’en souviendra. Ouvre un marchand pour changer une ligne seule.')}</p>
         <div class="imp-groupes">${groupesHtml || `<p class="empty">${trad('Aucune dépense dans ce fichier.')}</p>`}</div>
-        <h3 class="imp-titre">${trad('Mois')}</h3>
-        <div class="imp-liste">${moisHtml || `<p class="hint" style="margin:4px 0 0">${trad('Les mois apparaissent dès que leurs dépenses sont rangées.')}</p>`}</div>
-        ${mois.some(m => etats[m].aVenir) ? `<label class="small row" style="gap:6px;margin-top:8px">
-          <input type="checkbox" id="impAVenir" style="width:auto"${etat.aVenir ? ' checked' : ''}> ${trad('Importer aussi les mois à venir')}</label>` : ''}
+        ${destination ? '' : `<h3 class="imp-titre">${trad('Mois')}</h3>${bilanMois}`}
         <p class="hint" style="margin:12px 0 0">${trad('Montants lus')} ${fmtEUR(rap.lu)} = ${trad('importés')} ${fmtEUR(rap.importe)}
           + ${trad('entrées d’argent')} ${fmtEUR(rap.credits)} + ${trad('ignorés')} ${fmtEUR(rap.ignore)}${
           rap.aClasser ? ` + ${trad('à classer')} ${fmtEUR(rap.aClasser)}` : ''} + ${trad('écartés')} ${fmtEUR(rap.ecarte)}${
@@ -522,15 +563,15 @@ function importerTableau(cible, fichierDonne = null) {
         ${listeEcartees(ecartees)}${caseEcartees(ecartees)}
         ${blocages.length ? `<div class="note" style="margin:12px 0 0">ⓘ <span>${blocages.map(b => esc(texteBlocage(b))).join('<br>')}</span></div>` : ''}`;
       piedVerification(blocages.length || !retenus.length, () => {
-        const moisPlan = Object.fromEntries(retenus.map(m => [m, { v: plan.mois[m].v }]));
+        const moisPlan = Object.fromEntries(retenus.map(m => [m, { v: parMois[m].v }]));
         const regles = {};
         for (const [cle, ids] of groupes) {
           const vals = new Set(ids.map(i => etat.choix[i]));
           if (etat.confirmes.has(cle) && vals.size === 1 && [...vals][0] && cle !== '?') regles[cle] = nomDeChoix([...vals][0]);
         }
-        const nouvelles = plan.nouvelles.filter(n => retenus.some(m => n in plan.mois[m].v));
+        const nouvelles = plan.nouvelles.filter(n => retenus.some(m => n in parMois[m].v));
         return { cible: 'depenses', forme: 'operations', mois: moisPlan, regles, nouvelles };
-      }, retenus.length);
+      }, retenus.length, confirmation);
       for (const s of $$('#modalBody [data-groupe]')) {
         s.onclick = ev => ev.stopPropagation();
         s.onchange = () => {
@@ -552,7 +593,7 @@ function importerTableau(cible, fichierDonne = null) {
           verificationOperations();
         };
       }
-      lierCommuns(verificationOperations);
+      lierCommuns(verificationOperations, cibleMois);
     };
 
     const texteEcartees = n => (n > 1
@@ -574,14 +615,15 @@ function importerTableau(cible, fichierDonne = null) {
       const colDate = depenses ? etat.colMois : etat.cibles.indexOf('date');
       const { lignes, ecartees, doublons } = lignesParMois(etat.grille, etat.debut, colDate, cles, ordreEffectif());
       const nonResolus = doublonsNonResolus(doublons, etat.doublons);
-      const mois = planParMois(lignes, cible, etat.doublons);
+      const cibleMois = destinationImport(new Set(lignes.map(l => l.mois)), planParMois(lignes, cible, etat.doublons));
+      const { destination, mois } = cibleMois;
       const aujourdhui = todayISO();
       const courant = `${aujourdhui.slice(0, 7)}-01`;
       const listeMois = Object.keys(mois).sort();
-      const existant = m => (depenses ? Store.state.budget.expenses.find(x => x.month === m)
-        : Store.state.monthly.find(x => x.date === m));
+      const existant = m => depenses ? depensesDuMois(m) : Store.state.monthly.find(x => x.date === m);
       const rempli = m => {
         const r = existant(m);
+        if (destination) return depensesSaisies(r);
         return !!r && (depenses ? expenseRowTotalBrut(r) > 0.005 : !rowIsEmpty(r));
       };
       const nom = k => (depenses ? k : (ACC[k] || {}).label || k);
@@ -597,8 +639,10 @@ function importerTableau(cible, fichierDonne = null) {
         }
         return out;
       };
-      const retenus = listeMois.filter(m => !(m > courant && !etat.aVenir) && (!rempli(m) || etat.remplacer)
+      const retenus = listeMois.filter(m => !(m > courant && !etat.aVenir) && (destination || !rempli(m) || etat.remplacer)
         && changements(m).length);
+      const confirmation = () => destination && rempli(destination) ? confirmationMois(destination, true,
+        trad('Seules les catégories du fichier sont mises à jour.')) : null;
       const moisHtml = listeMois.map(m => {
         const ch = changements(m);
         const statut = m > courant ? trad('mois à venir') : rempli(m) ? trad('déjà rempli') : trad('nouveau');
@@ -619,9 +663,10 @@ function importerTableau(cible, fichierDonne = null) {
       if (aDecider && !etat.ecarteesAcceptees) blocages.push(texteEcartees(aDecider));
       if (ordreInfo().aDemander && !etat.ordre) blocages.push(trad('Indique comment se lisent les dates.'));
       $('#modalBody').innerHTML = `
+        ${champDestination(cibleMois)}
         ${doublonsHtml}
         <div class="imp-liste">${moisHtml || `<p class="empty">${trad('Aucun mois lisible dans ce fichier.')}</p>`}</div>
-        ${listeMois.some(rempli) ? `<label class="small row" style="gap:6px;margin-top:12px">
+        ${!destination && listeMois.some(rempli) ? `<label class="small row" style="gap:6px;margin-top:12px">
           <input type="checkbox" id="impRemplacer" style="width:auto"${etat.remplacer ? ' checked' : ''}>
           ${depenses ? trad('Remplacer aussi les mois déjà remplis (seules les catégories du fichier changent)')
                      : trad('Remplacer aussi les mois déjà remplis (seuls les comptes du fichier changent)')}</label>` : ''}
@@ -630,16 +675,32 @@ function importerTableau(cible, fichierDonne = null) {
         ${listeEcartees(ecartees)}${caseEcartees(ecartees)}
         ${blocages.length ? `<div class="note" style="margin:12px 0 0">ⓘ <span>${blocages.map(esc).join('<br>')}</span></div>` : ''}`;
       piedVerification(blocages.length || !retenus.length,
-        () => ({ cible, forme: 'mois', mois: Object.fromEntries(retenus.map(m => [m, mois[m]])) }), retenus.length);
+        () => ({ cible, forme: 'mois', mois: Object.fromEntries(retenus.map(m => [m, mois[m]])) }), retenus.length, confirmation);
       for (const s of $$('#modalBody [data-doublon]')) {
         s.onchange = () => { etat.doublons[s.dataset.doublon] = s.value === '' ? undefined : +s.value; verificationTableau(); };
       }
       const r = $('#impRemplacer');
       if (r) r.onchange = () => { etat.remplacer = r.checked; verificationTableau(); };
-      lierCommuns(verificationTableau);
+      lierCommuns(verificationTableau, cibleMois);
     };
 
-    const lierCommuns = refaire => {
+    const lierCommuns = (refaire, { source, destination }) => {
+      const champ = $('#impDestination');
+      if (champ) champ.onchange = () => {
+        if (!champ.checkValidity() || champ.value < '1900-01' || champ.value > '2200-12') {
+          champ.value = destination.slice(0, 7);
+          return;
+        }
+        const mois = `${champ.value}-01`;
+        if (mois === destination) return;
+        etat.destination = { source, mois };
+        etat.decisions = {};
+        etat.remplacer = false;
+        etat.aVenir = false;
+        const rendreFocus = document.activeElement === champ;
+        refaire();
+        if (rendreFocus) $('#impDestination').focus({ preventScroll: true });
+      };
       const e = $('#impEcarter');
       if (e) e.onchange = () => { etat.ecarteesAcceptees = e.checked; refaire(); };
       const v = $('#impAVenir');
@@ -647,15 +708,34 @@ function importerTableau(cible, fichierDonne = null) {
       for (const s of $$('#modalBody [data-mois]')) s.onchange = () => { etat.decisions[s.dataset.mois] = s.value; refaire(); };
     };
 
-    const piedVerification = (bloque, construire, n) => {
+    const piedVerification = (bloque, construire, n, confirmation) => {
       $('#modalFoot').innerHTML = `<button class="btn" id="impOk" type="button"${bloque ? ' disabled' : ''}>${
         n > 1 ? trad('Importer {n} mois').replace('{n}', n) : trad('Importer')}</button>
         <button class="btn ghost" id="impRetour" type="button">${trad('Retour')}</button>`;
       $('#impRetour').onclick = () => etapeColonnes();
-      $('#impOk').onclick = () => { if (!bloque) valider(construire()); };
+      const bouton = $('#impOk');
+      bouton.onclick = async () => {
+        if (bouton.disabled || etat.validation) return;
+        etat.validation = true;
+        bouton.disabled = true;
+        const inerte = m.inert;
+        m.inert = true;
+        try {
+          await valider(construire(), confirmation());
+        } finally {
+          m.inert = inerte;
+          etat.validation = false;
+          if (ouverte && $('#impOk') === bouton) {
+            bouton.disabled = false;
+            bouton.focus({ preventScroll: true });
+          }
+        }
+      };
     };
 
-    const valider = async plan => {
+    const valider = async (plan, confirmation) => {
+      if (confirmation && !await askConfirm(confirmation.texte, confirmation.options)) return;
+      if (!ouverte) return;
       const r = await importerAvecSauvegarde(plan, () => askConfirm(
         `${trad('La sauvegarde n’a pas pu être prise.')}\n${trad('Importer quand même ?')}`, { ok: 'Importer quand même' }));
       if (r.statut === 'annule') return;

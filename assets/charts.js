@@ -60,6 +60,7 @@ const Charts = (() => {
      ne se voit qu'a l'ecran blanc. */
   function mount(el, render) {
     if (!el) return;
+    for (const ancien of registry.keys()) if (!ancien.isConnected) registry.delete(ancien);
     registry.set(el, render);
     render();
   }
@@ -366,6 +367,22 @@ const Charts = (() => {
 
       const x = i => m.l + (points.length === 1 ? iw / 2 : i * iw / (points.length - 1));
       const y = v => m.t + ih - ((v - bas) / etendue) * ih;
+      const HAUTEUR_TRAIT = 2.5;
+
+      function tracerSeparateur(haut, bord) {
+        let trait = '', enCours = false;
+        for (let i = 1; i < haut.length; i++) {
+          const avant = bord[i - 1] - haut[i - 1], apres = bord[i] - haut[i];
+          const separe = (avant >= HAUTEUR_TRAIT && apres >= HAUTEUR_TRAIT)
+            || (avant <= -HAUTEUR_TRAIT && apres <= -HAUTEUR_TRAIT);
+          if (separe) {
+            if (!enCours) trait += `M${x(i - 1)},${haut[i - 1]}`;
+            trait += `L${x(i)},${haut[i]}`;
+          }
+          enCours = separe;
+        }
+        return trait;
+      }
 
       /* --- la geometrie des bandes, en un seul endroit ---------------------
 
@@ -388,10 +405,13 @@ const Charts = (() => {
           bandes.push({
             cle,
             haut: bas.map((v, i) => `${x(i)},${yC(v)}`).join(' '),
+            sommets: bas.map(yC),
             bas: dessous.map((v, i) => `${x(i)},${yC(v)}`).reverse().join(' '),
             epaisseur: Math.max(...bas.map((v, i) => Math.abs(yC(dessous[i]) - yC(v)))),
           });
         }
+        const bord = bas.map(yC);
+        for (const b of bandes) b.trait = tracerSeparateur(b.sommets, bord);
         return { bandes, cumul: bas, total: bas.map((v, i) => `${x(i)},${yC(v)}`).join(' '), y: yC };
       }
 
@@ -399,17 +419,16 @@ const Charts = (() => {
       const geo = empiler(valeurDuPoint, top, series.map(sr => sr.key));
 
       const areas = [];
-      const HAUTEUR_TRAIT = 2.5;
       series.forEach((sr, k) => {
         const b = geo.bandes[k];
         /* `data-bande` : l'animation retrouve la bande de chaque poche sans
            compter les enfants, ce qu'un trait absent fausserait -- une bande
            trop mince en pose deux de moins que sa voisine. */
         const trait = b.epaisseur >= HAUTEUR_TRAIT
-          ? `<polyline points="${b.haut}" fill="none" stroke="${c.surface}" stroke-width="2"
+          ? `<path d="${b.trait}" fill="none" stroke="${c.surface}" stroke-width="2"
                        stroke-linejoin="round" stroke-linecap="round"
                        data-trait="${esc(sr.key)}"/>`
-            + `<polyline points="${b.haut}" fill="none" stroke="${sr.color}" stroke-width="1.75"
+            + `<path d="${b.trait}" fill="none" stroke="${sr.color}" stroke-width="1.75"
                         stroke-linejoin="round" stroke-linecap="round" data-trait="${esc(sr.key)}"/>`
           : '';
         areas.push(`<polygon points="${b.haut} ${b.bas}" fill="${sr.color}" fill-opacity=".28"
@@ -526,7 +545,7 @@ const Charts = (() => {
             const forme = trace.querySelector(`[data-bande="${b.cle}"]`);
             if (forme) forme.setAttribute('points', `${b.haut} ${b.bas}`);
             for (const t of trace.querySelectorAll(`[data-trait="${b.cle}"]`)) {
-              t.setAttribute('points', b.haut);
+              t.setAttribute('d', b.trait);
             }
           });
           const ligne = trace.querySelector('polyline:not([data-trait])');
@@ -547,7 +566,7 @@ const Charts = (() => {
             const forme = trace.querySelector(`[data-bande="${b.cle}"]`);
             if (forme) forme.setAttribute('points', `${b.haut} ${b.bas}`);
             for (const t of trace.querySelectorAll(`[data-trait="${b.cle}"]`)) {
-              t.setAttribute('points', b.haut);
+              t.setAttribute('d', b.trait);
             }
           });
           const ligne = trace.querySelector('polyline:not([data-trait])');
@@ -1292,13 +1311,14 @@ const Charts = (() => {
     mount(el, () => {
       const { items, average } = opts;
       const c = ink();
-      const W = Math.max(el.clientWidth, 320);
+      const W = Math.max(el.clientWidth, opts.cumuler ? 240 : 320);
       const H = opts.height || 220;
       const m = { t: 14, r: 12, b: 30, l: 56 };
       const iw = W - m.l - m.r, ih = H - m.t - m.b;
       if (!items.length) { el.innerHTML = `<p class="empty">${trad('Pas assez d\'historique')}</p>`; return; }
 
-      const vals = items.map(i => i.value);
+      const vals = items.map(i => i.value).filter(v => v != null);
+      if (opts.cumuler) vals.push(...items.map(i => i.cumul));
       const hi = Math.max(...vals, average || 0, 0);
       const lo = Math.min(...vals, average || 0, 0);
       const span = (hi - lo) || 1;
@@ -1310,8 +1330,9 @@ const Charts = (() => {
       const up = cssv('--good'), down = cssv('--critical');
       const every = Math.ceil(items.length / Math.max(3, Math.floor(iw / 60)));
 
+      const x = i => m.l + band * (i + 0.5);
       el.innerHTML = `
-        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(trad('Variation mensuelle du patrimoine'))}">
+        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opts.libelle || trad('Variation mensuelle du patrimoine'))}">
           ${[hi, 0, lo].filter((v, i, a) => a.indexOf(v) === i).map(v =>
             `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${c.grid}"/>
              <text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end" class="tick">${kEur(v)}</text>`).join('')}
@@ -1321,13 +1342,15 @@ const Charts = (() => {
             const h = Math.max(2, Math.abs(zero - y(it.value)));
             return `<g class="vb" data-i="${i}">
               <rect x="${m.l + band * i}" y="${m.t}" width="${band}" height="${ih}" fill="transparent"/>
-              <rect class="vb-barre"${it.value < 0 ? ' data-sous="1"' : ''} x="${cx - bw / 2}" y="${top}" width="${bw}" height="${h}" rx="3"
-                    fill="${it.value >= 0 ? up : down}" fill-opacity=".9"/>
+              ${it.value == null ? '' : `<rect class="vb-barre"${it.value < 0 ? ' data-sous="1"' : ''} x="${cx - bw / 2}" y="${top}" width="${bw}" height="${h}" rx="3"
+                    fill="${it.value === 0 && opts.cumuler ? c.axis : it.value >= 0 ? up : down}" fill-opacity=".9"/>`}
               ${etiquetteDuMois(i, items.length, every)
-                ? `<text x="${cx}" y="${H - 10}" text-anchor="middle" class="tick">${esc(it.label)}</text>` : ''}
+                ? `<text x="${cx}" y="${H - 10}" text-anchor="middle" class="tick">${esc(it.etiquette || it.label)}</text>` : ''}
             </g>`;
           }).join('')}
           <line x1="${m.l}" x2="${W - m.r}" y1="${zero}" y2="${zero}" stroke="${c.axis}" stroke-width="1.5"/>
+          ${opts.cumuler ? `<polyline points="${items.map((it, i) => `${x(i)},${y(it.cumul)}`).join(' ')}"
+            fill="none" stroke="${cssv('--accent') || c.text}" stroke-width="2.5" pointer-events="none"/>` : ''}
           ${average != null ? `
             <line x1="${m.l}" x2="${W - m.r}" y1="${y(average)}" y2="${y(average)}"
                   stroke="${c.text}" stroke-width="2" stroke-dasharray="5 4" stroke-opacity=".55"/>
@@ -1340,7 +1363,9 @@ const Charts = (() => {
           const it = items[+node.dataset.i];
           tip.hidden = false;
           tip.innerHTML = `<div class="tt-head">${esc(it.label)}</div>
-            <div class="tt-row">Variation<b>${it.value >= 0 ? '+' : '−'}${fmtEUR0(Math.abs(it.value))}</b></div>
+            ${opts.cumuler ? `<div class="tt-row">${esc(opts.libelleMontant || trad('Résultat réalisé'))}<b>${it.value === null ? '…' : montantSigne(it.value, v => fmtEUR(v, 2))}</b></div>
+              <div class="tt-row">${trad('Cumul')}<b>${montantSigne(it.cumul, v => fmtEUR(v, 2))}</b></div>`
+              : `<div class="tt-row">Variation<b>${it.value >= 0 ? '+' : '−'}${fmtEUR0(Math.abs(it.value))}</b></div>`}
             ${it.note ? `<div class="tt-note">${esc(it.note)}</div>` : ''}`;
           const cx = m.l + band * (+node.dataset.i) + band / 2;
           const r = el.querySelector('svg').getBoundingClientRect();
@@ -1364,7 +1389,7 @@ const Charts = (() => {
 
   function sparkline(el, values, opts = {}) {
     mount(el, () => {
-      const W = Math.max(el.clientWidth, 80), H = opts.height || 44;
+      const W = Math.max(el.clientWidth, 80), H = opts.relief && W > 430 ? 142 : (opts.height || 44);
       if (values.length < 2) { el.innerHTML = ''; return; }
       const min = Math.min(...values), max = Math.max(...values);
       /* UN PLANCHER D'AMPLITUDE, SINON TOUTE VARIATION DEVIENT UNE FALAISE.
@@ -1411,12 +1436,18 @@ const Charts = (() => {
       const y = v => H - 4 - ((v - bas) / span) * (H - 8);
       const pts = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
       const penteEnPixels = ((max - min) / span) * (H - 8);
-      const col = opts.color || (penteEnPixels < 1 ? cssv('--muted')
+      const col = opts.color || (opts.relief && cssv('--accent')) || (penteEnPixels < 1 ? cssv('--muted')
         : values[values.length - 1] >= values[0] ? cssv('--good') : cssv('--critical'));
       const arrivee = !!(el.closest && el.closest('.vue-entre'));
       const fin = { cx: x(values.length - 1), cy: y(values[values.length - 1]) };
       el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
-        <polygon points="0,${H} ${pts} ${W},${H}" fill="${col}" fill-opacity=".12"/>
+        ${opts.relief ? `<defs><linearGradient id="degradePatrimoine" x2="0" y2="1">
+          <stop stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
+        </linearGradient></defs>
+        <path d="M0 4H${W} M0 ${H / 2}H${W} M0 ${H - 4}H${W}" stroke="${col}" stroke-opacity=".18" stroke-dasharray="3 5"/>
+        <polygon points="0,${H} ${pts} ${W},${H}" fill="url(#degradePatrimoine)"/>`
+        : `<polygon points="0,${H} ${pts} ${W},${H}" fill="${col}" fill-opacity=".12"/>`}
+
         <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
         ${arrivee ? `<circle class="spark-halo" cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>` : ''}
         <circle cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>

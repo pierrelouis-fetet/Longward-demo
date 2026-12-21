@@ -339,7 +339,8 @@ const MAX_BYTES = 2 * 1024 * 1024;
 /* Les chemins qui appartiennent au depot et non au site : tests, documents de
    travail, scripts, schema, flux d'integration. Les fichiers a la racine en
    `.py` aussi. Tout ce qui n'est pas dans cette liste se sert comme avant. */
-const FICHIERS_DE_DEVELOPPEMENT = /^\/(tests(\.html|\/.*)|\.github\/.*|regles\/.*|CLAUDE\.md|AGENTS\.md|README\.md|DEPLOY\.md|ICONES\.md|schema\.sql|wrangler\.json|[^/]+\.py)$/;
+const FICHIERS_DE_DEVELOPPEMENT = /^\/(tests(\.html|\/.*)|\.github\/.*|regles\/.*|mcp(\/.*)?|CLAUDE\.md|AGENTS\.md|README\.md|DEPLOY\.md|ICONES\.md|ETAT\.md|schema\.sql|wrangler\.json|[^/]+\.py)$/;
+const cheminDeFichier = p => { try { return decodeURIComponent(p).replace(/\/{2,}/g, '/'); } catch { return null; } };
 const keyFor = email => `state:${email || 'default'}`;
 
 /* ---------------- etat : le protocole commun ----------------
@@ -1483,7 +1484,8 @@ export default {
     }
 
     if (!path.startsWith('/api/')) {
-      if (FICHIERS_DE_DEVELOPPEMENT.test(path)) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      const fichier = cheminDeFichier(path);
+      if (fichier === null || FICHIERS_DE_DEVELOPPEMENT.test(fichier)) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
       return env.ASSETS.fetch(request);        // le site lui-même
     }
 

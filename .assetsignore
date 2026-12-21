@@ -21,6 +21,7 @@ wrangler.json
 .gitignore
 __pycache__/
 docs/
+mcp/
 
 # La page de tests et sa suite servent en local, ou `serve.py` les expose
 # depuis le dossier. En ligne elles n'ont pas d'usage, et elles decrivent le

@@ -1473,13 +1473,7 @@ table .field :is(input, select) { max-width: none; }
   min-width: 0;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-/* ELLE RESTE A DROITE A TOUTES LES LARGEURS, telephone compris. L'effacer sous
-   560 px la ferait simplement manquer, la passer sous la lecture l'eloignerait
-   du chiffre qu'elle illustre. A 375 px, la colonne `min-content` decrite plus
-   haut garde le montant sur une ligne, meme a sept chiffres, et la courbe
-   prend ce qui reste : rien ne deborde.
-
-   AUCUNE HAUTEUR IMPOSEE EN CSS SUR LE SVG, ET C'EST UN PIEGE MESURE. Poser
+/* AUCUNE HAUTEUR IMPOSEE EN CSS SUR LE SVG. Poser
    `height` ne l'aplatit pas : sa `viewBox` se recentre pour tenir dans la
    boite, donc le dessin RETRECIT EN LARGEUR et flotte au milieu de son
    conteneur -- trois cent onze pixels de place, deux cent cinquante-quatre de

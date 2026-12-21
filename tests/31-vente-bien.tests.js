@@ -163,8 +163,8 @@ suite('Vente d’un bien', () => {
 
   test('« Modifier la vente » ne montre pas un résultat inconnu comme un zéro', () => {
     const a = app();
-    const ed = a.slice(a.indexOf("async 'edit-sale'(btn)"), a.indexOf("async 'edit-sale'(btn)") + 2500);
-    vrai(/resultatVente\(v\)\.fiable \? fmtSigned\(v\.realised\) : trad\('non calculable'\)/.test(ed),
+    const ed = a.slice(a.indexOf("async 'edit-sale'(btn)"), a.indexOf("async 'open-position'(btn)"));
+    vrai(/resultat\.fiable \? `\$\{montantResultatVente\(resultat\.montant\)\}[\s\S]*?: trad\('non calculable'\)/.test(ed),
       'sans coût, la fenêtre dit « non calculable »');
     vrai(!/, \$\{fmtSigned\(v\.realised\)\}`/.test(ed), 'et plus un +0 €');
   });
@@ -323,7 +323,7 @@ suite('Vente d’un bien', () => {
     vrai(/delete c\.venduPar;/.test(restaurer), 'restaurer à la main efface la preuve de la vente');
     vrai(/if \(v\.typeActif === 'bien'\) \{ await annulerVenteDeBien\(i, v\); return; \}/.test(a),
       'l’annulation a sa propre confirmation');
-    vrai(/v\.typeActif === 'bien' \? detailVenteBien\(v, r\)/.test(a), 'et le journal son propre détail');
+    vrai(/v\.typeActif === 'bien' \? detailVenteBien\(v\)/.test(a), 'et le journal son propre détail');
     vrai(/projectionCredit\(d\)\.projete/.test(a.slice(a.indexOf('function askVenteBien('))),
       'le remboursement part du solde projeté, en repère');
   });

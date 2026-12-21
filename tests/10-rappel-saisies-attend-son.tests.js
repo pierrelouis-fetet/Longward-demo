@@ -397,7 +397,7 @@ suite('Le journal des ventes se borne par année', () => {
     vrai(src, 'assets/app.js doit être lisible pour ce contrôle');
     const bloc = src.match(/function salesCard\(\) \{[\s\S]*?\n\}/);
     vrai(bloc, 'la carte du journal doit être trouvable');
-    vrai(/const st = salesStats\(periodeTransactions\(\)\);/.test(bloc[0]),
+    vrai(/range: periodeTransactions\(\), compte: salesAccount/.test(src),
       'le journal se borne comme les graphiques, par la plage de la page');
     vrai(!/yearControl\(/.test(bloc[0]),
       'et n’a plus de sélecteur propre : deux menus d’année jumeaux pouvaient se contredire');
@@ -937,7 +937,7 @@ suite('Une fiche se valide ou s’annule, et rien ne se saisit sans borne', () =
     vrai(!/data-action="go-performance"/.test(vue),
       'et son bouton avec lui');
     /* Le journal lui-meme n'a pas bouge : c'est le renvoi qui partait. */
-    vrai(/trad\('Journal des opérations'\)/.test(src), 'le journal existe toujours, dans Performance');
+    vrai(/trad\('Journal des ventes'\)/.test(src), 'le journal existe toujours, dans Marchés');
   });
 });
 

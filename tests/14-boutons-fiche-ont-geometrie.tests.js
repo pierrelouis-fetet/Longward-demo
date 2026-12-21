@@ -979,7 +979,9 @@ suite('Le journal patrimonial ne montre que des relevés', () => {
        aurait fait payer un clic au cas courant. */
     const src = lireSource('assets/app.js');
     const i = src.indexOf('function askMonthlySnapshot(');
-    const f = src.slice(i, src.indexOf('\n/* ====', i));
+    /* La publication retire les commentaires de section : seule la fin de la
+       fonction borne la tranche dans les deux arbres. */
+    const f = src.slice(i, src.indexOf('\n}\n', i));
     vrai(/id="relMois"/.test(f) && /id="relAn"/.test(f), 'deux menus, mois et année');
     vrai(!/type="month"/.test(f),
       'et non un champ natif « month », que Safari de bureau rend en texte libre');
@@ -996,7 +998,7 @@ suite('Le journal patrimonial ne montre que des relevés', () => {
        s'affiche : une case qui ne change rien a l'ecran se lit comme une panne. */
     const src = lireSource('assets/app.js');
     const i = src.indexOf('function askMonthlySnapshot(');
-    const f = src.slice(i, src.indexOf('\n/* ====', i));
+    const f = src.slice(i, src.indexOf('\n}\n', i));
     vrai(/const comptes = ACCOUNTS\.slice\(\);/.test(f),
       'tous les champs sont rendus, puis masqués : les reconstruire jetterait la saisie');
     vrai(/data-cloture/.test(f), 'les champs masqués sont marqués');

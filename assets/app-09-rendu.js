@@ -1310,6 +1310,16 @@ function askSale(indexInitial) {
         <div class="field" data-vente="passee" hidden><label>${trad('Plus ou moins-value réalisée ({dev})')}</label>
           <input type="number" step="any" id="vePasPnl" autocomplete="off">
           <span class="hint">${trad('négative si la vente a perdu : le prix de revient s’en déduit')}</span></div>
+        <div class="field" data-vente="passee" hidden><label for="vePasCompte">${trad('Compte')}</label>
+          <select id="vePasCompte">${optionsCompteVente('')}</select></div>
+        <div class="field" data-vente="passee" hidden><label for="vePasBase">${trad('Base du résultat saisi')}</label>
+          <select id="vePasBase">${['inconnu', 'net', 'brut'].map(base =>
+            `<option value="${base}">${libelleBaseVente(base)}</option>`).join('')}</select></div>
+        <div class="field" data-vente="passee" hidden><label for="vePasFrais">${trad('Frais de cette exécution ({dev})')}</label>
+          <input type="number" min="0" step="any" id="vePasFrais" autocomplete="off"
+                 placeholder="${esc(trad('Frais inconnus'))}"></div>
+        <div class="field" data-vente="passee" hidden><label for="vePasOrdre">${trad('Identifiant d’ordre')}</label>
+          <input id="vePasOrdre" maxlength="100" autocomplete="off"></div>
         <div class="field"><label>${trad('Date')}</label>
           <input type="date" id="veDate" value="${todayISO()}">
           <span class="hint" data-vente="passee" hidden>${trad('même approximative : elle range la vente dans son année')}</span></div>
@@ -1325,6 +1335,9 @@ function askSale(indexInitial) {
 
     const sel = $('#vePos'), qte = $('#veQty'), prix = $('#vePrice'), fx = $('#veFx');
     const passee = () => sel.value === 'passee';
+    let changeSaisi = false;
+    const changePropose = p => p && (p.currency || deviseBase()) !== deviseBase()
+      && $('#veDate').value >= todayISO() && num(p.fx) > 0 ? num(p.fx) : '';
 
     /* Les champs de chaque nature s'affichent ou s'effacent d'un coup. Le taux de
        change garde son propre secret : il ne se montre que sur une ligne en
@@ -1353,7 +1366,8 @@ function askSale(indexInitial) {
       const devise = p.currency || 'EUR';
       $('#veDev').textContent = devise === 'EUR' ? 'en euros' : `en ${devise}`;
       $('#veFxWrap').hidden = devise === deviseBase();
-      fx.value = num(p.fx) || 1;
+      changeSaisi = false;
+      fx.value = changePropose(p);
       $('#veDest').innerHTML = champDestination('ve', p.account);
       cablerDestination('ve', () => majApercuVente());
       majApercuVente();
@@ -1363,11 +1377,11 @@ function askSale(indexInitial) {
     const majApercuVente = () => {
       if (passee()) {
         const nom = $('#vePasNom').value.trim();
-        const pnl = num($('#vePasPnl').value);
+        const pnl = montantVenteConnu($('#vePasPnl').value);
         $('#veOk').disabled = !nom;
         $('#veApercu').innerHTML = !nom
           ? `<div class="note">⚠ <span>${trad('Indique le titre vendu.')}</span></div>`
-          : `<div class="note" style="${pnl >= 0
+          : pnl === null ? '' : `<div class="note" style="${pnl >= 0
               ? 'background:color-mix(in oklab, var(--good) 12%, var(--surface-1)); border-color:color-mix(in oklab, var(--good) 38%, transparent)'
               : 'background:color-mix(in oklab, var(--critical) 10%, var(--surface-1)); border-color:color-mix(in oklab, var(--critical) 34%, transparent)'}">
               ${pnl >= 0 ? '↗' : '↘'}
@@ -1377,6 +1391,11 @@ function askSale(indexInitial) {
         return;
       }
       const p = ps[+sel.value];
+      if (!$('#veFxWrap').hidden && !(num(fx.value) > 0)) {
+        $('#veOk').disabled = true;
+        $('#veApercu').innerHTML = `<p class="hint">${trad('Indique le taux de change de la vente.')}</p>`;
+        return;
+      }
       const a = salePreview(p, qte.value, prix.value, $('#veFxWrap').hidden ? 1 : fx.value);
       const trop = a.qty > num(p.qty), nul = a.qty <= 0;
       $('#veOk').disabled = trop || nul;
@@ -1425,9 +1444,14 @@ function askSale(indexInitial) {
         ? `${trad('C’est le cours d’aujourd’hui, pas celui de cette date. Corrige-le, ou choisis « une vente passée » : elle demande le montant encaissé, qui ne vieillit pas.')}`
         : trad('Prix saisi à la main : l’application ne le compare plus au cours du jour.');
     };
-    for (const el of [qte, prix, fx, $('#vePasNom'), $('#vePasGross'), $('#vePasPnl')])
+    for (const el of [qte, prix, $('#vePasNom'), $('#vePasGross'), $('#vePasPnl')])
       el.oninput = () => { majApercuVente(); avisCoursDuJour(); };
-    $('#veDate').oninput = avisCoursDuJour;
+    fx.oninput = () => { changeSaisi = true; majApercuVente(); avisCoursDuJour(); };
+    $('#veDate').oninput = () => {
+      if (!passee() && !changeSaisi) fx.value = changePropose(ps[+sel.value]);
+      avisCoursDuJour();
+      majApercuVente();
+    };
     chargerLigne();
     if (passee()) focusChamp($('#vePasNom'));
     else { focusChamp(qte); qte.select(); }
@@ -1444,8 +1468,11 @@ function askSale(indexInitial) {
         const v = {
           passee: true, name,
           gross: $('#vePasGross').value, realised: $('#vePasPnl').value,
+          compteJournal: $('#vePasCompte').value, realisedBasis: $('#vePasBase').value,
+          feesEUR: $('#vePasFrais').value, orderId: $('#vePasOrdre').value,
           date: $('#veDate').value, note: $('#veNote').value.trim(),
         };
+        if (!nombreValide(v.feesEUR, 'montant')) { erreurDeFenetre(trad('Montant des frais impossible.')); return; }
         const erreur = verifierDeclaration(v);
         if (erreur) { erreurDeFenetre(erreur); return; }
         fermer(v);
@@ -1457,6 +1484,8 @@ function askSale(indexInitial) {
       const v = {
         index: +sel.value, qty: a.qty, price: prix.value,
         fxSell: $('#veFxWrap').hidden ? 1 : num(fx.value),
+        fxDate: changeSaisi ? $('#veDate').value : undefined,
+        fxSource: changeSaisi ? 'saisi' : 'position',
         ...destinationDe(lireDestination('ve')), date: $('#veDate').value, note: $('#veNote').value.trim(),
       };
       if (lireDestination('ve') === PART_A_CHOISIR) { erreurDeFenetre(trad('Choisis la part qui reçoit le produit.')); return; }

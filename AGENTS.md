@@ -24,6 +24,7 @@ ici, hors du suivi Git. Un clone du dépôt public ne l'a pas, et c'est normal.
 | écrire du texte affiché ou un commentaire | [regles/ecriture.md](regles/ecriture.md) |
 | écrire un fichier par script, heredoc ou Python | [regles/pieges.md](regles/pieges.md) |
 | planifier ou faire relire avec Codex | [regles/deux-agents.md](regles/deux-agents.md) |
+| toucher le connecteur MCP (`mcp/`) | [mcp/README.md](mcp/README.md) |
 
 ## Ce qui vaut pour tout changement
 

@@ -79,6 +79,26 @@ this codebase to it, and the test suite enforces every one of them.
 - **Leave whenever you want.** Export to Excel or JSON at any time. Your data
   never needs Longward to stay readable.
 
+## Ask your AI
+
+An optional connector is built to let ChatGPT, Claude.ai, Claude Code or Codex
+read your dashboard from a conversation: *how much cash can I invest, what did I spend
+on groceries this year, which loan ends first?* It is a remote MCP server, in
+[`mcp/`](mcp/README.md): a Cloudflare Worker you deploy yourself next to your
+own Longward, reading the same state with the same calculations as the app.
+
+- **Read-only.** Fifteen tools, from net worth to loans and sales. None can
+  change a figure, place an order or run a query of its own.
+- **Yours only.** Sign-in goes through Cloudflare Access, limited to your own
+  e-mail address, then a consent page. OAuth with PKCE, known clients only.
+- **Designed for free plans.** It uses only services that have one: Workers,
+  KV and Zero Trust.
+
+It needs a single-owner deployment that keeps its state in Workers KV; the
+live demo has none. The app itself still has no dependencies: the connector,
+a separate Worker, has its own (the MCP SDK and Cloudflare's OAuth library
+among them).
+
 ## Get started
 
 **Try it.** The [live demo](https://longward-demo.pages.dev) runs on fictional
@@ -106,6 +126,7 @@ assets/
   quotes.js        market quotes client
   cloudsync.js     cross-device sync
 _worker.js         gateway and access control (Cloudflare)
+mcp/               optional MCP connector, a separate Worker
 tests/             138-line harness, synthetic fixture, the suites in parts
 ```
 
@@ -134,16 +155,16 @@ flowchart LR
 Calculation is strictly separated from rendering: `store.js` never touches the
 DOM, which is what makes every figure testable without driving a browser.
 
-**Tested on every push.** Nineteen hundred test cases, no test framework: the
+**Tested on every push.** Over 2,700 test cases, no test framework: the
 whole harness is [138 lines](tests/harness.js). They run in a real Chrome on
 every push, and the badge above is that result.
 
 | | |
 |---|---|
-| Test cases | 1,900+, in 300+ suites |
+| Test cases | 2,700+, in 400+ suites |
 | Lines of JavaScript published | 28,000+ |
-| Runtime dependencies | 0 |
-| Build steps | 0 |
+| Runtime dependencies of the app | 0 |
+| Build steps of the app | 0 |
 | Pages | 1 |
 
 ## Where your data lives

@@ -1195,7 +1195,8 @@ function viewBudget(section = 'depenses') {
               aria-label="${trad('Saisir les dépenses du mois')}"
               title="${trad('Saisir les dépenses du mois')}"></button>
       <div>
-        <div class="hero-label">${cur ? (cur.isCurrent ? trad('Dépenses du mois en cours') : `${trad('Dernier mois renseigné')} · ${esc(cur.label)}`) : trad('Dépenses')}
+        <div class="hero-label">${cur ? (cur.isCurrent ? `<span style="flex-basis:100%">${trad('Dépenses du mois en cours')}</span>
+          <time style="text-transform:none;letter-spacing:normal">${esc(new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()))}</time>` : `${trad('Dernier mois renseigné')} · ${esc(cur.label)}`) : trad('Dépenses')}
           <span class="hero-actes">
           <button type="button" class="btn sm ghost import-lien" data-action="importer-tableau" data-cible="depenses"
                   title="${esc(trad('Importer l’export de ta banque'))}">${trad('Importer')}</button>${sansDistinction() ? '' : `
