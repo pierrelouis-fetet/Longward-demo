@@ -18,7 +18,7 @@ ask about your wealth, hand it a screenshot of your spending, and it updates you
 </p>
 
 <p align="center"><a href="https://longward-demo.pages.dev"><b>Try the live demo</b></a> — fictional data, nothing to install ·
-<a href="#run-it-from-your-ai"><b>Connect your AI</b></a> — 67 typed tools, a backup before every change.</p>
+<a href="#run-it-from-your-ai"><b>Connect your AI</b></a> — 67 typed operations, a backup before every change.</p>
 
 [![Longward, overview on desktop](docs/desktop-overview.png)](https://longward-demo.pages.dev)
 
