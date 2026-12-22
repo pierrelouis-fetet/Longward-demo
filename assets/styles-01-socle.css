@@ -212,7 +212,7 @@
 
 @media (display-mode: standalone) and (orientation: portrait) and (max-width: 500px) {
   @supports (-webkit-touch-callout: none) {
-    :root { --zone-heure: calc(env(safe-area-inset-top, 0px) + 28px); }
+    :root { --zone-heure: calc(env(safe-area-inset-top, 0px) + 20px); }
   }
 }
 

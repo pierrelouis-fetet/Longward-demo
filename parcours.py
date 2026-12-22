@@ -952,8 +952,8 @@ PARCOURS = [
         "Le flou d'iOS en haut de l'écran ne touche ni la barre ni les sous-onglets, et rien ne défile derrière l'heure",
         "#/overview", "overview", 390,
         r"""
-        /* Une encoche de 59 px et les 28 px du flou : `env()` ne se simule pas, la
-           variable se force. Le flou s'eteint a 96 px du haut de l'ecran. */
+        /* Une encoche de 59 px et les 20 px du flou : `env()` ne se simule pas, la
+           variable se force. Le flou ne se voit plus a 87 px du haut. */
         const racine = document.documentElement, haut = sel => document.querySelector(sel).getBoundingClientRect();
         const sansFlou = document.createElement('style');
         sansFlou.textContent = '*, *::before { transition: none !important; } #view { min-height: 2000px; }';
@@ -962,15 +962,15 @@ PARCOURS = [
         if (Math.abs(nu - 8) > 2) return `dans un navigateur, les boutons commencent à ${nu} px`;
         try {
           document.head.append(sansFlou);
-          racine.style.setProperty('--zone-heure', '87px');
+          racine.style.setProperty('--zone-heure', '79px');
           await pause(80);
           for (const b of document.querySelectorAll('.entete-actions .btn-rond')) {
             const t = b.getBoundingClientRect().top;
-            if (t < 95) return `un bouton commence à ${t} px, sous le flou`;
+            if (t < 87) return `un bouton commence à ${t} px, sous le flou`;
           }
-          if (haut('.brand-vue').top < 95) return 'le titre de la page reste sous le flou';
+          if (haut('.brand-vue').top < 87) return 'le titre de la page reste sous le flou';
           const ecart = haut('.sous-onglets').top - onglets;
-          if (Math.abs(ecart - 87) > 1) return `les sous-onglets descendent de ${ecart} px au lieu de 87`;
+          if (Math.abs(ecart - 79) > 1) return `les sous-onglets descendent de ${ecart} px au lieu de 79`;
           /* Le bandeau de la demonstration se pose juste sous la barre, la ou il existe. */
           if (bandeau) {
             bandeau.hidden = false;
@@ -985,12 +985,12 @@ PARCOURS = [
           await pause(80);
           if (haut('.sidebar').bottom > 0.5) return `la barre retirée dépasse encore de ${haut('.sidebar').bottom} px`;
           const colles = haut('.sous-onglets .segmented button').top;
-          if (colles < 87 || colles > 107) return `barre partie, les sous-onglets se collent à ${colles} px, pas juste sous le flou`;
+          if (colles < 79 || colles > 99) return `barre partie, les sous-onglets se collent à ${colles} px, pas juste sous le flou`;
           /* Le doigt touche aussi un fond transparent : la couleur se compare a celle de la barre. */
           const fond = getComputedStyle(document.body, '::before').backgroundColor;
           if (fond !== getComputedStyle(document.querySelector('.sidebar')).backgroundColor || !/^rgb\(/.test(fond))
             return `le fond sous l’heure n’a pas la couleur opaque de la barre : ${fond}`;
-          const traverse = () => [4, 40, 80].find(y => [1, innerWidth / 2, innerWidth - 2]
+          const traverse = () => [4, 40, 75].find(y => [1, innerWidth / 2, innerWidth - 2]
             .some(x => document.elementFromPoint(x, y) !== document.body));
           if (traverse()) return `Aperçu : à ${traverse()} px du haut, le contenu défile derrière l’heure`;
           /* Le reglage de l'accueil n'a pas de sous-onglets, et sa barre se retire aussi.
