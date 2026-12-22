@@ -112,6 +112,10 @@
      navigateur de bureau ; une variable se force le temps d'un controle, et la
      geometrie de l'iPhone devient mesurable sans iPhone. */
   --zone-geste: env(safe-area-inset-bottom, 0px);
+  /* Ce que le telephone garde pour lui en haut : l'heure, la camera, et le flou
+     qu'iOS pose dessous en application installee (regle suivante). Tout ce qui se
+     cale sous l'heure lit cette variable, jamais `env()`. */
+  --zone-heure: env(safe-area-inset-top, 0px);
 
   /* Les deux bandes qui restent en place quand on defile, sur telephone : la
      barre du haut, puis les sous-onglets quand la page en a.
@@ -121,7 +125,7 @@
      hauteur de la barre autant que le decalage du bandeau, et les deux ne
      peuvent plus se desaccorder. */
   --h-barre-dessin: 54px;
-  --h-barre: calc(var(--h-barre-dessin) + env(safe-area-inset-top, 0px));
+  --h-barre: calc(var(--h-barre-dessin) + var(--zone-heure));
   --h-sous-onglets: 53px;
   /* La barre du haut de l'ordinateur, `.topbar`. Sa hauteur se declare ici et
      ne se subit pas : remplissage et texte en font 91 px, et un bandeau collant
@@ -204,6 +208,12 @@
   --font-hero: 34px;
   --font-montant-tel: 48px;
   --font-montant: 66px;
+}
+
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 500px) {
+  @supports (-webkit-touch-callout: none) {
+    :root { --zone-heure: calc(env(safe-area-inset-top, 0px) + 28px); }
+  }
 }
 
 :root[data-theme="dark"] {

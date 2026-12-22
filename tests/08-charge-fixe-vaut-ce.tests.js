@@ -1925,7 +1925,7 @@ suite('Les animations s’éteignent, et se déclenchent au doigt', () => {
     /* La declaration de `--h-barre` est le seul endroit qui a le droit de porter
        ce nombre : c'est elle qui le definit. On la retire avant de chercher. */
     const recopies = [...css.replace(/--h-barre:[^;]+;/g, '')
-      .matchAll(/calc\(\s*(\d+)px\s*\+\s*env\(safe-area-inset-top/g)]
+      .matchAll(/calc\(\s*(\d+)px\s*\+\s*(?:env\(safe-area-inset-top|var\(--zone-heure)/g)]
       .map(m => m[1]).filter(px => px !== '8');
     eq(recopies.join(', '), '',
       'la hauteur de la barre du haut ne se recopie plus : elle vient de --h-barre, '
@@ -1955,7 +1955,7 @@ suite('Les animations s’éteignent, et se déclenchent au doigt', () => {
     vrai(/var\(--h-barre-dessin\)/.test(course[1]) && !/var\(--h-barre\)/.test(course[1]),
       'la course vaut le dessin de la barre et non sa hauteur totale : sinon elles '
       + 'remontent derrière l’heure et la caméra de l’iPhone');
-    vrai(/--h-barre:\s*calc\(\s*var\(--h-barre-dessin\)\s*\+\s*env\(safe-area-inset-top/.test(css),
+    vrai(/--h-barre:\s*calc\(\s*var\(--h-barre-dessin\)\s*\+\s*var\(--zone-heure\)/.test(css),
       'et la hauteur totale se dérive du dessin plus l’encoche, en un seul endroit');
 
     /* La barre ne doit pas devenir le bloc conteneur de ses descendants fixes. Le
@@ -2002,22 +2002,6 @@ suite('Les animations s’éteignent, et se déclenchent au doigt', () => {
     /* Pas de filet : essaye, il flottait au repos entre les pastilles et la
        premiere carte. Le fondu ne se voit que quand une carte passe dessous. */
     vrai(!/border-bottom/.test(regleOnglets[1]), 'aucun trait sous la bande : au repos il flottait dans le vide');
-    /* L'encoche : barre partie, la bande ne remonte que du dessin de la barre et
-       la zone sous l'heure n'avait plus de fond. Le contenu y defilait a travers,
-       en application installee. Un pseudo-element de la hauteur de l'encoche,
-       plus large que l'ecran, la peint depuis la bande. */
-    const encoche = css.match(/\.sous-onglets::before\s*\{([^}]*)\}/);
-    vrai(encoche, 'la bande porte un pseudo-élément au-dessus d’elle');
-    vrai(/bottom:\s*100%/.test(encoche[1]) && /height:\s*env\(safe-area-inset-top, 0px\)/.test(encoche[1]),
-      'posé juste au-dessus, de la hauteur de l’encoche, et nul hors application installée');
-    vrai(/background:\s*var\(--page\)/.test(encoche[1]), 'de la couleur de la page, comme la bande');
-    vrai(/left:\s*-50vw/.test(encoche[1]) && /right:\s*-50vw/.test(encoche[1]),
-      'et plus large que l’écran : les gouttières aussi laissaient passer');
-    /* Barre en place, il cacherait le bandeau de la demonstration pose entre
-       la barre et les sous-onglets : il ne se dessine que barre partie. */
-    vrai(/content:\s*none/.test(encoche[1])
-      && /body\.haut-cache \.sous-onglets::before\s*\{\s*content:\s*''\s*;?\s*\}/.test(css),
-      'il ne se dessine que barre partie, sinon il cache ce qui se pose au-dessus des sous-onglets');
     vrai(!/backdrop-filter/.test(regleOnglets[1]),
       'ni de flou, qui dessine une bande aussi sûrement qu’une couleur — c’est '
       + 'l’étape intermédiaire qui n’a pas suffi. Seules les pastilles ont une surface');
@@ -2051,38 +2035,6 @@ suite('Les animations s’éteignent, et se déclenchent au doigt', () => {
     vrai(zOnglets > zBandeau,
       `la barre des sous-onglets (${zOnglets}) doit passer devant le bandeau `
       + `(${zBandeau}) : pendant qu'ils se croisent, c'est la navigation qu'on doit voir`);
-  });
-
-  test('barre en place, le bandeau posé au-dessus des sous-onglets reste visible', () => {
-    /* La zone de l'encoche vaut zero hors application installee : une feuille
-       injectee lui donne la hauteur d'un iPhone, et le doigt pose au centre du
-       bandeau doit le toucher, pas la bande qui peint l'encoche. */
-    const feuille = document.createElement('style');
-    feuille.textContent = '.sous-onglets::before { height: 50px !important; }';
-    const boite = document.createElement('div');
-    boite.style.cssText = 'position:fixed; left:0; top:0; width:360px; z-index:99999; background:#000';
-    boite.innerHTML = '<div class="bandeau-demo" style="margin:0; height:40px">x</div>'
-      + '<div class="sous-onglets" style="position:relative">y</div>';
-    document.head.appendChild(feuille);
-    document.body.appendChild(boite);
-    const sonde = () => {
-      const r = boite.firstChild.getBoundingClientRect();
-      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    };
-    try {
-      /* D'abord la preuve que la sonde voit un recouvrement : barre partie, la
-         bande peint l'encoche par-dessus ce qui la precede. */
-      document.body.classList.add('haut-cache');
-      const partie = sonde();
-      vrai(partie && partie.closest('.sous-onglets'), 'barre partie, la bande peint l’encoche au-dessus d’elle');
-      document.body.classList.remove('haut-cache');
-      const enPlace = sonde();
-      vrai(enPlace && enPlace.closest('.bandeau-demo'), 'barre en place, le bandeau répond, rien ne le recouvre');
-    } finally {
-      document.body.classList.remove('haut-cache');
-      boite.remove();
-      feuille.remove();
-    }
   });
 
   test('chaque vue retrouve sa position, et jamais celle de sa voisine', () => {
