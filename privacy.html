@@ -60,7 +60,8 @@ th{color:#a8a6b0;font-weight:600}
 <tr><th>Data</th><th>Retention</th></tr>
 <tr><td>Account and dashboard data</td><td>For the lifetime of the account. The dashboard is erased immediately when you delete your account</td></tr>
 <tr><td>Account left unused</td><td>Deleted after 3 years without sign-in</td></tr>
-<tr><td>Sign-in session</td><td>30 days at most. Destroyed as soon as you sign out</td></tr>
+<tr><td>Full copy of your dashboard, made when a new version of the application changes the format of your data</td><td>180 days, then erased by a cleanup triggered when someone, you or another person, saves in the application. Erased immediately when you delete your account</td></tr>
+<tr><td>Sign-in session</td><td>Valid for up to 14 days after your last visit, within a limit of 90 days after you sign in. Destroyed as soon as you sign out. Once expired, it is erased as soon as anyone, you or someone else, signs in to the application</td></tr>
 <tr><td>Anti-abuse counters (email address, IP address)</td><td>Counted over 15 minutes per email address and over 1 hour per IP address. The expired row is then erased as soon as anyone, you or someone else, signs in to the application</td></tr>
 <tr><td>AI connector: changes, log and copies from before each change</td><td>90 days, or until the erasure that follows the deletion of your account</td></tr>
 <tr><td>AI connector: access granted to an AI</td><td>30 days at most after you sign in, or until you remove it</td></tr>
@@ -69,7 +70,7 @@ th{color:#a8a6b0;font-weight:600}
 <tr><td>Technical database backups</td><td>Overwritten automatically at the end of the Cloudflare D1 restore window, 30 days at most</td></tr>
 <tr><td>Email delivery logs</td><td>Kept by Resend under its own retention policy</td></tr>
 </table>
-<p>Deleting your account immediately erases your wealth data and your active sessions, and at once asks Supabase to erase your sign-in identity. The technical backups above then expire on their own, with no further action.</p>
+<p>Deleting your account immediately erases your wealth data, its copies from before a format change and your sessions, and at once asks Supabase to erase your sign-in identity. The technical backups above then expire on their own, with no further action.</p>
 <p>If you had linked an AI, its access is cut off at once, and what the connector keeps is queued for erasure. An automatic cleanup works through that queue every hour until it is done: a few hours in most cases, several days if many changes are kept or if other accounts are waiting.</p>
 
 <h2>Your rights</h2>

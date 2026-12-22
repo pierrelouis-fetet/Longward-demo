@@ -607,6 +607,23 @@ suite('Comptes séparés et authentification', () => {
     const durees = page => (page.slice(page.indexOf('<h1>'), page.lastIndexOf('<p>'))
       .replace(/<[^>]*>/g, ' ').match(/\d+/g) || []).join(' ');
     eq(durees(fr), durees(en), 'et les mêmes nombres, dans le même ordre');
+    /* Une duree annoncee est celle que le worker applique : une constante qui
+       change sans la page fait mentir un document juridique. */
+    const constante = motif => Number((worker.match(motif) || [])[1]);
+    const glisse = constante(/const SESSION_GLISSE = (\d+);/);
+    const plafond = constante(/const SESSION_PLAFOND = (\d+);/);
+    const copies = constante(/DELETE FROM portfolio_backups WHERE created_at < unixepoch\(\) - (\d+)`/) / 86400;
+    const ligne = (page, titre) => (page.split('<tr>').find(l => l.startsWith(`<td>${titre}`)) || '')
+      .replace(/<[^>]*>/g, ' ');
+    const jours = texte => [...texte.matchAll(/(\d+) (?:jours|days)/g)].map(m => m[1]).join(' ');
+    for (const [page, session, copie] of [
+      [fr, 'Session de connexion', 'Copie complète de ton tableau de bord'],
+      [en, 'Sign-in session', 'Full copy of your dashboard']]) {
+      eq(jours(ligne(page, session)), `${glisse} ${plafond}`,
+        `« ${session} » annonce la fenêtre, puis le plafond du worker`);
+      eq(jours(ligne(page, copie)), `${copies}`,
+        `« ${copie} » annonce la durée que le worker applique`);
+    }
   });
 
   test('la session glisse, sous un plafond qui ne glisse pas', () => {

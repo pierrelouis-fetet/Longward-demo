@@ -60,7 +60,8 @@ th{color:#a8a6b0;font-weight:600}
 <tr><th>Donnée</th><th>Durée</th></tr>
 <tr><td>Compte et données du tableau de bord</td><td>Toute la durée de vie du compte. Effacement immédiat du tableau de bord lorsque tu supprimes ton compte</td></tr>
 <tr><td>Compte resté sans connexion</td><td>Supprimé après 3 ans d’inactivité</td></tr>
-<tr><td>Session de connexion</td><td>30 jours au maximum. Détruite dès que tu te déconnectes</td></tr>
+<tr><td>Copie complète de ton tableau de bord, faite quand une nouvelle version de l’application change le format de tes données</td><td>180 jours, puis effacement lors d’un nettoyage déclenché à l’occasion d’un enregistrement dans l’application, le tien ou celui d’une autre personne. Effacée immédiatement lorsque tu supprimes ton compte</td></tr>
+<tr><td>Session de connexion</td><td>Valable jusqu’à 14 jours après ta dernière visite, dans la limite de 90 jours après ta connexion. Détruite dès que tu te déconnectes. Expirée, elle est effacée dès que quelqu’un, toi ou une autre personne, se connecte à l’application</td></tr>
 <tr><td>Compteurs anti-abus (adresse e-mail, adresse IP)</td><td>Comptés sur 15 minutes par adresse e-mail et sur 1 heure par adresse IP. La ligne périmée est ensuite effacée dès que quelqu’un, toi ou une autre personne, se connecte à l’application</td></tr>
 <tr><td>Connecteur IA : changements, journal et copies d’avant changement</td><td>90 jours, ou jusqu’à l’effacement qui suit la suppression de ton compte</td></tr>
 <tr><td>Connecteur IA : accès accordé à une IA</td><td>30 jours au plus après ta connexion, ou jusqu’à ce que tu le retires</td></tr>
@@ -69,7 +70,7 @@ th{color:#a8a6b0;font-weight:600}
 <tr><td>Sauvegardes techniques de la base</td><td>Écrasées automatiquement au terme de la fenêtre de restauration de Cloudflare D1, au plus 30 jours</td></tr>
 <tr><td>Journaux d’acheminement des e-mails</td><td>Conservés par Resend selon sa propre politique de conservation</td></tr>
 </table>
-<p>La suppression du compte efface immédiatement ton patrimoine et tes sessions actives, et demande aussitôt à Supabase d’effacer ton identité de connexion. Les sauvegardes techniques mentionnées ci-dessus expirent ensuite d’elles-mêmes, sans intervention.</p>
+<p>La suppression du compte efface immédiatement ton patrimoine, ses copies d’avant changement de format et tes sessions, et demande aussitôt à Supabase d’effacer ton identité de connexion. Les sauvegardes techniques mentionnées ci-dessus expirent ensuite d’elles-mêmes, sans intervention.</p>
 <p>Si tu avais relié une IA, son accès est coupé aussitôt, et ce que garde le connecteur est mis en file d’effacement. Un nettoyage automatique traite cette file toutes les heures, jusqu’au bout : quelques heures le plus souvent, plusieurs jours si beaucoup de changements sont gardés ou si d’autres comptes attendent.</p>
 
 <h2>Tes droits</h2>
