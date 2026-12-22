@@ -71,7 +71,7 @@ suite('L’ouverture publique se réserve au site sans comptes', () => {
     eq(await lien('https://ia.longward.test/mcp'), 'https://ia.longward.test/mcp', 'le lien de l’instance');
     for (const faux of [undefined, '', 'ia.longward.test/mcp', 'http://ia.longward.test/mcp', 'https://ia.longward.test/',
       'https://a:b@ia.longward.test/mcp', 'https://ia.longward.test/mcp?x=1', 'https://ia.longward.test/mcp?', 'https://ia.longward.test/mcp#', 'javascript:alert(1)']) {
-      eq(await lien(faux), null, `${faux} : aucun lien, le guide renvoie à l’invitation`);
+      eq(await lien(faux), null, `${faux} : aucun lien, le guide dit où le trouver`);
     }
     eq((await w.fetch(requeteServeur('/api/state'), ferme)).status, 403, 'le reste demande toujours une session');
   });

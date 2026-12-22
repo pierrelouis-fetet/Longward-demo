@@ -13,8 +13,9 @@ a{color:#b98cff}.langues{display:flex;gap:14px;font-size:14px}.petit{font-size:1
 .bouton,button{display:inline-block;box-sizing:border-box;min-height:44px;padding:10px 20px;border:0;border-radius:12px;background:#7c4dff;color:#fff;font:600 16px/24px system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
 .bouton:hover,button:hover{background:#6b3df0}.bouton:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #b98cff;outline-offset:2px}
 .copie{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.copie code{flex:1 1 260px;padding:11px 14px}
+.choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0 6px}.choix>div{border:1px solid #2f3040;border-radius:12px;padding:16px;background:#171a22}h3{font-size:18px;line-height:1.2;margin:0}.choix h3+p{margin:4px 0 12px}
 [hidden]{display:none!important}
-details{border:1px solid #2f3040;border-radius:12px;margin:10px 0;padding:0 16px;background:#171a22}summary{padding:13px 0;font-weight:600;cursor:pointer}summary small{font-weight:400;color:#a8a6b0;font-size:15px;margin-left:6px}details[open]{padding-bottom:12px}
+details{border:1px solid #2f3040;border-radius:12px;margin:10px 0;padding:0 16px;background:#171a22}summary{padding:13px 0;font-weight:600;cursor:pointer}details[open]{padding-bottom:12px}
 .dire{margin:12px 0;padding:14px 16px;border-left:3px solid #b98cff;background:#171a22;border-radius:0 10px 10px 0}
 code{font:15px/1.5 ui-monospace,Consolas,monospace;background:#1b1f28;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;user-select:all}
 dt{font-weight:600;margin-top:14px}dd{margin:4px 0 0;color:#c9c7bd}
@@ -30,20 +31,26 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 <section class="carte" id="lien">
 <h2>1. Copie ton lien</h2>
 <p class="copie" id="avecLien" hidden><code id="adresse"></code> <button type="button" data-copie="adresse" data-fait="Copié" data-secours="Texte sélectionné, copie-le maintenant" hidden>Copier</button></p>
-<p id="sansLien">C’est le lien reçu avec ton invitation. Il finit par <code>/mcp</code>. Tu ne le trouves pas ? Demande-le à la personne qui t’a invité.</p>
+<p id="sansLien">Il s’affiche ici, prêt à copier, quand tu ouvres cette page depuis ton Longward. La démo n’en a pas : ses données sont fictives.</p>
 </section>
 
 <section class="carte" id="ia">
 <h2>2. Colle-le dans ton IA</h2>
-<details name="ia" open><summary>Claude <small>marche en gratuit</small></summary>
+<p>ChatGPT ou Claude, celle que tu utilises déjà.</p>
+<div class="choix">
+<div>
+<h3>Claude</h3>
+<p class="petit">Marche avec un compte gratuit</p>
 <p><a class="bouton" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Ouvrir Claude</a></p>
 <ol>
 <li>Clique sur « + Ajouter », puis « Ajouter un connecteur personnalisé ».</li>
 <li>Colle ton lien, puis clique sur « Continuer » et « Ajouter ».</li>
 <li>Clique sur « Connecter ».</li>
 </ol>
-</details>
-<details name="ia"><summary>ChatGPT <small>testé avec ChatGPT Plus</small></summary>
+</div>
+<div>
+<h3>ChatGPT</h3>
+<p class="petit">Testé avec un compte Plus</p>
 <p><a class="bouton" href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Ouvrir ChatGPT</a></p>
 <ol>
 <li>Clique sur « Ajouter », puis « Ajouter un serveur MCP personnalisé ».</li>
@@ -51,7 +58,8 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 <li>Coche la case en bas, clique sur « Créer en tant que plugin », puis installe-le.</li>
 </ol>
 <p class="petit">Tu ne vois pas cette option ? Prends Claude : un compte gratuit suffit.</p>
-</details>
+</div>
+</div>
 </section>
 
 <section class="carte" id="accord">
@@ -81,7 +89,7 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 
 <details id="aide"><summary>Un souci ?</summary>
 <dl>
-<dt>Le code n’arrive pas</dt><dd>Attends une minute et regarde dans les indésirables. Vérifie que tu as entré l’adresse de ton invitation, puis clique sur « Renvoyer un code ». Tu ne vois pas ce bouton ? Clique sur « Utiliser une autre adresse » et retape la même.</dd>
+<dt>Le code n’arrive pas</dt><dd>Attends une minute et regarde dans les indésirables. Vérifie que tu as entré l’adresse de ton compte Longward, puis clique sur « Renvoyer un code ». Tu ne vois pas ce bouton ? Clique sur « Utiliser une autre adresse » et retape la même.</dd>
 <dt>« La connexion a expiré »</dt><dd>Relance la connexion depuis ton IA, dans le même navigateur.</dd>
 <dt>« Ouvre d’abord Longward »</dt><dd>Ouvre l’application, connecte-toi avec la même adresse, puis recommence depuis ton IA.</dd>
 <dt>Claude refuse d’ajouter le lien</dt><dd>Un compte gratuit accepte un seul connecteur personnalisé : retire d’abord l’autre.</dd>
@@ -93,7 +101,7 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 <dt>Ton IA parle d’une limite du jour</dt><dd>Réessaie demain, et demande-lui de tout regrouper en un seul changement.</dd>
 <dt>Et sur ton téléphone ?</dt><dd>Une fois branché depuis un ordinateur, Longward est aussi dans l’application Claude de ton téléphone.</dd>
 </dl>
-<p>Toujours bloqué ? Écris à la personne qui t’a invité, avec une capture de la page.</p>
+<p>Toujours bloqué ? Écris à la personne qui t’a donné accès à Longward, avec une capture de la page.</p>
 </details>
 <details id="retirer"><summary>Suspendre ou retirer l’accès</summary>
 <p>Ouvre ton lien dans ton navigateur, puis <strong>Voir ou retirer les accès de mes IA</strong>.</p>

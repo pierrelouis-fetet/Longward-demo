@@ -29,5 +29,5 @@
     par('adresse').textContent = d.adresse;
     par('avecLien').hidden = false;
     par('sansLien').hidden = true;
-  }).catch(() => { /* la phrase qui renvoie a l'invitation reste affichee */ });
+  }).catch(() => { /* la phrase qui dit ou trouver le lien reste affichee */ });
 })();

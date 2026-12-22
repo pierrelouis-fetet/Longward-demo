@@ -15,7 +15,7 @@ const HEADERS = {
 };
 
 /* `URL_MCP` porte l'adresse du connecteur MCP de cette instance. Absente ou mal
-   ecrite, le guide renvoie la personne a son invitation : il ne donne jamais a
+   ecrite, le guide dit ou trouver le lien : il ne donne jamais a
    coller une adresse qui ne menerait nulle part. */
 function adresseDuConnecteur(env) {
   let url;

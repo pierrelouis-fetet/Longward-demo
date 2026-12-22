@@ -434,7 +434,7 @@ In `wrangler.beta.jsonc`: `UTILISATEURS`, `URL_MCP`, `URL_APP`,
 `QUOTA_GLOBAL_JOUR` (40), and `TURNSTILE_SITE_KEY` if needed. Secrets:
 `CLE_COOKIE`, and `TURNSTILE_SECRET_KEY` with Turnstile. In the **app's** own
 settings, `URL_MCP` with the same value: its guide then shows the link with a
-"Copy" button, instead of sending people back to their invitation.
+"Copy" button; without it, the guide shows no link at all.
 `SUPABASE_PUBLISHABLE_KEY` is the publishable key (`sb_publishable_…`, or the
 older token with the `anon` role). A secret key in its place, a
 `SUPABASE_SERVICE_ROLE_KEY` setting, or a single-owner setting (`ETAT_CLE`,

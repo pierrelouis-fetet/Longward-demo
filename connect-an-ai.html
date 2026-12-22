@@ -13,8 +13,9 @@ a{color:#b98cff}.langues{display:flex;gap:14px;font-size:14px}.petit{font-size:1
 .bouton,button{display:inline-block;box-sizing:border-box;min-height:44px;padding:10px 20px;border:0;border-radius:12px;background:#7c4dff;color:#fff;font:600 16px/24px system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
 .bouton:hover,button:hover{background:#6b3df0}.bouton:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #b98cff;outline-offset:2px}
 .copie{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.copie code{flex:1 1 260px;padding:11px 14px}
+.choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0 6px}.choix>div{border:1px solid #2f3040;border-radius:12px;padding:16px;background:#171a22}h3{font-size:18px;line-height:1.2;margin:0}.choix h3+p{margin:4px 0 12px}
 [hidden]{display:none!important}
-details{border:1px solid #2f3040;border-radius:12px;margin:10px 0;padding:0 16px;background:#171a22}summary{padding:13px 0;font-weight:600;cursor:pointer}summary small{font-weight:400;color:#a8a6b0;font-size:15px;margin-left:6px}details[open]{padding-bottom:12px}
+details{border:1px solid #2f3040;border-radius:12px;margin:10px 0;padding:0 16px;background:#171a22}summary{padding:13px 0;font-weight:600;cursor:pointer}details[open]{padding-bottom:12px}
 .dire{margin:12px 0;padding:14px 16px;border-left:3px solid #b98cff;background:#171a22;border-radius:0 10px 10px 0}
 code{font:15px/1.5 ui-monospace,Consolas,monospace;background:#1b1f28;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;user-select:all}
 dt{font-weight:600;margin-top:14px}dd{margin:4px 0 0;color:#c9c7bd}
@@ -30,20 +31,26 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 <section class="carte" id="link">
 <h2>1. Copy your link</h2>
 <p class="copie" id="avecLien" hidden><code id="adresse"></code> <button type="button" data-copie="adresse" data-fait="Copied" data-secours="Text selected, copy it now" hidden>Copy</button></p>
-<p id="sansLien">It is the link that came with your invitation. It ends with <code>/mcp</code>. Cannot find it? Ask the person who invited you.</p>
+<p id="sansLien">It shows here, ready to copy, when you open this page from your Longward. The demo has none: its data is fictional.</p>
 </section>
 
 <section class="carte" id="ai">
 <h2>2. Paste it into your AI</h2>
-<details name="ia" open><summary>Claude <small>works for free</small></summary>
+<p>ChatGPT or Claude, whichever you already use.</p>
+<div class="choix">
+<div>
+<h3>Claude</h3>
+<p class="petit">Works with a free account</p>
 <p><a class="bouton" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Open Claude</a></p>
 <ol>
 <li>Click “+ Add”, then “Add custom connector”.</li>
 <li>Paste your link, then click “Continue” and “Add”.</li>
 <li>Click “Connect”.</li>
 </ol>
-</details>
-<details name="ia"><summary>ChatGPT <small>tested with ChatGPT Plus</small></summary>
+</div>
+<div>
+<h3>ChatGPT</h3>
+<p class="petit">Tested with a Plus account</p>
 <p><a class="bouton" href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Open ChatGPT</a></p>
 <ol>
 <li>Click “Add” (or “+”), then “Add custom MCP server”.</li>
@@ -51,7 +58,8 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 <li>Tick the box at the bottom, click “Create as a plugin”, then install it.</li>
 </ol>
 <p class="petit">You do not see this option? Pick Claude: a free account is enough.</p>
-</details>
+</div>
+</div>
 </section>
 
 <section class="carte" id="consent">
@@ -81,7 +89,7 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 
 <details id="help"><summary>Something stuck?</summary>
 <dl>
-<dt>The code does not arrive</dt><dd>Wait a minute and check your spam folder. Check that you entered the address you were invited with, then click “Send a new code”. You do not see that button? Click “Use another address” and type the same one again.</dd>
+<dt>The code does not arrive</dt><dd>Wait a minute and check your spam folder. Check that you entered the address of your Longward account, then click “Send a new code”. You do not see that button? Click “Use another address” and type the same one again.</dd>
 <dt>“The sign-in expired”</dt><dd>Start the connection again from your AI, in the same browser.</dd>
 <dt>“Open Longward first”</dt><dd>Open the app, sign in with the same address, then start again from your AI.</dd>
 <dt>Claude refuses to add the link</dt><dd>A free account accepts a single custom connector: remove the other one first.</dd>
@@ -93,7 +101,7 @@ figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;hei
 <dt>Your AI mentions a daily limit</dt><dd>Try again tomorrow, and ask it to group everything into a single change.</dd>
 <dt>And on your phone?</dt><dd>Once connected from a computer, Longward is also in the Claude app on your phone.</dd>
 </dl>
-<p>Still stuck? Write to the person who invited you, with a screenshot of the page.</p>
+<p>Still stuck? Write to the person who gave you access to Longward, with a screenshot of the page.</p>
 </details>
 <details id="remove"><summary>Suspend or remove access</summary>
 <p>Open your link in your browser, then <strong>See or remove the access of my AIs</strong>.</p>
