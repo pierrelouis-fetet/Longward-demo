@@ -12,8 +12,9 @@ written after it, and a change can be undone for 90 days as long as the
 data it touched has not moved (see "Writes" below). It never contacts a bank
 or a broker.
 
-What the test suite covers, and what it does not: Cloudflare Access, the
-clients' CIMD documents and KV are simulated. The Access sign-in page, the
+What the test suite covers, and what it does not: Cloudflare Access,
+Supabase, the clients' CIMD documents and KV are simulated, and D1 runs on
+SQLite. The Access sign-in page, the
 exact content of its ID token, each client's own sign-in flow and the CPU
 time on Workers can only be checked on a real deployment.
 
@@ -29,8 +30,9 @@ time on Workers can only be checked on a real deployment.
   values the change page shows), attempts, markers, a log, and the OAuth
   grants and tokens. This
   covers a single-owner deployment that keeps its state in KV (behind a
-  password: `state:default`). The accounts mode, which keeps each portfolio
-  in D1, is not supported.
+  password: `state:default`). For an app with accounts, which keeps each
+  portfolio in D1, see
+  [Hosted instance](#hosted-instance-accounts-mode).
 - **The same calculations**: `scripts/construire-noyau.mjs` assembles the
   store parts of the app (`assets/parties.js`) into one module,
   `src/noyau.genere.js`, generated at every build and never committed,
@@ -61,7 +63,7 @@ time on Workers can only be checked on a real deployment.
 | `get_loans` | current loans, outstanding capital, monthly payment, end month |
 | `get_sales` | sales (excluding debt repayments), result when it is reliable (`periode`) |
 | `get_alerts` | the checks the app would show |
-| `get_sync_status` | revision and date of the state read, formats, migration |
+| `get_sync_status` | revision and date of the state read, formats, migration, and whether this connection can write (open, suspended or closed) |
 
 Every read tool answer carries `devise`, `date_reference`, `enregistre_le`,
 `revision` (which version was read) and `perimetre` (what the answer
@@ -192,8 +194,9 @@ counted for the whole account (1,000 a day on the free plan): an AI stuck in
 a loop must not stop the app from saving.
 
 **If your app leaves KV.** The connector reads and writes `ETAT_CLE` in KV
-only. Before moving the app to D1 or to per-user keys, suspend writes on
-`/autorisations`, and adapt the connector before resuming them.
+only, unless it runs in accounts mode (below). Before moving a single-owner
+app to D1 or to per-user keys, suspend writes on `/autorisations`, and adapt
+the connector before resuming them.
 
 ## Security
 
@@ -321,11 +324,205 @@ use.
   store; if the data format changed (`SCHEMA_VERSION`), it refuses to answer
   rather than compute wrong, and `get_sync_status` says so.
 
+## Hosted instance (accounts mode)
+
+A second way to serve the same code: **one instance for several people**,
+where each person only pastes the connector's address into their client. It
+relies on the app's own accounts (one-time e-mail code from Supabase,
+portfolio in D1), not on Cloudflare Access. `UTILISATEURS = "comptes"` turns
+it on; without that variable nothing in this section applies, and a
+single-owner instance keeps its keys, its tokens and its behaviour (a test
+pins them).
+
+`wrangler.beta.jsonc` is a template: its `<...>` values are to be filled in.
+
+### What separates two accounts
+
+| | How |
+|---|---|
+| Identity | the Supabase identifier, the one of the app's `users` row; the address is only used to sign in |
+| Portfolio | the account's `portfolios` row in D1, read and written under the app's protocol: a revision replaced in the meantime is not replaced again |
+| Connector keys | in a KV namespace of its own, all under `u:<account>:<generation>:` (changes, log, backups, suspension); the current state is never there |
+| Grants | `grant:<account>:…` and `token:<account>:…` |
+| Access | read again in D1 at each tool call, each token refresh and each page, and once more inside the statement that writes |
+| Generation | a random value drawn at registration, carried by tokens, sessions, KV keys and daily slots: after an erasure, nothing granted or stored before comes back, even if a key reappears |
+
+A change, a backup or a grant of another account behaves exactly as if it did
+not exist. A database that does not answer never opens an access and never
+revokes one: at the door (`/mcp`, `/token`, the pages) it gives a 503; during
+a tool call, a tool error.
+
+### Sign-in
+
+The client opens the connector's sign-in page: address, code received by
+e-mail, then consent. The consent page shows the address of the signed-in
+account and says that the host can technically read the data. The connector
+never creates an account: an unknown address gets the same page as a known
+one, and someone with no Longward space yet is sent to the app. The limits are
+the app's, on the same counters (`auth_throttle`): 3 codes per address and 10
+attempts per quarter of an hour, 12 requests per IP address and per hour. The
+Turnstile anti-bot check is optional: both of its keys, or neither.
+
+### Configuration
+
+In `wrangler.beta.jsonc`: `UTILISATEURS`, `URL_MCP`, `URL_APP`,
+`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `QUOTA_COMPTE_JOUR` (20),
+`QUOTA_GLOBAL_JOUR` (40), and `TURNSTILE_SITE_KEY` if needed. Secrets:
+`CLE_COOKIE`, and `TURNSTILE_SECRET_KEY` with Turnstile.
+`SUPABASE_PUBLISHABLE_KEY` is the publishable key (`sb_publishable_…`, or the
+older token with the `anon` role). A secret key in its place, a
+`SUPABASE_SERVICE_ROLE_KEY` setting, or a single-owner setting (`ETAT_CLE`,
+`EMAIL_AUTORISE`, `ACCESS_…`), even empty, closes every route with a 503: a
+mixed configuration serves nothing.
+
+`npm run deployer:beta` starts with `scripts/verifier-beta.mjs`, which refuses
+a forgotten value, an identifier shared with `wrangler.jsonc`, a purge that is
+not hourly, a Supabase key that is not publishable, and a D1 database that is
+not the one of the app **in the same tree**, whose `wrangler.json` must be
+named `longward-beta`. The names `longward-beta` and `longward-beta-mcp` are
+fixed there: to host under other names, change them in the script too.
+
+### First deployment
+
+1. The app in service with its accounts, at the version of this tree, and a
+   real code that arrives by e-mail. Sign-ups closed in Supabase as long as
+   the instance is by invitation.
+2. `npx wrangler login` on the Cloudflare account **that holds the app's D1
+   database**: a D1 binding does not cross accounts. Copy its ID
+   (`npx wrangler whoami`) into `account_id`, in `wrangler.beta.jsonc`.
+3. A new KV namespace, whose ID is copied twice into `wrangler.beta.jsonc`.
+   `--jurisdiction eu` keeps its durable storage in the European Union, as the
+   privacy pages say; it is set at creation and cannot be changed later:
+
+   ```sh
+   npx wrangler kv namespace create longward-beta-mcp --jurisdiction eu --config wrangler.beta.jsonc
+   ```
+
+4. The connector's tables, after the app's `schema.sql` (running the file
+   again has no effect):
+
+   ```sh
+   npx wrangler d1 execute DB --remote --config wrangler.beta.jsonc --file schema-beta.sql
+   ```
+
+5. The tests, then the Worker; as long as the secret is missing, everything
+   answers 503:
+
+   ```sh
+   npm run deployer:beta
+   node -e "process.stdout.write(require('crypto').randomBytes(48).toString('base64url'))" | npx wrangler secret put CLE_COOKIE --config wrangler.beta.jsonc
+   ```
+
+6. Before inviting anyone, with **two test accounts**: read, write and undo on
+   each; check that `get_change_status` cannot find a change of the other one.
+   Then delete one of the two in the app: its access ends at once; on the next
+   run its row in `mcp_comptes` carries a `purge_passage_le`; and once that row
+   is gone, nothing is left under `u:<account>:`, `grant:<account>:` and
+   `token:<account>:`. How long it takes depends on the number of keys: 35
+   deletions per hour, then two empty runs.
+
+### Suspend, reset, remove
+
+Three distinct actions, in SQL. Replace `<adresse>` with the address, in
+lower case; the command must report one changed row. For an account already
+deleted from the app, the `users` row is gone: target its identifier in
+`mcp_comptes`.
+
+- **Suspend**, reversible. No call goes through any more, at once; the backups
+  stay. A client that tries to refresh its token during the suspension loses
+  its grant and will have to sign in again; a client that tried nothing gets
+  its access back. Suspend, then lift:
+
+  ```sh
+  npx wrangler d1 execute DB --remote --config wrangler.beta.jsonc --command "INSERT INTO mcp_comptes (id, generation, inscrit_le, coupe_le) SELECT id, lower(hex(randomblob(16))), unixepoch(), unixepoch() FROM users WHERE email = '<adresse>' ON CONFLICT (id) DO UPDATE SET coupe_le = unixepoch()"
+  ```
+
+  ```sh
+  npx wrangler d1 execute DB --remote --config wrangler.beta.jsonc --command "UPDATE mcp_comptes SET coupe_le = NULL WHERE a_purger_le IS NULL AND purgee_le IS NULL AND id = (SELECT id FROM users WHERE email = '<adresse>')"
+  ```
+
+- **Reset**: everything the connector keeps for this account is erased
+  (grants, changes, log, backups); the portfolio stays. The person signs in
+  again once the erasure is over, with a new consent. No changed row: they
+  never signed in to the connector, or their erasure is already under way.
+
+  ```sh
+  npx wrangler d1 execute DB --remote --config wrangler.beta.jsonc --command "UPDATE mcp_comptes SET a_purger_le = unixepoch() WHERE a_purger_le IS NULL AND id = (SELECT id FROM users WHERE email = '<adresse>')"
+  ```
+
+  On a **suspended** account, a reset erases without reopening: that is a
+  removal. Lift the suspension first if the person may come back.
+
+- **Remove for good**: everything is erased, and the row stays to refuse any
+  new registration under this identifier, even if the person never signed in.
+  Running it again on a finished removal has no effect.
+
+  ```sh
+  npx wrangler d1 execute DB --remote --config wrangler.beta.jsonc --command "INSERT INTO mcp_comptes (id, generation, inscrit_le, coupe_le, a_purger_le) SELECT id, lower(hex(randomblob(16))), unixepoch(), unixepoch(), unixepoch() FROM users WHERE email = '<adresse>' ON CONFLICT (id) DO UPDATE SET coupe_le = IFNULL(coupe_le, unixepoch()), a_purger_le = IFNULL(a_purger_le, unixepoch())"
+  ```
+
+  A removal applies to the identifier, not to the address. **Do not create a
+  new Supabase account for someone you removed**: it would have a new
+  identifier, which nothing blocks, and the app would hand it the portfolio of
+  that address. To go back on a finished removal, set `coupe_le` to `NULL`:
+  the row disappears on the next run, and the person registers again.
+
+### Deleting an account
+
+Deleting an account in the app ends the connector's access at once (an SQL
+trigger in `schema-beta.sql`) and queues its KV keys for erasure. An hourly run
+works through the queue until confirmed, depending on the volume, on the
+accounts waiting and on the host's limits: 35 deletions per run, shared between
+five accounts at most (the least recently visited first), and a closing on the
+second empty run, at least 55 minutes after the first. The counting rows
+(`mcp_reservations`: identifiers and fingerprints, no amount) stay for their
+UTC day and the two days after, then go on the next run. Reopened in the
+meantime, the account waits for the end of the erasure before it can sign in.
+An account whose Supabase identifier changes follows the same rule: the old one
+is erased, the new one starts from scratch in the connector, and the portfolio
+follows through the app.
+
+An erasure open for more than seven days leaves a `purge_en_retard` line in
+the Worker's log on each run that reaches it, even when the erasure fails. To
+list them:
+
+```sh
+npx wrangler d1 execute DB --remote --config wrangler.beta.jsonc --command "SELECT id, datetime(a_purger_le, 'unixepoch') AS depuis, datetime(purge_passage_le, 'unixepoch') AS dernier_passage FROM mcp_comptes WHERE purgee_le IS NULL AND a_purger_le < unixepoch() - 7 * 86400"
+```
+
+### Limits to watch
+
+- **The day**: 20 previews per account and 40 for the instance, reserved in D1
+  with no possible overrun, even in parallel. One slot pays for one change:
+  the same request under the same idempotency key returns that change. The
+  slots of a reset or deleted account still count. The instance's total runs
+  on the UTC day, the one of KV's free quota (1,000 writes); an account's, on
+  the Paris day.
+- **KV storage** (1 GB on the free plan): each change keeps a copy of the state
+  for 90 days. Forty changes a day on a 200 KB state reach about 720 MB. At
+  700 MB, lower the caps or move to a paid plan, before backups, and therefore
+  writes, are refused.
+- **The size of a state**: 1,900,000 bytes, the app's own limit in D1; a change
+  that would exceed it is refused at the preview.
+- **Uncertain outcome**: D1 compares and writes in one go, but an answer can be
+  lost. The connector then reads the state again, and answers `incertain` when
+  that does not settle it, as in single-owner mode.
+- **The cookie key**: replacing it signs out the pages and changes the aliases
+  of the people you share costs with, for every account; neither the tokens
+  nor the idempotency keys depend on it.
+
+### What only a real deployment can check
+
+Sending and receiving the code, each client's own flow, Turnstile under the
+page's security policy (`Referrer-Policy: same-origin`), the CPU time on
+Workers, the scheduled run. Cloudflare's local engines (D1 and KV) have already
+played a sign-in, a change, its undo, the caps, a deletion and an erasure.
+
 ## Develop and test
 
 ```sh
 npm ci
-npm test         # builds the core, then 271 tests: time zone, calculations, tools, state, generator, OAuth, writes, comparisons with the app's handlers, matrix, texts
+npm test         # builds the core, then 363 tests: time zone, calculations, tools, state, generator, OAuth, writes, accounts mode, comparisons with the app's handlers, matrix, texts
 npm run matrice  # rewrites MATRICE.md after a change to the operations or to the app's actions
 ```
 

@@ -32,11 +32,14 @@ export function fauxKV(initial = {}, { uneEcritureParSeconde = false } = {}) {
       donnees.set(cle, { valeur: typeof valeur === 'string' ? valeur : JSON.stringify(valeur), metadata: opts.metadata ?? null });
     },
     async delete(cle) { journal.push({ op: 'delete', cle }); donnees.delete(cle); },
-    async list({ prefix = '', limit = 1000 } = {}) {
+    /* Le curseur est opaque pour l'appelant : ici, le dernier nom rendu. */
+    async list({ prefix = '', limit = 1000, cursor = '' } = {}) {
       journal.push({ op: 'list', cle: prefix });
-      const keys = [...donnees.keys()].filter(k => k.startsWith(prefix)).sort().slice(0, limit)
-        .map(name => ({ name, metadata: donnees.get(name).metadata ?? undefined }));
-      return { keys, list_complete: true, cacheStatus: null };
+      const noms = [...donnees.keys()].filter(k => k.startsWith(prefix) && k > cursor).sort();
+      const keys = noms.slice(0, limit).map(name => ({ name, metadata: donnees.get(name).metadata ?? undefined }));
+      return noms.length > limit
+        ? { keys, list_complete: false, cursor: keys.at(-1).name, cacheStatus: null }
+        : { keys, list_complete: true, cacheStatus: null };
     },
   };
 }

@@ -593,10 +593,20 @@ suite('Comptes séparés et authentification', () => {
     /* Les deux textes doivent nommer les memes destinataires : une version qui
        en oublie un dit autre chose que l'autre, et c'est un document
        juridique. */
-    for (const tiers of ['Cloudflare', 'Supabase', 'Resend', 'CNIL']) {
+    for (const tiers of ['Cloudflare', 'Supabase', 'Resend', 'Anthropic', 'OpenAI', 'CNIL']) {
       vrai(fr.includes(tiers) && en.includes(tiers),
         `« ${tiers} » doit être nommé dans les deux versions`);
     }
+    /* Et promettre la meme chose : autant de titres, de paragraphes et de
+       lignes de tableau, et les memes durees dans le meme ordre. La date de
+       version n'en est pas une. */
+    const compter = (page, balise) => page.split(`<${balise}>`).length;
+    for (const balise of ['h2', 'p', 'tr', 'td']) {
+      eq(compter(fr, balise), compter(en, balise), `autant de <${balise}> dans les deux versions`);
+    }
+    const durees = page => (page.slice(page.indexOf('<h1>'), page.lastIndexOf('<p>'))
+      .replace(/<[^>]*>/g, ' ').match(/\d+/g) || []).join(' ');
+    eq(durees(fr), durees(en), 'et les mêmes nombres, dans le même ordre');
   });
 
   test('la session glisse, sous un plafond qui ne glisse pas', () => {

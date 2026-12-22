@@ -77,16 +77,23 @@ the data it touched has not moved since.
   there, the AI reads.
 - **It edits Longward, never your bank.** No transfer, no stock order, no access
   to bank credentials, no free-form query.
-- **Yours only.** Sign-in through Cloudflare Access, limited to your own e-mail
-  address, then a consent page where you grant read, or read and write. OAuth
-  with PKCE, known clients only, revocable at any time.
-- **Sized for free plans.** Workers, KV and Zero Trust all have one. The
-  connector shares the KV write quota with the app, hence a cap of 40
-  prepared changes a day.
+- **Yours only.** In single-owner mode, sign-in goes through Cloudflare Access,
+  limited to your own e-mail address; in accounts mode, through a code sent by
+  Supabase, and each person reaches only their own portfolio. Then a consent
+  page where you grant read, or read and write. OAuth with PKCE, known clients
+  only, revocable at any time.
+- **Sized for free plans.** In single-owner mode, Workers, KV and Zero Trust all
+  have one; the connector shares the KV write quota with the app, hence a cap
+  of 40 prepared changes a day. In accounts mode, portfolios live in D1, and
+  the default caps are 20 prepared changes a day per account and 40 for the
+  whole instance.
 
 It is a Cloudflare Worker you deploy next to your own Longward, in
-[`mcp/`](mcp/README.md). It needs a single-owner deployment that keeps its
-state in Workers KV; the live demo has none. The app itself still has no
+[`mcp/`](mcp/README.md). It serves a single-owner deployment that keeps its
+state in Workers KV, or, in
+[accounts mode](mcp/README.md#hosted-instance-accounts-mode), an app with
+accounts, where each person only pastes the address and signs in with an
+e-mailed code. The live demo has neither. The app itself still has no
 dependencies: the connector has its own (the MCP SDK and Cloudflare's OAuth
 library among them).
 

@@ -717,3 +717,50 @@ test('écriture : le cookie de session part en SameSite=Lax, pour suivre le lien
   const session = r2.headers.getSetCookie().find(c => c.startsWith('__Host-lw-session='));
   assert.match(session, /; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=43200$/);
 });
+
+test('get_sync_status dit ce que la connexion permet : fermé, ouvert, suspendu', async () => {
+  neuf();
+  const lecture = await connecter(CLIENTS['Claude.ai']);
+  const ecriture = await connecter(CLIENTS.Codex, { champsEnPlus: { decision: 'autoriser_ecriture' } });
+  const dit = async j => (await rpc(j.access_token, 'tools/call', { name: 'get_sync_status', arguments: {} })).json.result.structuredContent.ecritures;
+  assert.match(await dit(lecture), /^Fermées/);
+  assert.match(await dit(ecriture), /^Ouvertes/);
+  kv.donnees.set('mcp:ecriture:suspendue', { valeur: '1:x', metadata: null });
+  assert.match(await dit(ecriture), /^Suspendues/);
+  assert.match(await dit(lecture), /^Fermées/);
+});
+
+/* L'instance d'un seul proprietaire ne change pas quand le connecteur
+   apprend a en servir plusieurs : memes cles, memes autorisations, et
+   aucune base consultee meme si une liaison existait. */
+test('mode historique : les cles ecrites et l autorisation sont figees', async () => {
+  neuf();
+  const interdite = new Proxy({}, { get(_, nom) { throw new Error('base consultee : ' + String(nom)); } });
+  env.DB = interdite;
+  const j = await connecter(CLIENTS['Claude.ai'], { champsEnPlus: { decision: 'autoriser_ecriture' } });
+  const { json } = await rpc(j.access_token, 'tools/call', { name: 'prepare_set_cash_balance', arguments: { compte_id: 'c_courant', affectation: 'courant', montant: 3333, apply_now: true, idempotency_key: 'historique-01' } });
+  assert.equal(json.result.structuredContent.application, 'applique');
+  await appeler(new Request(ORIGINE + '/autorisations', { headers: { Cookie: (await sessionProprietaire('/autorisations')).entete() } }));
+  await worker.scheduled?.({ cron: '17 * * * *' }, env, { waitUntil() {} });
+  const forme = o => o.cle.replace(/r1-[0-9a-f-]{36}/g, 'r1-R').replace(/ch_[0-9a-f]{24}/g, 'ch_C').replace(/(tentative:ch_C):[0-9a-f]{12}$/, '$1:A').replace(/\d{4}-\d{2}-\d{2}/g, 'JOUR').replace(/\d{13}/g, 'INSTANT')
+    .replace(/^(transaction):.*/, '$1:T').replace(/^(grant|token):([^:]+):.*/, '$1:$2:X').replace(/^(mcp:idem):.*/, '$1:I');
+  assert.deepEqual([...new Set(kv.ecritures().map(o => `${o.op} ${forme(o)}`))].sort(), [
+    'delete transaction:T',
+    'put grant:proprietaire:X',
+    'put mcp:applique:ch_C',
+    'put mcp:changement:ch_C',
+    'put mcp:idem:I',
+    'put mcp:journal:INSTANT:ch_C',
+    'put mcp:lignee-reserve:ch_C',
+    'put mcp:lignee:ch_C',
+    'put mcp:quota:JOUR',
+    'put mcp:tentative:ch_C:A',
+    'put state:default',
+    'put state:default:backup:mcp:INSTANT:ch_C',
+    'put state:default:rev:r1-R',
+    'put state:default:suite:r1-fictif',
+    'put state:default:vue:r1-fictif',
+    'put token:proprietaire:X',
+    'put transaction:T',
+  ]);
+});

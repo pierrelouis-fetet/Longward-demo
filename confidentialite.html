@@ -22,40 +22,55 @@ th{color:#a8a6b0;font-weight:600}
 <h2>Données traitées</h2>
 <p>Longward traite ton adresse e-mail, l’identifiant technique de ton compte, et les informations que tu saisis dans ton tableau de bord : comptes, actifs, crédits, revenus, dépenses et objectifs.</p>
 <p>Le service traite aussi les données techniques nécessaires à la connexion et à la sécurité : un cookie de session, et ton adresse IP au moment d’une demande de code, utilisée pour limiter les abus.</p>
+<p>Si tu relies ton compte à une IA par le connecteur Longward, le service traite en plus les accès que tu accordes, les changements que l’IA demande avec les valeurs d’avant et d’après, leur journal, et une copie complète de ton tableau de bord prise avant chaque changement.</p>
 
 <h2>Finalités et bases légales</h2>
 <table>
 <tr><th>Finalité</th><th>Base légale</th></tr>
 <tr><td>Créer et sécuriser ton compte, te connecter par code</td><td>Exécution du service que tu demandes (article 6.1.b)</td></tr>
 <tr><td>Produire, conserver et synchroniser ton tableau de bord entre tes appareils</td><td>Exécution du service que tu demandes (article 6.1.b)</td></tr>
+<tr><td>Relier ton compte à l’IA que tu choisis, et pouvoir annuler ce qu’elle change</td><td>Exécution du service que tu demandes (article 6.1.b)</td></tr>
 <tr><td>Limiter les envois abusifs et les tentatives de deviner un code</td><td>Intérêt légitime à protéger le service et ses utilisateurs (article 6.1.f)</td></tr>
 </table>
 
 <h2>Destinataires</h2>
-<p>Tes données du tableau de bord sont destinées à toi seul et aux personnes strictement habilitées à administrer Longward. Elles ne sont ni vendues, ni cédées, ni utilisées à des fins publicitaires.</p>
+<p>Tes données du tableau de bord sont destinées à toi seul et aux personnes strictement habilitées à administrer Longward. Elles ne sont ni vendues, ni utilisées à des fins publicitaires. Si tu relies une IA à ton compte, les données décrites plus bas sont transmises à son éditeur, à ta demande.</p>
 <p>Trois sous-traitants interviennent, chacun encadré par un accord de traitement des données au sens de l’article 28 :</p>
 <table>
 <tr><th>Sous-traitant</th><th>Rôle</th></tr>
-<tr><td>Cloudflare</td><td>Hébergement du site, traitement serveur, base de données D1 créée dans la juridiction Union européenne</td></tr>
+<tr><td>Cloudflare</td><td>Hébergement du site, traitement serveur, base de données D1 créée dans la juridiction Union européenne ; connecteur IA et ce qu’il garde (Workers KV)</td></tr>
 <tr><td>Supabase</td><td>Vérification des adresses e-mail et délivrance des codes à usage unique, région de Francfort</td></tr>
 <tr><td>Resend</td><td>Acheminement des e-mails contenant les codes de connexion</td></tr>
 </table>
 
+<h2>Si tu relies une IA à ton compte</h2>
+<p>Le connecteur Longward est facultatif. Rien ne part vers une IA tant que tu ne l’as pas branché toi-même et que tu n’as pas donné ton accord sur sa page de consentement, où tu choisis la lecture seule, ou la lecture et l’écriture.</p>
+<p><strong>Ce que l’IA reçoit.</strong> L’IA que tu choisis (Claude d’Anthropic, ChatGPT ou Codex d’OpenAI) reçoit ce qu’elle demande au connecteur pour te répondre : montants, comptes, positions, crédits, revenus, dépenses, objectifs, les noms que tu leur as donnés, et le texte de tes notes du mois et de tes commentaires de relevé. Sont masqués : les numéros de compte, les notes de tes comptes, crédits, achats, ventes et mouvements ponctuels, ta date de naissance, l’adresse de tes biens et les noms des personnes avec qui tu partages des dépenses. Le masquage porte sur ces champs, pas sur le texte libre : un numéro de compte ou un nom recopié dans un libellé, une note du mois ou un commentaire de relevé peut parvenir à l’IA. Ce que tu écris ou joins toi-même dans la conversation part directement chez l’éditeur de l’IA, sans passer par Longward.</p>
+<p>L’éditeur de l’IA traite ces données selon ton propre contrat avec lui et les réglages de ton compte chez lui, durée de conservation comprise. Il n’agit pas pour le compte de Longward, qui ne peut pas effacer ce qu’il a reçu.</p>
+<p><strong>Ce que le connecteur garde.</strong> Pour qu’un changement puisse s’annuler, le connecteur garde pendant 90 jours les changements, leur journal et une copie de ton tableau de bord d’avant chaque changement. Ces copies sont complètes : elles contiennent aussi ce qui est masqué à l’IA. L’administrateur habilité et l’hébergeur peuvent techniquement les lire.</p>
+<p><strong>Reprendre la main.</strong> La page « Autorisations du connecteur » permet à tout moment de suspendre les écritures ou de retirer l’accès d’une IA.</p>
+
 <h2>Transferts hors de l’Union européenne</h2>
 <p>La juridiction Union européenne de la base D1 contraint le stockage et l’exécution de la base au territoire européen. Elle ne garantit pas à elle seule qu’aucun accès n’ait lieu depuis un autre pays : Cloudflare indique qu’un traitement serveur peut interroger une base européenne depuis une autre région. Cloudflare et Supabase sont par ailleurs des sociétés dont les groupes sont établis hors de l’Union ; leurs transferts sont encadrés par leurs accords de traitement et par les clauses contractuelles types de la Commission européenne.</p>
 <p>Resend est établi aux États-Unis. L’envoi d’un code de connexion constitue donc un transfert hors de l’Espace économique européen, encadré par son accord de traitement, les clauses contractuelles types, et sa participation au cadre de protection des données UE–États-Unis.</p>
+<p>Ce que garde le connecteur IA est rangé dans un espace Workers KV créé dans la juridiction Union européenne : son stockage durable y reste, mais Cloudflare peut en tenir des copies temporaires et y accéder ailleurs sur son réseau. Et si tu relies une IA, les réponses du connecteur sont transmises à l’éditeur de cette IA, à ta demande : les groupes d’Anthropic et d’OpenAI sont établis aux États-Unis.</p>
 
 <h2>Durées de conservation</h2>
 <table>
 <tr><th>Donnée</th><th>Durée</th></tr>
-<tr><td>Compte et données du tableau de bord</td><td>Toute la durée de vie du compte. Effacement immédiat lorsque tu supprimes ton compte</td></tr>
+<tr><td>Compte et données du tableau de bord</td><td>Toute la durée de vie du compte. Effacement immédiat du tableau de bord lorsque tu supprimes ton compte</td></tr>
 <tr><td>Compte resté sans connexion</td><td>Supprimé après 3 ans d’inactivité</td></tr>
 <tr><td>Session de connexion</td><td>30 jours au maximum. Détruite dès que tu te déconnectes</td></tr>
-<tr><td>Compteurs anti-abus (adresse e-mail, adresse IP)</td><td>15 minutes par adresse e-mail, 1 heure par adresse IP</td></tr>
+<tr><td>Compteurs anti-abus (adresse e-mail, adresse IP)</td><td>Comptés sur 15 minutes par adresse e-mail et sur 1 heure par adresse IP. La ligne périmée est ensuite effacée dès que quelqu’un, toi ou une autre personne, se connecte à l’application</td></tr>
+<tr><td>Connecteur IA : changements, journal et copies d’avant changement</td><td>90 jours, ou jusqu’à l’effacement qui suit la suppression de ton compte</td></tr>
+<tr><td>Connecteur IA : accès accordé à une IA</td><td>30 jours au plus après ta connexion, ou jusqu’à ce que tu le retires</td></tr>
+<tr><td>Connecteur IA : lignes de comptage (identifiants techniques et empreintes, aucun montant)</td><td>Le jour de la demande (heure UTC) et les deux jours suivants, puis effacement au passage suivant du nettoyage automatique, même si tu supprimes ton compte</td></tr>
+<tr><td>Connecteur IA : identifiant technique d’un compte dont l’accès a été coupé par l’administrateur</td><td>Tant que dure la coupure, même si tu supprimes ton compte</td></tr>
 <tr><td>Sauvegardes techniques de la base</td><td>Écrasées automatiquement au terme de la fenêtre de restauration de Cloudflare D1, au plus 30 jours</td></tr>
 <tr><td>Journaux d’acheminement des e-mails</td><td>Conservés par Resend selon sa propre politique de conservation</td></tr>
 </table>
-<p>La suppression du compte efface immédiatement ton patrimoine, tes sessions actives et ton identité de connexion. Les sauvegardes techniques mentionnées ci-dessus expirent ensuite d’elles-mêmes, sans intervention.</p>
+<p>La suppression du compte efface immédiatement ton patrimoine et tes sessions actives, et demande aussitôt à Supabase d’effacer ton identité de connexion. Les sauvegardes techniques mentionnées ci-dessus expirent ensuite d’elles-mêmes, sans intervention.</p>
+<p>Si tu avais relié une IA, son accès est coupé aussitôt, et ce que garde le connecteur est mis en file d’effacement. Un nettoyage automatique traite cette file toutes les heures, jusqu’au bout : quelques heures le plus souvent, plusieurs jours si beaucoup de changements sont gardés ou si d’autres comptes attendent.</p>
 
 <h2>Tes droits</h2>
 <p>Tu disposes d’un droit d’accès, de rectification, d’effacement, de limitation du traitement, d’opposition au traitement fondé sur l’intérêt légitime, et de portabilité de tes données.</p>
@@ -63,12 +78,12 @@ th{color:#a8a6b0;font-weight:600}
 <p>Tu peux également adresser une réclamation à la CNIL, autorité de contrôle française, à l’adresse <a href="https://www.cnil.fr">cnil.fr</a>.</p>
 
 <h2>Cookies et stockage sur ton appareil</h2>
-<p>Longward utilise un cookie de session et le stockage local de ton navigateur pour te connecter, retenir tes préférences, fonctionner hors ligne et synchroniser tes données. Ces éléments sont strictement nécessaires au service que tu demandes : ils ne requièrent pas ton consentement préalable.</p>
+<p>Longward utilise un cookie de session et le stockage local de ton navigateur pour te connecter, retenir tes préférences, fonctionner hors ligne et synchroniser tes données. Les pages du connecteur IA ont leurs propres cookies : 10 minutes le temps de te connecter, 12 heures au plus pour rester connecté. Ces éléments sont strictement nécessaires au service que tu demandes : ils ne requièrent pas ton consentement préalable.</p>
 <p>Aucun traceur publicitaire, aucune mesure d’audience et aucun cookie tiers ne sont utilisés.</p>
 
 <h2>Sécurité</h2>
 <p>La connexion se fait par code à usage unique : il n’y a pas de mot de passe à voler. Les jetons de session ne sont jamais stockés en clair. Les données sont chiffrées au repos et en transit par l’hébergeur. Chaque compte est isolé des autres, sur le serveur comme dans le navigateur.</p>
 <p>Il ne s’agit pas d’un chiffrement de bout en bout : les sous-traitants techniques et l’administrateur habilité peuvent techniquement accéder aux données lorsque le fonctionnement ou la sécurité du service l’exige.</p>
 
-<p>Version du 13 septembre 2026. La version française fait foi.</p>
+<p>Version du 22 décembre 2026. La version française fait foi.</p>
 </main></body></html>

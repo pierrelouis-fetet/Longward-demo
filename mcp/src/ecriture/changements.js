@@ -18,14 +18,16 @@
    revision est relue juste avant l'ecriture, comme le fait le worker de
    l'app, et la fenetre qui reste se compte en millisecondes (risque assume
    plutot qu'une base de plus). La sauvegarde prise avant chaque
-   application est l'etat lu a ce moment-la.
+   application est l'etat lu a ce moment-la. En mode comptes (comptes.js),
+   l'etat est dans D1, qui compare et ecrit en une instruction ; les cles du
+   connecteur, elles, restent dans KV, avec les memes precautions.
 
    RIEN DE CE QUI EST ENREGISTRE ICI NE PASSE PAR LE JOURNAL DU WORKER. Les
    apercus, le journal des changements et les sauvegardes sont des donnees,
    rangees dans le meme namespace que l'etat, sous des cles a part, avec une
    duree de vie. Le journal du Worker (journal.js) n'en garde que la nature. */
 
-import { lireEtat, ecrireEtat, cleEtat, ErreurEtat, assurerRelais } from '../etat.js';
+import { lireEtat, ecrireEtat, cleEtat, ErreurEtat, assurerRelais, maxOctetsEtat } from '../etat.js';
 import { journaliser } from '../journal.js';
 import { noyauPour, jsonCanonique } from '../calculs.js';
 import { avecHorlogeFigee, aujourdhuiParis } from '../fuseau.js';
@@ -392,22 +394,39 @@ export async function preparer(env, registre, { operations, traduire = null, cle
      s'ecrit APRES le changement : present, son changement existe. S'il est
      illisible, rien ne se prepare sous cette cle (on ne sait pas ce qu'il
      est devenu : applique, abandonne, expire). */
-  const dejaVu = async () => {
-    const ptr = await lireJson(env, cleRecherche);
-    if (!ptr) return null;
-    if (typeof ptr.id !== 'string' || typeof ptr.gen !== 'string') throw indisponible();
-    if (ptr.demande !== empreinteDemande) throw new ErreurOperation(MESSAGE_IDEMPOTENCE, 'idempotence');
-    const deja = await lireChangement(env, ptr.id);
+  const reprendre = async idConnu => {
+    const deja = await lireChangement(env, idConnu);
     if (!deja) throw new ErreurOperation(MESSAGE_CLE_ILLISIBLE, 'indisponible');
     if (deja.demande !== demande) throw new ErreurOperation(MESSAGE_IDEMPOTENCE, 'idempotence');
     const courant = etatCourant(deja);
     if (courant.statut === 'en_attente') await reparerRemplacement(env, deja);
     return { rec: courant, rejoue: true };
   };
+  const dejaVu = async () => {
+    const ptr = await lireJson(env, cleRecherche);
+    if (!ptr) return null;
+    if (typeof ptr.id !== 'string' || typeof ptr.gen !== 'string') throw indisponible();
+    if (ptr.demande !== empreinteDemande) throw new ErreurOperation(MESSAGE_IDEMPOTENCE, 'idempotence');
+    return reprendre(ptr.id);
+  };
+  const poserRenvoi = ptr => avecReessai(() => env.WEALTH.put(cleRecherche, JSON.stringify(ptr), { expiration: ptr.fin }));
+  /* Mode comptes : la place du jour sait quel changement elle a paye, meme
+     quand son renvoi manque dans KV (jamais ecrit, ou pas encore visible).
+     Il se reprend, et son renvoi se repose : il vit plus longtemps que la
+     place. */
+  const reprendrePaye = async idConnu => {
+    const r = await reprendre(idConnu);
+    await poserRenvoi({ gen: nouvelAlea(), id: idConnu, demande: empreinteDemande, fin: r.rec.finConservation });
+    return r;
+  };
   if (cleIdempotence) {
     const r = await dejaVu();
     if (r) return r;
   }
+  /* Avant tout calcul : rejouer une demande deja payee ne depend ni de
+     l'etat actuel, ni de l'apercu qu'elle completait. */
+  const place = env.RESERVATIONS ? await lireQuota(env, cleRecherche, empreinteDemande) : null;
+  if (place?.paye) return reprendrePaye(place.paye);
   const ops = traduire ? await traduire(operations) : operations;
   let toutes = ops;
   let ancien = null;
@@ -430,7 +449,7 @@ export async function preparer(env, registre, { operations, traduire = null, cle
     toutes = [...ancien.operations, ...ops];
   }
   if (toutes.length > MAX_OPERATIONS) throw new ErreurOperation(`Au plus ${MAX_OPERATIONS} opérations par changement.`, 'trop');
-  const quota = await lireQuota(env);
+  const quota = place || await lireQuota(env);
   const complements = await completerTout(env, registre, toutes);
   const lu = await lireEtat(env);
   /* Un complement part de l'etat de son apercu : si les donnees ont bouge
@@ -489,22 +508,38 @@ export async function preparer(env, registre, { operations, traduire = null, cle
   if (octets(JSON.stringify(rec)) > MAX_OCTETS_CHANGEMENT) {
     throw new ErreurOperation('Ce changement est trop volumineux pour être enregistré : découpe-le en plusieurs changements.', 'trop');
   }
+  /* En mode comptes, l'etat produit doit tenir dans la base, tel que
+     l'application l'ecrira : trop gros, il se refuse ici plutot qu'a ce
+     moment-la. */
+  if (env.ETAT_D1 && octets(JSON.stringify(daterEnregistrement(c.apres, lu.etat, instantCalcul))) > maxOctetsEtat(env)) {
+    throw new ErreurOperation('L’état produit dépasserait la taille permise pour un compte.', 'volume');
+  }
   /* Un essai concurrent de la meme cle a pu l'enregistrer pendant le calcul :
      il fait foi, et cet essai ne le reecrit pas. */
   if (cleIdempotence) {
     const r = await dejaVu();
     if (r) return r;
   }
-  await quota.compter();
+  const paye = await quota.compter(rec.id);
+  if (paye) return reprendrePaye(paye);
   /* Le changement d'abord, puis son renvoi, relu : de deux essais
      simultanes, celui dont le renvoi est en place continue ; l'autre
      abandonne le changement qu'il vient d'ecrire (jamais rendu, jamais
      applique). Une panne entre les deux laisse un apercu orphelin, qui
      expire : un nouvel essai prepare une nouvelle generation. */
   await ecrireChangement(env, rec);
-  if (cleRecherche) {
-    const ptr = { gen, id, demande: empreinteDemande, fin };
-    await avecReessai(() => env.WEALTH.put(cleRecherche, JSON.stringify(ptr), { expiration: fin }));
+  /* Mode comptes : D1 departage les essais simultanes, sans relecture. Le
+     premier changement confirme est celui de la place ; l'autre s'abandonne
+     et rend le premier. */
+  if (cleRecherche && quota.confirmer) {
+    const retenu = await quota.confirmer(id);
+    if (retenu !== id) {
+      await ecrireChangement(env, { ...rec, statut: 'refuse', motif: 'Essai concurrent sous la même clé.' }).catch(() => {});
+      return reprendrePaye(retenu);
+    }
+    await poserRenvoi({ gen, id, demande: empreinteDemande, fin });
+  } else if (cleRecherche) {
+    await poserRenvoi({ gen, id, demande: empreinteDemande, fin });
     /* Une relecture absente ou illisible ne prouve rien : on s'arrete sans
        condamner ce changement (un rejeu le retrouvera par son renvoi).
        Seule une autre generation, lue, fait abandonner celui-ci. */
@@ -517,6 +552,17 @@ export async function preparer(env, registre, { operations, traduire = null, cle
   }
   if (ancien) await ecrireChangement(env, { ...ancien, statut: 'remplace', remplacePar: id });
   return { rec, rejoue: false };
+}
+
+/* L'etat produit, tel qu'il s'ecrit : sa date d'enregistrement est tiree du
+   changement lui-meme, l'instant de son calcul, apres celle de l'etat de base
+   (meme regle que l'app, horodatageApres). Tout essai, concurrent ou repris,
+   ecrit donc le meme corps sous la meme revision, et l'apercu peut le
+   mesurer. */
+function daterEnregistrement(apres, avant, instant) {
+  const plancher = Date.parse(avant?.meta?.savedAt || '');
+  const savedAt = new Date(Number.isFinite(plancher) && instant <= plancher ? plancher + 1 : instant).toISOString();
+  return { ...apres, meta: { ...apres.meta, savedAt } };
 }
 
 /* Un complement en attente remplace l'apercu qu'il complete. Si l'ecriture
@@ -582,8 +628,25 @@ async function refuserSiAncetreApplique(env, rec) {
    comptees pour tout le compte (1 000 par jour en offre gratuite), app
    comprise. Une IA qui boucle ne doit pas empecher l'app d'enregistrer.
    Seul un apercu enregistre compte : un refus n'ecrit rien. Un abandon ne
-   compte pas et n'est jamais bloque : il ne vise qu'un apercu deja compte. */
-async function lireQuota(env) {
+   compte pas et n'est jamais bloque : il ne vise qu'un apercu deja compte.
+
+   En mode comptes, le compte se tient dans D1, par reservations exactes
+   (comptes.js), par compte et pour l'instance entiere. Une demande qui porte
+   une cle d'idempotence reserve sous cette cle : rejouee apres une reponse
+   perdue, elle retrouve sa place, et le changement deja paye (`paye`, ou ce
+   que rend `compter`) : une place n'en paie jamais deux. */
+async function lireQuota(env, cleRecherche = null, demande = null) {
+  if (env.RESERVATIONS) {
+    if (!cleRecherche) {
+      await env.RESERVATIONS.verifier();
+      return { compter: id => env.RESERVATIONS.prendre(id) };
+    }
+    return {
+      paye: await env.RESERVATIONS.verifier(cleRecherche, demande),
+      compter: () => env.RESERVATIONS.prendre(cleRecherche, demande),
+      confirmer: id => env.RESERVATIONS.confirmer(cleRecherche, demande, id),
+    };
+  }
   const cle = cleQuota(aujourdhuiParis(Date.now()));
   const n = Number(await lireTexte(env, cle)) || 0;
   if (n >= MAX_APERCUS_JOUR) {
@@ -692,14 +755,7 @@ export async function appliquer(env, registre, id, { client, attendu } = {}) {
   const deja = await lireJson(env, cleTentative(rec));
   const reprise = deja && deja.revision === cible && deja.revisionAvant === lu.revision ? deja : null;
   const maintenant = reprise ? reprise.at : Date.now();
-  /* La date d'enregistrement tiree du changement lui-meme, l'instant de son
-     calcul, apres celle de l'etat de base (meme regle que l'app,
-     horodatageApres) : tout essai, concurrent ou repris, ecrit le meme corps
-     sous la meme revision. */
-  const instant = rec.instantCalcul ?? rec.creeLe;
-  const plancher = Date.parse(lu.etat?.meta?.savedAt || '');
-  c.apres.meta = c.apres.meta || {};
-  c.apres.meta.savedAt = new Date(Number.isFinite(plancher) && instant <= plancher ? plancher + 1 : instant).toISOString();
+  c.apres = daterEnregistrement(c.apres, lu.etat, rec.instantCalcul ?? rec.creeLe);
   /* La sauvegarde d'abord : l'etat tel qu'il est en ligne, a l'octet pres,
      sous une cle propre a ce changement. */
   const cleSauvegarde = reprise?.sauvegarde || prefixeSauvegardes(env) + idSauvegardeDe(rec);
@@ -752,6 +808,13 @@ export async function appliquer(env, registre, id, { client, attendu } = {}) {
       let actuelle = null;
       try { actuelle = (await lireEtat(env)).revision; } catch { actuelle = null; }
       if (actuelle === cible) return finaliser(env, rec, marqueur, e instanceof ErreurEtat ? 'deja_applique' : 'applique');
+      /* Dans D1, un refus ne dit rien d'un essai precedent d'issue inconnue
+         (le premier de cet appel, ou celui d'un autre appel dont la
+         tentative est ouverte) : il a pu ecrire, puis etre remplace. La
+         tentative reste ouverte. */
+      if (env.ETAT_D1 && (essai > 1 || !tentativeDeCetAppel) && e instanceof ErreurEtat) {
+        throw new ErreurOperation('Application interrompue, issue incertaine : vérifie avec get_change_status et dans l’app avant de réessayer.', 'incertain');
+      }
       if (e instanceof ErreurEtat) {
         const conflit = e.code === 'conflit';
         const r = await perimer(env, rec, conflit ? 'Les données ont changé pendant l’application.' : 'L’état produit a été refusé.', conflit ? 'conflit' : 'perime', { tentativeEcartee: marqueur.at });

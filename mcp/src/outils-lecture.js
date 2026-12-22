@@ -25,6 +25,7 @@ import * as z from 'zod';
 import { lireEtat, ErreurEtat } from './etat.js';
 import { noyauPour, observation, VERSION_SOURCES } from './calculs.js';
 import { aujourdhuiParis } from './fuseau.js';
+import { ecrituresSuspendues } from './ecriture/changements.js';
 
 import { PORTEE_LECTURE } from './portees.js';
 
@@ -787,8 +788,18 @@ function enveloppe(N, lecture, def) {
   };
 }
 
-/* Execute un outil de lecture. Rend la sortie structuree ou leve ErreurEtat. */
-export async function executerLecture(nom, args, env) {
+/* Ce que la connexion permet, vu par un outil qui, lui, ne fait que lire. */
+async function droitsDeLaConnexion(env, ecriture) {
+  if (!ecriture) return 'Fermées : cette connexion n’a que la lecture.';
+  return await ecrituresSuspendues(env)
+    ? 'Suspendues depuis la page /autorisations du connecteur.'
+    : 'Ouvertes : cette connexion permet de préparer et d’appliquer des changements.';
+}
+
+/* Execute un outil de lecture. Rend la sortie structuree ou leve ErreurEtat.
+   `ecriture` : la connexion a aussi la portee d'ecriture (une information,
+   pas un droit donne a l'outil). */
+export async function executerLecture(nom, args, env, { ecriture = false } = {}) {
   const def = nom === outilSynchro.nom ? outilSynchro : OUTILS.find(o => o.nom === nom);
   if (!def) throw new ErreurEtat('outil', 'Outil inconnu.');
   const lecture = await lireEtat(env);
@@ -798,8 +809,8 @@ export async function executerLecture(nom, args, env) {
       ...enveloppe(null, lecture, def),
       schema_etat: ob.schemaEtat, schema_connecteur: ob.schemaConnecteur | 0, migration_neutre: ob.migrationNeutre,
       version_calculs: VERSION_SOURCES, taille_octets: lecture.octets, envoi_suspendu: !!lecture.etat.meta?.envoiSuspendu,
-      ecritures: 'Non disponibles dans cette version du connecteur : il ne fait que lire.',
-      fraicheur: 'Le stockage peut rendre pendant 60 secondes ou plus une version déjà remplacée par un enregistrement récent ; la révision ci-dessus identifie la version lue.',
+      ecritures: await droitsDeLaConnexion(env, ecriture),
+      fraicheur: env.ETAT_D1 ? 'La lecture rend le dernier enregistrement ; la révision ci-dessus l’identifie.' : 'Le stockage peut rendre pendant 60 secondes ou plus une version déjà remplacée par un enregistrement récent ; la révision ci-dessus identifie la version lue.',
     };
   }
   const N = noyauPour(lecture.etat);

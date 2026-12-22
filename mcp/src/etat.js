@@ -30,10 +30,19 @@
    moment d'ecrire sur B, et le connecteur la lit puis l'ecrit dans la meme
    requete, au meme lieu, ou une ecriture remplace ce que le cache gardait.
    Les trois expirent apres un jour : passe ce delai, les caches ont rattrape
-   l'etat. */
+   l'etat.
+
+   EN MODE COMPTES, L'ETAT EST DANS D1. `env.ETAT_D1` (comptes.js) le lit et
+   l'ecrit pour un seul compte ; la comparaison de revision et l'ecriture y
+   tiennent dans une instruction, sans cache ni relais. Tout le reste (forme,
+   taille, erreurs) est commun aux deux stockages. */
 
 export const PROTO_ETAT = '2';
 export const MAX_OCTETS = 2 * 1024 * 1024;
+/* La limite de l'app pour un etat dans D1 (`MAX_OCTETS_D1`, `_worker.js`) :
+   au-dela, l'app elle-meme ne pourrait plus l'enregistrer. */
+export const MAX_OCTETS_D1 = 1900000;
+export const maxOctetsEtat = env => (env.ETAT_D1 ? MAX_OCTETS_D1 : MAX_OCTETS);
 /* La duree minimale du cache de lecture KV. */
 const CACHE_LECTURE = 30;
 
@@ -96,6 +105,8 @@ export async function poserRelais(env, base, texte, revision) {
    suivante reessaiera. Ne leve jamais : rend 'present', 'pose', 'incomplet'
    ou 'depasse' (l'etat porte une autre revision, plus recente). */
 export async function assurerRelais(env, base, revision) {
+  /* D1 n'a pas de cache a rattraper : rien a relayer. */
+  if (env.ETAT_D1) return 'present';
   try {
     const cle = cleEtat(env);
     const r = await env.WEALTH.getWithMetadata(cleRev(cle, revision), { type: 'text', cacheTtl: CACHE_LECTURE });
@@ -124,8 +135,12 @@ async function lireEnPlace(env, cle) {
 /* Lit l'etat. Rend { texte, etat, revision, octets } ou leve ErreurEtat. */
 export async function lireEtat(env) {
   const cle = cleEtat(env);
-  const enPlace = await lireEnPlace(env, cle);
-  if (!enPlace) throw new ErreurEtat('absent', 'Aucun état Longward en ligne.');
+  const enPlace = env.ETAT_D1 ? await env.ETAT_D1.lire() : await lireEnPlace(env, cle);
+  if (!enPlace) {
+    throw new ErreurEtat('absent', env.ETAT_D1
+      ? `Ton espace Longward n’existe pas encore : ouvre ${env.URL_APP} une fois, connecte-toi avec la même adresse, puis réessaie.`
+      : 'Aucun état Longward en ligne.');
+  }
   const value = enPlace.texte;
   if (octets(value) > MAX_OCTETS) throw new ErreurEtat('volume', 'L’état en ligne dépasse la taille attendue.');
   let etat;
@@ -146,13 +161,19 @@ export async function lireEtat(env) {
 export const nouvelleRevision = () => 'r1-' + crypto.randomUUID();
 export async function ecrireEtat(env, texte, revisionAttendue, revision = nouvelleRevision()) {
   const cle = cleEtat(env);
-  if (typeof texte !== 'string' || octets(texte) > MAX_OCTETS) throw new ErreurEtat('volume', 'L’état produit dépasse la taille permise.');
+  if (typeof texte !== 'string' || octets(texte) > maxOctetsEtat(env)) throw new ErreurEtat('volume', 'L’état produit dépasse la taille permise.');
   let etat;
   try { etat = JSON.parse(texte); } catch { throw new ErreurEtat('format', 'L’état produit est illisible.'); }
   if (!etat || !Array.isArray(etat.positions) || !Array.isArray(etat.monthly)) throw new ErreurEtat('format', 'L’état produit n’a pas le format attendu.');
+  const revisionValide = typeof revision === 'string' && /^r1-[0-9a-f-]{36}$/.test(revision);
+  if (env.ETAT_D1) {
+    if (!revisionValide || typeof revisionAttendue !== 'string' || !revisionAttendue) throw new ErreurEtat('format', 'Révision invalide.');
+    await env.ETAT_D1.ecrire(texte, revisionAttendue, revision, etat);
+    return revision;
+  }
   const actuelle = (await lireEnPlace(env, cle))?.revision ?? null;
   if (actuelle !== revisionAttendue) throw new ErreurEtat('conflit', 'Les données ont changé depuis leur lecture.');
-  if (typeof revision !== 'string' || !/^r1-[0-9a-f-]{36}$/.test(revision)) throw new ErreurEtat('format', 'Révision invalide.');
+  if (!revisionValide) throw new ErreurEtat('format', 'Révision invalide.');
   const suite = await env.WEALTH.getWithMetadata(cleSuite(cle, revisionAttendue), { type: 'text', cacheTtl: CACHE_LECTURE });
   if (typeof suite?.value === 'string' && suite.value && suite.metadata?.revision !== revision) {
     throw new ErreurEtat('conflit', 'Les données ont changé depuis leur lecture.');

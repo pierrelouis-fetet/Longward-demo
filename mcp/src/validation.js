@@ -13,11 +13,16 @@
    est controlee comme celle du consentement.
 
    Aucune de ces pages n'est servie a l'IA : elles exigent la session du
-   proprietaire, qu'aucun jeton OAuth ne donne. */
+   proprietaire, qu'aucun jeton OAuth ne donne.
+
+   En mode comptes (comptes.js), elles sont celles du compte de la session :
+   `ouvrirPages` relit son acces, puis leur remet un environnement ferme sur
+   ses seules donnees. */
 
 import {
-  configuration, lireSession, page, pageErreur, sceller, ouvrir, echapper, lireCorpsBorne, UTILISATEUR,
+  configuration, lireSession, page, pageErreur, sceller, ouvrir, echapper, lireCorpsBorne, origineValide, UTILISATEUR,
 } from './connexion.js';
+import { cookieSessionVide } from './connexion-comptes.js';
 import { langueDe, texteDe } from './textes.js';
 import { journaliser } from './journal.js';
 import { statut, reparer, journal, ecrituresSuspendues, suspendreEcritures, versionSuspension } from './ecriture/changements.js';
@@ -26,18 +31,24 @@ import { remplacerJetons } from './ecriture/masque.js';
 
 const DEC = new TextDecoder();
 
+/* L'utilisateur des autorisations OAuth : le compte de la session, ou le
+   proprietaire unique du mode historique. */
+const utilisateur = env => env.UTILISATEUR_ID || UTILISATEUR;
+
 /* Toutes les autorisations, page apres page : la bibliotheque OAuth les
-   rend par lots, avec un curseur. */
+   rend par lots, avec un curseur. Elle ne connait que l'identifiant : en mode
+   comptes, celles d'une autre generation ne se montrent ni ne se revoquent
+   ici (leurs jetons sont deja refuses). */
 async function toutesLesAutorisations(env) {
   const toutes = [];
   let cursor;
   for (let n = 0; n < 50; n++) {
-    const r = await env.OAUTH_PROVIDER.listUserGrants(UTILISATEUR, cursor ? { cursor, limit: 1000 } : { limit: 1000 });
+    const r = await env.OAUTH_PROVIDER.listUserGrants(utilisateur(env), cursor ? { cursor, limit: 1000 } : { limit: 1000 });
     toutes.push(...(r?.items || []));
     cursor = r?.cursor;
     if (!cursor) break;
   }
-  return toutes;
+  return env.UTILISATEUR_ID ? toutes.filter(g => g.metadata?.g === env.GENERATION) : toutes;
 }
 const NOM_JETON = 'lw-formulaire';
 const DUREE_JETON = 1800;
@@ -50,14 +61,6 @@ function versConnexion(conf, retour) {
   const u = new URL(conf.origine + '/connexion');
   u.searchParams.set('retour', retour);
   return new Response(null, { status: 302, headers: { Location: u.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
-}
-
-/* Le formulaire vient de cette origine (meme regle que le consentement). */
-function origineValide(request, conf) {
-  const origine = request.headers.get('Origin');
-  const site = request.headers.get('Sec-Fetch-Site');
-  const connue = origine !== null && origine !== 'null';
-  return !((site !== null && site !== 'same-origin') || (connue && origine !== conf.origine) || (!connue && site !== 'same-origin'));
 }
 
 async function jeton(conf, session, cible) {
@@ -164,9 +167,9 @@ async function pageChangement(request, env, id) {
 
 /* --- les autorisations -------------------------------------------------- */
 
-async function formulaire(conf, session, cible, champs, bouton) {
+async function formulaire(conf, session, cible, champs, bouton, action = '/autorisations') {
   const j = await jeton(conf, session, cible);
-  return `<form method="post" action="/autorisations"><input type="hidden" name="jeton" value="${echapper(j)}">`
+  return `<form method="post" action="${action}"><input type="hidden" name="jeton" value="${echapper(j)}">`
     + Object.entries(champs).map(([k, v]) => `<input type="hidden" name="${k}" value="${echapper(v)}">`).join('')
     + bouton + '</form>';
 }
@@ -179,6 +182,7 @@ async function pageAutorisations(request, env, conf, session, message = null) {
   const suspendu = await ecrituresSuspendues(env);
   let corps = `<h1>${echapper(titre)}</h1>`;
   if (message) corps += `<p class="ok">${t(l, message)}</p>`;
+  if (conf.comptes) corps += `<p>${t(l, 'a_connecte', { adresse: session.adresse })}</p>` + await boutonDeconnexion(l, conf, session);
   corps += `<h2>${t(l, 'a_acces')}</h2>`;
   if (grants.length) {
     const lignes = [];
@@ -232,20 +236,68 @@ async function postAutorisations(request, env, conf, session) {
     if (!(await jetonValide(conf, session, `revoquer:${id}`, p.get('jeton') || ''))) return pageErreur(request, 'erreur_expire', 400);
     const grants = await toutesLesAutorisations(env);
     if (!grants.some(g => g.id === id)) return pageErreur(request, 'erreur_requete', 400);
-    await env.OAUTH_PROVIDER.revokeGrant(id, UTILISATEUR);
+    await env.OAUTH_PROVIDER.revokeGrant(id, utilisateur(env));
     journaliser('autorisations', { action: 'revoquer' });
     return pageAutorisations(request, env, conf, session, 'a_revoque');
   }
   return pageErreur(request, 'erreur_requete', 400);
 }
 
+/* --- la session d'un compte (mode comptes) ----------------------------------- */
+
+const boutonDeconnexion = (l, conf, session) => formulaire(conf, session, 'deconnexion', {}, `<button>${t(l, 'a_deconnecter')}</button>`, '/deconnexion');
+
+/* POST /deconnexion : ferme la session des pages. Les acces accordes aux IA
+   restent ; un compte coupe peut toujours se deconnecter. */
+async function deconnecter(request, conf, session) {
+  if (request.method !== 'POST') return pageErreur(request, 'erreur_requete', 405);
+  if (!origineValide(request, conf)) return pageErreur(request, 'erreur_requete', 403);
+  const p = await lireFormulaire(request);
+  if (!p) return pageErreur(request, 'erreur_requete', 400);
+  if (!session || !(await jetonValide(conf, session, 'deconnexion', p.get('jeton') || ''))) return pageErreur(request, 'erreur_expire', 400);
+  const l = langueDe(request);
+  journaliser('deconnexion', {});
+  return page(l, texteDe(l, 'titre_connecteur'), `<h1>${t(l, 'titre_connecteur')}</h1><p class="ok">${t(l, 'a_deconnecte')}</p>`,
+    { entetes: { 'Set-Cookie': cookieSessionVide() } });
+}
+
+/* Relit l'acces du compte de la session. Rend l'environnement de ses pages
+   et sa session completee de son adresse actuelle, ou la reponse a servir ;
+   `{}` quand la session ne vaut plus et qu'il faut se reconnecter. */
+async function ouvrirPages(request, env, conf, session) {
+  let acces;
+  try { acces = await env.COMPTES.acces(session.u, session.g); }
+  catch {
+    journaliser('page_refusee', { motif: 'indisponible' });
+    return { reponse: pageErreur(request, 'erreur_fournisseur', 503) };
+  }
+  if (acces.statut === 'coupe') {
+    const l = langueDe(request);
+    journaliser('page_refusee', { motif: 'acces_coupe' });
+    return { reponse: page(l, texteDe(l, 'erreur_titre'), `<h1>${t(l, 'erreur_titre')}</h1><p>${t(l, 'erreur_coupe')}</p>`
+      + await boutonDeconnexion(l, conf, session), { statut: 403 }) };
+  }
+  if (acces.statut !== 'actif') return {};
+  return {
+    envCompte: { ...env.COMPTES.envPage(session.u, session.g), OAUTH_PROVIDER: env.OAUTH_PROVIDER },
+    session: { ...session, adresse: acces.email },
+  };
+}
+
 /* --- le point d'entree ---------------------------------------------------- */
 
 export async function pagesProprietaire(request, env, conf = configuration(env)) {
   const chemin = new URL(request.url).pathname;
-  const session = await lireSession(request, conf);
+  let session = await lireSession(request, conf);
+  if (conf.comptes && chemin === '/deconnexion') return deconnecter(request, conf, session);
   const m = /^\/changement\/(ch_[0-9a-f]{24})$/.exec(chemin);
   if (chemin !== '/autorisations' && !m) return pageErreur(request, 'erreur_requete', 404);
+  if (conf.comptes && session) {
+    const o = await ouvrirPages(request, env, conf, session);
+    if (o.reponse) return o.reponse;
+    session = o.session || null;
+    env = o.envCompte || null;
+  }
   if (!session) {
     if (request.method !== 'GET') return pageErreur(request, 'erreur_expire', 401);
     return versConnexion(conf, chemin);

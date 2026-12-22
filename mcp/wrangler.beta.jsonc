@@ -1,0 +1,51 @@
+// TEMPLATE: the connector in accounts mode (README.md, "Hosted instance").
+// Fill in the <...> values before the first deployment, which goes through
+// `npm run deployer:beta`: scripts/verifier-beta.mjs refuses a forgotten
+// value, a setting shared with the single-owner instance, and a database that
+// is not the one of the app in this tree.
+//
+// The secrets do not appear here: `wrangler secret put CLE_COOKIE
+// --config wrangler.beta.jsonc`, and TURNSTILE_SECRET_KEY if the anti-bot
+// check is on.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "longward-beta-mcp",
+  // The Cloudflare account that holds the app's D1 database: a D1 binding
+  // does not cross accounts.
+  "account_id": "<your-cloudflare-account-id>",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node scripts/construire-noyau.mjs" },
+  "kv_namespaces": [
+    // A namespace of its own, created with `--jurisdiction eu` and bound
+    // twice: the accounts' keys (under `u:<account>:`) and the OAuth grants.
+    { "binding": "WEALTH", "id": "<your-hosted-kv-namespace-id>" },
+    { "binding": "OAUTH_KV", "id": "<your-hosted-kv-namespace-id>" }
+  ],
+  "d1_databases": [
+    // The app's database, the one in its wrangler.json.
+    { "binding": "DB", "database_name": "longward-beta-eu", "database_id": "<your-app-d1-database-id>" }
+  ],
+  // Erases what is left of deleted accounts, once an hour (src/comptes.js).
+  "triggers": { "crons": ["17 * * * *"] },
+  "vars": {
+    "UTILISATEURS": "comptes",
+    "URL_MCP": "https://longward-beta-mcp.<your-subdomain>.workers.dev/mcp",
+    "URL_APP": "https://<your-app-address>/",
+    // The same values as the app: public, they travel with every request for a
+    // code.
+    "SUPABASE_URL": "https://<your-project>.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "<your-supabase-publishable-key>",
+    // Previews per day: per account, and for the whole instance.
+    "QUOTA_COMPTE_JOUR": "20",
+    "QUOTA_GLOBAL_JOUR": "40"
+    // If the anti-bot check is on: "TURNSTILE_SITE_KEY".
+  },
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false }
+  }
+}

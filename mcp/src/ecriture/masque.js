@@ -13,7 +13,9 @@
    (« Marie Dupont » devient `mariedupont`) : l'identifiant seul suffirait a
    donner le nom. L'IA recoit donc un ALIAS opaque et stable,
    `pers_` + 12 chiffres hexadecimaux d'un HMAC-SHA256 de l'identifiant par la
-   cle des cookies du Worker (un secret) ; le serveur traduit l'alias a
+   cle des cookies du Worker (un secret), propre au compte en mode comptes
+   (deux comptes qui partagent avec la meme personne n'ont pas le meme
+   alias) ; le serveur traduit l'alias a
    l'entree des operations ; il refuse tout ce qui n'est pas un alias connu
    (un identifiant brut devine a partir d'un nom compris), avec le meme
    message. Dans un apercu, une personne s'ecrit sous forme de JETON,
@@ -43,8 +45,9 @@ export async function cartePersonnes(env, ids) {
   if (!liste.length) return { versAlias, versId };
   if (typeof env.CLE_COOKIE !== 'string' || env.CLE_COOKIE.length < 32) throw new Error('CLE_COOKIE absente');
   const cle = await crypto.subtle.importKey('raw', ENC.encode(env.CLE_COOKIE), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const portee = env.UTILISATEUR_ID ? `personne\n${env.UTILISATEUR_ID}\n` : 'personne\n';
   for (const id of liste) {
-    const alias = 'pers_' + hex(await crypto.subtle.sign('HMAC', cle, ENC.encode('personne\n' + id))).slice(0, 12);
+    const alias = 'pers_' + hex(await crypto.subtle.sign('HMAC', cle, ENC.encode(portee + id))).slice(0, 12);
     versAlias.set(id, alias);
     versId.set(alias, id);
   }

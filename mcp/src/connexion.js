@@ -18,7 +18,12 @@
    La page de consentement n'est pas une formalite : Access peut ne rien
    demander si une session est deja ouverte, et c'est elle qui empeche un
    tiers de faire accorder l'acces a SA conversation par un lien envoye au
-   proprietaire. */
+   proprietaire.
+
+   En mode comptes (UTILISATEURS = "comptes", comptes.js), l'identification
+   d'Access est remplacee par un code recu par e-mail (connexion-comptes.js) ;
+   la validation de la demande, le consentement et les sessions sont ceux
+   d'ici, au nom du compte identifie. */
 
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { controlerAutorisation, lireCorpsBorne } from './frontal.js';
@@ -26,6 +31,10 @@ import { PORTEE_LECTURE, PORTEE_ECRITURE } from './portees.js';
 import { langueDe, texteDe } from './textes.js';
 import { journaliser } from './journal.js';
 import { pagesProprietaire } from './validation.js';
+import { compteValide, generationValide } from './comptes.js';
+import {
+  configurationComptes, demanderAdresse, recevoirAdresse, recevoirCode, preuveConsentement, lirePreuve,
+} from './connexion-comptes.js';
 
 export const UTILISATEUR = 'proprietaire';
 const PORTEES_CONNECTEUR = [PORTEE_LECTURE, PORTEE_ECRITURE];
@@ -42,6 +51,8 @@ const deB64url = texte => {
 };
 const aleatoire = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const sha256 = async texte => new Uint8Array(await crypto.subtle.digest('SHA-256', ENC.encode(texte)));
+/* L'empreinte d'un texte, en base64url. */
+export const empreinteTexte = async texte => b64url(await sha256(texte));
 const egal = (a, b) => {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0;
@@ -87,6 +98,9 @@ export function configuration(env) {
     if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) throw new Error();
     origine = u.origin;
   } catch { manque.push('URL_MCP'); }
+  /* La variable posee, meme vide ou inconnue, ne retombe jamais dans le mode
+     historique. */
+  if (env.UTILISATEURS !== undefined) return configurationComptes(env, origine);
   const equipe = typeof env.ACCESS_TEAM_DOMAIN === 'string' && /^[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.ACCESS_TEAM_DOMAIN) ? env.ACCESS_TEAM_DOMAIN : null;
   if (!equipe) manque.push('ACCESS_TEAM_DOMAIN');
   const clientId = typeof env.ACCESS_CLIENT_ID === 'string' && /^[A-Za-z0-9_-]{8,128}$/.test(env.ACCESS_CLIENT_ID) ? env.ACCESS_CLIENT_ID : null;
@@ -148,7 +162,7 @@ export const cookieParcours = (nom, valeur, age) => `${nom}=${valeur}; Path=/; S
 
 /* --- les pages -------------------------------------------------------- */
 
-function entetesPage(formAction = "'self'") {
+function entetesPage(formAction = "'self'", turnstile = false) {
   return {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
@@ -158,7 +172,8 @@ function entetesPage(formAction = "'self'") {
     'Referrer-Policy': 'same-origin',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action ${formAction}`,
+    'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action ${formAction}`
+      + (turnstile ? '; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com' : ''),
   };
 }
 
@@ -172,8 +187,8 @@ const STYLE = 'body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3r
 
 export { echapper, egal, aleatoire, lireCorpsBorne };
 
-export function page(langue, titre, corps, { statut = 200, entetes = {}, formAction, large = false } = {}) {
-  const h = new Headers(entetesPage(formAction));
+export function page(langue, titre, corps, { statut = 200, entetes = {}, formAction, large = false, style = '', turnstile = false } = {}) {
+  const h = new Headers(entetesPage(formAction, turnstile));
   /* Les en-tetes recus (ceux de la bibliotheque OAuth) completent les
      notres sans les affaiblir : la politique de contenu de la page reste la
      sienne, plus stricte. */
@@ -185,7 +200,7 @@ export function page(langue, titre, corps, { statut = 200, entetes = {}, formAct
   const cookies = entetes instanceof Headers ? entetes.getSetCookie() : [].concat(entetes['Set-Cookie'] || []);
   for (const c of cookies) h.append('Set-Cookie', c);
   const html = `<!DOCTYPE html><html lang="${langue}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`
-    + `<meta name="robots" content="noindex"><title>${echapper(titre)}</title><style>${STYLE}</style></head><body${large ? ' class="large"' : ''}>${corps}</body></html>`;
+    + `<meta name="robots" content="noindex"><title>${echapper(titre)}</title><style>${STYLE}${style}</style></head><body${large ? ' class="large"' : ''}>${corps}</body></html>`;
   return new Response(html, { status: statut, headers: h });
 }
 
@@ -208,19 +223,23 @@ export function pageErreur(request, cle, statut = 400, entetes = {}) {
    serait pas envoye et la page renverrait sans fin vers la connexion. Lax ne
    suit que les navigations GET de premier niveau, qui n'ont aucun effet ici ;
    tout POST reste protege par le jeton de formulaire et le controle
-   d'origine. */
+   d'origine.
+
+   En mode comptes, la session porte aussi son compte et sa generation
+   (`u`, `g`) ; l'acces se relit a chaque page (validation.js). */
 export const NOM_SESSION = '__Host-lw-session';
 export const DUREE_SESSION = 12 * 3600;
-async function cookieSession(conf) {
+export async function cookieSession(conf, identite = null) {
   const maintenant = Math.floor(Date.now() / 1000);
-  const charge = { v: 1, e: maintenant + DUREE_SESSION, n: aleatoire(16) };
+  const charge = { v: 1, e: maintenant + DUREE_SESSION, n: aleatoire(16), ...(identite ? { v: 2, u: identite.id, g: identite.g } : {}) };
   return `${NOM_SESSION}=${await sceller(conf.cleCookie, NOM_SESSION, charge)}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${DUREE_SESSION}`;
 }
 export async function lireSession(request, conf) {
   const v = lireCookie(request, NOM_SESSION);
   if (!v) return null;
   const s = await ouvrir(conf.cleCookie, NOM_SESSION, v);
-  if (!s || s.v !== 1 || !(s.e > Math.floor(Date.now() / 1000)) || typeof s.n !== 'string') return null;
+  if (!s || s.v !== (conf.comptes ? 2 : 1) || !(s.e > Math.floor(Date.now() / 1000)) || typeof s.n !== 'string') return null;
+  if (conf.comptes && !(compteValide(s.u) && generationValide(s.g))) return null;
   return s;
 }
 
@@ -260,6 +279,9 @@ async function versAccess(request, conf, { q = null, r = null }) {
   });
 }
 
+/* Le depart de l'identification, selon le mode. */
+const identifier = (request, conf, suite) => (conf.comptes ? demanderAdresse(request, conf, suite) : versAccess(request, conf, suite));
+
 /* Les chemins ou une session du proprietaire peut revenir. */
 export const retourPermis = r => typeof r === 'string' && (/^\/changement\/ch_[0-9a-f]{24}$/.test(r) || r === '/autorisations');
 
@@ -269,7 +291,7 @@ async function connexionProprietaire(request, conf) {
   const p = new URL(request.url).searchParams;
   const r = p.get('retour');
   if (p.getAll('retour').length !== 1 || !retourPermis(r)) return pageErreur(request, 'erreur_requete', 400);
-  return versAccess(request, conf, { r });
+  return identifier(request, conf, { r });
 }
 
 async function autoriser(request, env, conf) {
@@ -292,7 +314,7 @@ async function autoriser(request, env, conf) {
     if (demande.issuer) retour.searchParams.set('iss', demande.issuer);
     return new Response(null, { status: 302, headers: { Location: retour.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
   }
-  return versAccess(request, conf, { q: new URL(request.url).search });
+  return identifier(request, conf, { q: new URL(request.url).search });
 }
 
 async function revenir(request, env, conf) {
@@ -376,9 +398,14 @@ async function revenir(request, env, conf) {
     return new Response(null, { status: 302, headers: h });
   }
 
-  /* La demande d'origine, revalidee depuis zero : client, adresse de retour,
-     PKCE. */
-  const demande = new URL(conf.origine + '/authorize' + charge.q);
+  return presenterConsentement(request, env, conf, charge.q, effacer);
+}
+
+/* La demande d'origine, revalidee depuis zero (client, adresse de retour,
+   PKCE), puis la page de consentement. `identite` : le compte identifie, en
+   mode comptes. */
+export async function presenterConsentement(request, env, conf, q, effacer, identite = null) {
+  const demande = new URL(conf.origine + '/authorize' + q);
   let req;
   try {
     if (controlerAutorisation(demande)) throw new Error();
@@ -397,23 +424,26 @@ async function revenir(request, env, conf) {
   const info = await env.OAUTH_PROVIDER.describeConsent(req);
   headers.append('Set-Cookie', effacer['Set-Cookie']);
   journaliser('consentement_affiche', {});
-  return pageConsentement(request, conf, info, handle, headers);
+  return pageConsentement(request, conf, info, handle, headers, identite);
 }
 
 const texteNonVide = x => typeof x === 'string' && x.length > 0;
 
-function pageConsentement(request, conf, info, handle, headers) {
+async function pageConsentement(request, conf, info, handle, headers, identite) {
   const l = langueDe(request);
   const nomClient = info.clientName || info.clientDomain || info.clientId;
   const client = info.clientDomain && info.clientDomain !== nomClient ? `${nomClient} (${info.clientDomain})` : nomClient;
   const retour = new URL(info.redirectUri);
   const corps = `<h1>${echapper(texteDe(l, 'consentement_titre'))}</h1>`
     + `<p>${echapper(texteDe(l, 'consentement_demande', { client }))}</p>`
+    + (identite ? `<p>${echapper(texteDe(l, 'consentement_compte', { adresse: identite.email }))}</p>` : '')
     + `<p>${echapper(texteDe(l, 'consentement_portee'))}</p>`
     + `<p>${echapper(texteDe(l, 'consentement_portee_ecriture'))}</p>`
+    + (identite ? `<p>${echapper(texteDe(l, 'consentement_hebergeur'))}</p>` : '')
     + `<p class="prudence">${echapper(texteDe(l, 'consentement_prudence'))}</p>`
     + `<p>${echapper(texteDe(l, 'consentement_retour', { hote: info.redirectHost || retour.host }))}</p>`
     + `<form method="post" action="/consentement" class="choix"><input type="hidden" name="handle" value="${echapper(handle)}">`
+    + (identite ? `<input type="hidden" name="preuve" value="${echapper(await preuveConsentement(conf, handle, identite))}">` : '')
     + `<button class="oui" name="decision" value="autoriser">${echapper(texteDe(l, 'bouton_autoriser'))}</button>`
     + `<button name="decision" value="autoriser_ecriture">${echapper(texteDe(l, 'bouton_autoriser_ecriture'))}</button>`
     + `<button name="decision" value="refuser">${echapper(texteDe(l, 'bouton_refuser'))}</button></form>`;
@@ -423,16 +453,20 @@ function pageConsentement(request, conf, info, handle, headers) {
   return page(l, texteDe(l, 'consentement_titre'), corps, { entetes: headers, formAction });
 }
 
-async function consentir(request, env, conf) {
-  if (request.method !== 'POST') return pageErreur(request, 'erreur_requete', 405);
-  /* Le formulaire vient de la page de consentement, donc de cette origine.
-     `Sec-Fetch-Site`, quand le navigateur l'envoie, doit le confirmer ; une
-     `Origin` presente doit etre la notre ; sans `Origin` exploitable (absente
-     ou `null`), `Sec-Fetch-Site: same-origin` est exige. */
+/* Un formulaire vient d'une page du connecteur, donc de cette origine.
+   `Sec-Fetch-Site`, quand le navigateur l'envoie, doit le confirmer ; une
+   `Origin` presente doit etre la notre ; sans `Origin` exploitable (absente
+   ou `null`), `Sec-Fetch-Site: same-origin` est exige. */
+export function origineValide(request, conf) {
   const origine = request.headers.get('Origin');
   const site = request.headers.get('Sec-Fetch-Site');
-  const origineConnue = origine !== null && origine !== 'null';
-  if ((site !== null && site !== 'same-origin') || (origineConnue && origine !== conf.origine) || (!origineConnue && site !== 'same-origin')) {
+  const connue = origine !== null && origine !== 'null';
+  return !((site !== null && site !== 'same-origin') || (connue && origine !== conf.origine) || (!connue && site !== 'same-origin'));
+}
+
+async function consentir(request, env, conf) {
+  if (request.method !== 'POST') return pageErreur(request, 'erreur_requete', 405);
+  if (!origineValide(request, conf)) {
     journaliser('consentement_refuse', { motif: 'origine' });
     return pageErreur(request, 'erreur_requete', 403);
   }
@@ -442,6 +476,27 @@ async function consentir(request, env, conf) {
   if (p.getAll('handle').length !== 1 || p.getAll('decision').length !== 1) return pageErreur(request, 'erreur_requete', 400);
   const handle = p.get('handle');
   const decision = p.get('decision');
+  /* En mode comptes, l'accord vaut pour l'identite scellee avec cette
+     demande, dont l'acces se relit ; tout refus precede la consommation de
+     la transaction. */
+  let identite = null;
+  if (conf.comptes && decision !== 'refuser') {
+    if (p.getAll('preuve').length === 1) identite = await lirePreuve(conf, handle, p.get('preuve'));
+    if (!identite) {
+      journaliser('consentement_refuse', { motif: 'preuve' });
+      return pageErreur(request, 'erreur_expire', 400);
+    }
+    let acces;
+    try { acces = await env.COMPTES.acces(identite.id, identite.g); }
+    catch {
+      journaliser('consentement_refuse', { motif: 'indisponible' });
+      return pageErreur(request, 'erreur_fournisseur', 503);
+    }
+    if (acces.statut !== 'actif') {
+      journaliser('consentement_refuse', { motif: 'acces_' + acces.statut });
+      return pageErreur(request, acces.statut === 'coupe' ? 'erreur_coupe' : 'erreur_expire', 403);
+    }
+  }
   try {
     if (decision === 'refuser') {
       const { headers } = await env.OAUTH_PROVIDER.denyConsent(request, handle);
@@ -454,8 +509,8 @@ async function consentir(request, env, conf) {
     const portees = politiquePortees(approuve.scope);
     if (!portees || portees.length !== choisies.length || !portees.every(x => choisies.includes(x))) throw new Error('portee');
     const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
-      request: approuve, userId: UTILISATEUR, scope: portees,
-      metadata: { client: new URL(approuve.clientId).hostname }, props: { v: 1 },
+      request: approuve, userId: identite ? identite.id : UTILISATEUR, scope: portees,
+      metadata: { client: new URL(approuve.clientId).hostname, ...(identite ? { g: identite.g } : {}) }, props: identite ? { v: 2, id: identite.id, g: identite.g } : { v: 1 },
     });
     headers.set('Location', redirectTo);
     journaliser('consentement', { decision: portees.includes(PORTEE_ECRITURE) ? 'accorde_ecriture' : 'accorde' });
@@ -466,21 +521,25 @@ async function consentir(request, env, conf) {
   }
 }
 
-function accueil(request) {
+function accueil(request, conf) {
   const l = langueDe(request);
   return page(l, texteDe(l, 'titre_connecteur'),
-    `<h1>${echapper(texteDe(l, 'titre_connecteur'))}</h1><p>${echapper(texteDe(l, 'accueil'))}</p>`);
+    `<h1>${echapper(texteDe(l, 'titre_connecteur'))}</h1><p>${echapper(texteDe(l, conf.comptes ? 'accueil_comptes' : 'accueil'))}</p>`);
 }
 
+const ROUTES = ['/authorize', '/callback', '/consentement', '/connexion'];
+const ROUTES_COMPTES = ['/authorize', '/connexion/adresse', '/connexion/code', '/consentement', '/connexion', '/deconnexion'];
+
 /* Le gestionnaire des routes hors API, que la bibliotheque OAuth appelle
-   avec `env.OAUTH_PROVIDER`. */
+   avec `env.OAUTH_PROVIDER`. En mode comptes, index.js a deja lu la
+   configuration (`env.CONF`) : les liaisons brutes ne sont plus dans `env`. */
 export const gestionnaireConnexion = {
-  async fetch(request, env) {
-    const conf = configuration(env);
+  async fetch(request, env, ctx) {
+    const conf = env.COMPTES ? env.CONF : configuration(env);
     const chemin = new URL(request.url).pathname;
-    if (chemin === '/' && request.method === 'GET') return accueil(request);
+    if (chemin === '/' && request.method === 'GET') return accueil(request, conf);
     const proprietaire = chemin === '/autorisations' || chemin.startsWith('/changement/');
-    if (!['/authorize', '/callback', '/consentement', '/connexion'].includes(chemin) && !proprietaire) {
+    if (!(conf.comptes ? ROUTES_COMPTES : ROUTES).includes(chemin) && !proprietaire) {
       return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     }
     if (!conf.pret) {
@@ -490,7 +549,9 @@ export const gestionnaireConnexion = {
     if (chemin === '/authorize') return autoriser(request, env, conf);
     if (chemin === '/callback') return revenir(request, env, conf);
     if (chemin === '/connexion') return connexionProprietaire(request, conf);
-    if (proprietaire) return pagesProprietaire(request, env, conf);
+    if (chemin === '/connexion/adresse') return recevoirAdresse(request, env, conf);
+    if (chemin === '/connexion/code') return recevoirCode(request, env, conf, ctx);
+    if (proprietaire || chemin === '/deconnexion') return pagesProprietaire(request, env, conf);
     return consentir(request, env, conf);
   },
 };
