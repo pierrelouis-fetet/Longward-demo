@@ -626,13 +626,14 @@ suite('À retenir : trois au maximum, et rien quand il n’y a rien', () => {
     /* Et ce qui se focalise porte l'anneau de l'application. */
     vrai(/\.lien-vue:focus-visible \{[\s\S]*?outline: 2px solid var\(--accent\)/.test(css),
       'le renvoi est atteignable au clavier, et ça se voit');
-    /* La fleche est decorative : elle ne doit pas etre lue a voix haute. Elle
+    /* Le chevron est decoratif : il ne doit pas etre lu a voix haute. Il
        vit avec l'entree, dans `ligneInsight()`, et non dans la carte. */
     const a = app();
     const dl = a.indexOf('function ligneInsight(');
     const entreeRendue = a.slice(dl, a.indexOf('\nfunction ', dl + 1));
-    vrai(/<span aria-hidden="true">→<\/span>/.test(entreeRendue),
-      'la flèche est masquée aux lecteurs d’écran');
+    vrai(/<span class="lien-chev" aria-hidden="true">›<\/span>/.test(entreeRendue)
+      && !/→/.test(entreeRendue.replace(/\/\*[\s\S]*?\*\//g, '')),
+      'le chevron est masqué aux lecteurs d’écran');
     vrai(/aria-labelledby="retenirTitre"/.test(r), 'et la section est nommée');
   });
 });
@@ -1666,7 +1667,7 @@ suite('L’accueil résume, et chaque résumé mène à son détail', () => {
     vrai(/\$\{s\.negatives\.map\(ligneClasse\)\.join\(''\)\}/.test(carte), 'les parts négatives restent affichées');
     vrai(carte.indexOf('s.tete.map') < carte.indexOf('repart-autres') && carte.indexOf('repart-autres') < carte.indexOf('s.negatives.map'),
       'dans cet ordre : catégories, reste, dettes');
-    vrai(/<a class="hint lien-vue" href="#\/allocation">\$\{trad\('Voir toute l’allocation'\)\} →<\/a>/.test(a),
+    vrai(/<a class="hint lien-vue" href="#\/allocation">\$\{trad\('Voir toute l’allocation'\)\}<span class="lien-chev" aria-hidden="true">›<\/span><\/a>/.test(a),
       'et le lien vers toute l’allocation reste en tête de carte');
     vrai(!/autre catégorie'\)|autres catégories'\)/.test(carte), 'plus de « 1 autre catégorie »');
     vrai(!I18N.en['1 autre catégorie'] && !I18N.en['{n} autres catégories'], 'et ses clefs sont parties');

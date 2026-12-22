@@ -323,6 +323,23 @@ const Charts = (() => {
            paint-order="stroke" stroke="${cssv('--surface-1')}" stroke-width="4"
            stroke-linejoin="round">${texte}</text>`;
 
+  const largeursTick = (el, textes, W, H) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('width', W);
+    svg.innerHTML = textes.map(t => `<text class="tick">${esc(t)}</text>`).join('');
+    const mesure = t => { try { return t.getBBox().width; } catch (e) { return 0; } };
+    try {
+      el.appendChild(svg);
+      return [...svg.children].map((t, i) => {
+        const l = mesure(t);
+        return Number.isFinite(l) && l > 0 ? l : String(textes[i]).length * 8;
+      });
+    } finally {
+      svg.remove();
+    }
+  };
+
   /* Option facultative, utilisee par la page Projection :
      `guide: { value, label }` est une ligne horizontale en pointille, comme
      celle de barsWithTarget. Tracee, la cible long terme montre l'annee ou la
@@ -437,10 +454,21 @@ const Charts = (() => {
       const totalLine = geo.total;
 
       const every = Math.ceil(points.length / Math.max(3, Math.floor(iw / 78)));
-      const xLabels = points.map((p, i) =>
-        (i % every === 0 || i === points.length - 1)
-          ? `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" class="tick">${esc(p.label)}</text>` : ''
-      ).join('');
+      const der = points.length - 1;
+      const dates = points.map((p, i) => ({ i, texte: p.label })).filter(d => d.i % every === 0 || d.i === der);
+      largeursTick(el, dates.map(d => d.texte), W, H).forEach((l, k) => {
+        const d = dates[k], milieu = Math.max(1 + l / 2, Math.min(W - 1 - l / 2, x(d.i)));
+        Object.assign(d, { milieu, g: milieu - l / 2, d: milieu + l / 2 });
+      });
+      const fin = dates[dates.length - 1];
+      let bord = -Infinity;
+      const xLabels = dates.map(d => {
+        if (d !== fin) {
+          if (d.g < bord + 8 || d.d + 8 > fin.g) return '';
+          bord = d.d;
+        }
+        return `<text x="${d.milieu}" y="${H - 10}" text-anchor="middle" class="tick">${esc(d.texte)}</text>`;
+      }).join('');
 
       const clip = 'clip' + Math.random().toString(36).slice(2, 8);
       el.innerHTML = `
@@ -1442,9 +1470,8 @@ const Charts = (() => {
       const fin = { cx: x(values.length - 1), cy: y(values[values.length - 1]) };
       el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
         ${opts.relief ? `<defs><linearGradient id="degradePatrimoine" x2="0" y2="1">
-          <stop stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
+          <stop stop-color="${col}" stop-opacity=".26"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
         </linearGradient></defs>
-        <path d="M0 4H${W} M0 ${H / 2}H${W} M0 ${H - 4}H${W}" stroke="${col}" stroke-opacity=".18" stroke-dasharray="3 5"/>
         <polygon points="0,${H} ${pts} ${W},${H}" fill="url(#degradePatrimoine)"/>`
         : `<polygon points="0,${H} ${pts} ${W},${H}" fill="${col}" fill-opacity=".12"/>`}
 

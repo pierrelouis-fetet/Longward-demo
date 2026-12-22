@@ -804,7 +804,7 @@ function carteVariation() {
         ev ? (ev > 1 ? trad('{n} mouvements du journal compris') : trad('1 mouvement du journal compris')).replace('{n}', ev) : '',
       ].filter(Boolean).join(' · ')}</p>` : ''}
       <button type="button" class="lien-vue" style="margin-top:12px" data-action="voir-releve" data-i="${v.index}"
-              >${eliderDe(trad('Voir le relevé de {m}').replace('{m}', esc(fmtMonth(v.jusqua))))} →</button>
+              >${eliderDe(trad('Voir le relevé de {m}').replace('{m}', esc(fmtMonth(v.jusqua))))}<span class="lien-chev" aria-hidden="true">›</span></button>
     </div>`;
 }
 
@@ -937,7 +937,7 @@ function carteAccumulationResume() {
   <div class="card" data-anchor="accumulation">
     <div class="card-head"><h2>${trad('Accumulation ce mois-ci')}</h2>
       <button type="button" class="hint lien-vue" data-action="goto" data-view="budget"
-              data-anchor="accumulation">${trad('Voir le calcul')} →</button></div>
+              data-anchor="accumulation">${trad('Voir le calcul')}<span class="lien-chev" aria-hidden="true">›</span></button></div>
     <div class="goal-top goal-top-empile">
       <b class="${cls(rec.theoretical)}">${montantSigne(rec.theoretical)} ${trad('/ mois')}</b>
       <span class="muted">${trad(rec.spendObserved
@@ -966,7 +966,7 @@ function carteReserveResume() {
   <div class="card" data-anchor="autonomie">
     <div class="card-head"><h2>${trad('Réserve de sécurité')}${aide(trad("Combien de mois tu tiendrais si tes revenus s'arrêtaient demain. La jauge compte ton épargne de précaution ; la liste ajoute ce qui pourrait être mobilisé ensuite, du plus accessible au plus lent, en mois cumulés. L'immobilier et le non coté se vendent, mais en quelques mois et avec une décote si tu es pressé. Ce qui est bloqué jusqu'à son échéance reste affiché mais sort du cumul : cet argent n'arrivera pas, quoi qu'il se passe demain. Un titre coté se vend en séance, mais le virement met deux à trois jours ouvrés à arriver : c'est ce délai, pas la liquidité, qui le range en « quelques jours ». Casser un PEA de moins de cinq ans lui coûte son avantage fiscal, pas son accès. Coût mensuel retenu : charges fixes plus dépenses moyennes."))}</h2>
       ${r.burn ? `<button type="button" class="hint lien-vue" data-action="apercu" data-apercu="reserve"
-              >${trad('Voir le détail')} →</button>` : `<span class="hint">${trad('si les revenus s\'arrêtaient')}</span>`}</div>
+              >${trad('Voir le détail')}<span class="lien-chev" aria-hidden="true">›</span></button>` : `<span class="hint">${trad('si les revenus s\'arrêtaient')}</span>`}</div>
     ${!r.burn ? `
     <p class="empty" style="margin:0 0 4px">${trad(ep
       ? 'Ce chiffre compare ton argent disponible à ce que te coûte un mois. Il attend donc tes charges fixes.'

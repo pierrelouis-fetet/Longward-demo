@@ -921,7 +921,7 @@ const APERCUS = {
             <button class="btn sm ghost" data-action="aller-fiche"
                     data-route="#/compte/${encodeURIComponent(b.compte.id)}"
                     aria-label="${esc(trad('Mettre à jour {n}').replace('{n}', nomCompteV2(b.compte)))}"
-                    >${trad('Mettre à jour ce bien')} →</button>
+                    >${trad('Mettre à jour ce bien')}<span class="lien-chev" aria-hidden="true">›</span></button>
           </div>`).join('') || `<p class="empty">${trad('Aucun bien immobilier.')}</p>`,
         avant: blocMiseAJour('actif', trad('Ouvre la fiche d’un bien pour corriger sa valeur.')
           + (creditTotal ? ` ${trad('Le capital restant dû se corrige ici même.')}` : '')),

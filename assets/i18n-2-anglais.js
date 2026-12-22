@@ -226,7 +226,7 @@ Object.assign(I18N.en, {
     "Différence entre ce que ton patrimoine a réellement gagné et ce que ton budget prévoyait. Un écart positif vient souvent des marchés ou d'un apport supplémentaire : ce n'est pas une erreur de budget.": "Difference between what your wealth actually gained and what your budget forecast. A positive gap often comes from markets or an extra contribution: it is not a budgeting error.",
     "Déclarer un second usage sur le même compte": "Declare a second purpose on the same account",
     "Elle donne le prix au mètre carré, le seul chiffre qui permette de confronter ton estimation aux annonces du quartier. Sans elle, « 150 000 {dev} » ne se vérifie contre rien.": "It gives the price per square metre, the only figure that lets you check your estimate against local listings. Without it, “150,000 {dev}” can be verified against nothing.",
-    "En poser un →": "Set one →",
+    "En poser un": "Set one",
     "Entrées et sorties exceptionnelles": "One-off inflows and outflows",
     "Familles de repères": "Benchmark families",
     "Frais de notaire et travaux compris si tu veux que la plus-value affichée soit la vraie.": "Notary fees and works included if you want the displayed gain to be the real one.",

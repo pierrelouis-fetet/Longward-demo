@@ -636,18 +636,17 @@ suite('Ce qu’on règle une fois ne reste pas ouvert', () => {
 });
 
 /* ------------------------------------------------------------------
-   La police des titres ne descend pas sur les chiffres
+   La police des titres ne descend pas sur les colonnes de chiffres
    ------------------------------------------------------------------ */
-suite('La police des titres ne descend pas sur les chiffres', () => {
+suite('La police des titres ne descend pas sur les colonnes de chiffres', () => {
 
-  /* Manrope habille les titres et le logotype, jamais un montant.
+  /* Manrope habille les titres, le logotype et le grand montant qui ouvre une
+     page, jamais un montant de colonne.
 
-     La raison n'est pas esthetique. Toute la feuille repose sur
-     `tabular-nums` pour que les colonnes de montants s'alignent, et beaucoup
-     de polices d'affichage n'embarquent pas de chiffres tabulaires : la
-     largeur d'un total changerait alors a chaque frappe, sous les yeux de
-     celui qui le saisit. Un chiffre qui danse pendant qu'on l'ecrit se lit
-     comme une erreur.
+     Une colonne se lit de haut en bas : ses chiffres gardent la police du texte
+     qui les entoure, celle du systeme. `.hero-value` se lit seul, et ses
+     chiffres sont tabulaires, donc sa largeur ne danse pas pendant qu'il
+     defile. Toute autre exception se discute ici.
 
      Ces controles sont textuels -- le harnais ne rend aucune page. Ils
      attrapent le geste qui casse la regle, pas son effet a l'ecran. */
@@ -658,7 +657,7 @@ suite('La police des titres ne descend pas sur les chiffres', () => {
   const cssNu = s => s.replace(/\/\*[\s\S]*?\*\//g, ' ');
   const blocFontFace = s => (cssNu(s).match(/@font-face\s*\{[\s\S]*?\}/) || [])[0];
 
-  test('la police d’affichage ne s’applique qu’aux titres et au logotype', () => {
+  test('la police d’affichage ne s’applique qu’aux titres, au logotype et au grand montant', () => {
     const css = cssBrut();
     vrai(css, 'assets/styles.css doit être lisible pour ce contrôle');
 
@@ -670,9 +669,11 @@ suite('La police des titres ne descend pas sur les chiffres', () => {
 
     const parts = usages[0].split('{')[0]
       .split(',').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean).sort();
-    eq(parts.join(' | '), '.brand-text strong | .lancement-marque span | h1 | h2 | h3',
+    /* `.hero-value` est le seul montant admis : il se lit seul, jamais en
+       colonne. */
+    eq(parts.join(' | '), '.brand-text strong | .hero-value | .lancement-marque span | h1 | h2 | h3',
       'la police des titres a débordé de sa cible : ' + parts.join(', ')
-      + ' — un sélecteur de montant lui ferait perdre ses chiffres tabulaires');
+      + ' — un montant qui vit en colonne garde la police du système');
   });
 
   test('le nom de l’application s’écrit partout dans la même police', () => {
@@ -765,7 +766,7 @@ suite('La police des titres ne descend pas sur les chiffres', () => {
         fautifs.push('ligne ' + nu.slice(0, m.index).split('\n').length);
     eq(fautifs.length, 0,
       'un titre porte un montant formaté (' + fautifs.join(', ') + ') : il hérite '
-      + 'de Manrope, dont rien ne garantit les chiffres tabulaires');
+      + 'de Manrope, réservée au grand montant d’une page');
   });
 
   test('le préchargement et la feuille désignent le même fichier', () => {

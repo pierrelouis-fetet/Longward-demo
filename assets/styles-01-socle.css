@@ -6,16 +6,15 @@
  */
 
 /* ---------------------------------------------------------------
-   Manrope, et elle seule pour les titres.
+   Manrope, et elle seule pour les titres et le grand montant d'une page.
 
    Une police d'affichage donne un visage a l'application la ou on la
    regarde longtemps : le titre de page, le titre d'une carte, le nom
-   sur l'ecran de lancement. Elle ne descend jamais sur les chiffres.
-   Ce n'est pas une preference : toute la feuille repose sur
-   `tabular-nums` pour que les colonnes de montants s'alignent, et une
-   police d'affichage qui n'embarque pas de chiffres tabulaires ferait
-   danser la largeur d'un total a chaque frappe. Les montants gardent
-   donc la police du systeme, declaree sur `body`.
+   sur l'ecran de lancement, le montant qui ouvre une page. Elle ne descend
+   jamais sur les chiffres d'une colonne : ils s'alignent sur ceux du texte
+   voisin, dans la police du systeme declaree sur `body`. Le grand montant, lui,
+   se lit seul, et le sous-ensemble embarque des chiffres tabulaires : sa
+   largeur ne danse pas quand il defile.
 
    Auto-hebergee, sous-ensemble latin, 24,3 Ko. Le fichier vient de
    Google Fonts mais n'est pas servi par lui : un `@import` vers
@@ -53,41 +52,41 @@
 :root {
   color-scheme: light;
   --surface-1: #ffffff;
-  --surface-2: #f1f4f8;
-  --page: #f7f9fb;
+  --surface-2: #f0f0f4;
+  --page: #f6f6f8;
   --sidebar: #ffffff;
-  --sidebar-ink: #0d1117;
-  --sidebar-muted: #55606e;
-  --sidebar-faible: #646e7b;
-  --sidebar-hover: rgba(13, 17, 23, .05);
-  --sidebar-active: rgba(13, 17, 23, .08);
-  --sidebar-border: rgba(13, 17, 23, .10);
-  --text-primary: #0d1117;
-  --text-secondary: #4d5866;
+  --sidebar-ink: #15151d;
+  --sidebar-muted: #4f505c;
+  --sidebar-faible: #62636f;
+  --sidebar-hover: rgba(21, 21, 29, .04);
+  --sidebar-active: #f1f0f5;
+  --sidebar-border: #e6e6ec;
+  --text-primary: #15151d;
+  --text-secondary: #4f505c;
   /* Le troisieme gris porte le texte le plus petit de l'application : intitules
      de colonnes a 11 px, bulles d'aide a 12, etiquettes de tuiles a 10,5. Il
      doit donc franchir 4,5:1 sur les trois fonds, et non seulement sur la page.
      Un gris comme #7b8794 ne rend que 3,66:1 sur une carte blanche et 3,32 sur
      `--surface-2` : sous le seuil la ou les caracteres sont les plus fins.
-     #66707d rend 5,03, 4,76 et 4,56, et garde un ecart net avec
-     `--text-secondary`, a 7,23. */
-  --muted: #66707d;
-  --grid: #e4e9ef;
+     #62636f rend 5,94, 5,23 et 5,51, et garde un ecart net avec
+     `--text-secondary`, a 7,97. */
+  --muted: #62636f;
+  --grid: #e9e9ee;
   --axis: #c3ccd6;
-  --border: rgba(13, 17, 23, .09);
-  --border-strong: rgba(13, 17, 23, .18);
+  --border: #e6e6ec;
+  --border-strong: #cfcfd8;
 
-  --series-1: #2173c6;
-  --series-2: #048681;
-  --series-3: #b8417e;
-  --series-4: #9a539d;
-  --series-5: #017ca7;
-  --series-6: #818643;
-  --series-7: #028293;
-  --series-8: #55873b;
-  --series-9: #505ea8;
-  --series-10: #4a6d8c;
-  --series-11: #5f8722;
+  --series-1: #3774b7;
+  --series-2: #31837f;
+  --series-3: #ae4e7c;
+  --series-4: #945a96;
+  --series-5: #2e7b9e;
+  --series-6: #818550;
+  --series-7: #31818f;
+  --series-8: #5c8548;
+  --series-9: #53609c;
+  --series-10: #506d86;
+  --series-11: #648539;
   --series-12: #6b6976;
   --series-13: #968c7b;
 
@@ -101,7 +100,7 @@
      s'affiche. #ab5022 rend 5,38, 5,10 et 4,88, et reste un orange : il ne
      glisse pas vers le rouge, qui a son propre sens dans cette application. */
   --serious: #ab5022;
-  --critical: #cf3a3a;
+  --critical: #c83334;
 
   /* La zone de gestes du telephone, nommee une fois et declaree ici, hors de
      toute requete media : une variable definie sous un point de rupture ne
@@ -146,7 +145,7 @@
      `--series-1`, chaque etat actif prendrait la teinte des liquidites, et
      l'interface entiere l'air d'un gabarit dont l'accent est le bleu le plus
      consensuel qui existe, quand la marque est violette. */
-  --accent: #6d3fc4;
+  --accent: #663eb6;
 
   /* Le degrade du budget, defini une fois. Les barres par categorie du budget le
      lisent ici, ou qu'elles s'affichent : deux ecrans du meme sujet portent la
@@ -157,7 +156,14 @@
      du theme actif. */
   --degrade-budget: linear-gradient(90deg, var(--series-1), var(--series-3));
 
-  --radius: 14px;        /* cartes, fenetres, tuiles */
+  --ecart-vue: 20px;
+  --marge-carte: 22px 24px;
+  /* La pilule choisie d'un controle segmente : plus claire que sa piste dans
+     les deux themes. Peinte de `--surface-1`, elle se lirait en sombre comme un
+     trou dans la piste. */
+  --choix-actif: #ffffff;
+
+  --radius: 16px;        /* cartes, fenetres, tuiles */
   --radius-sm: 9px;      /* boutons, champs, controles */
   --radius-xs: 6px;      /* badges, petites pastilles carrees */
   --radius-pill: 999px;  /* pilules : onglets, jauges, etiquettes rondes */
@@ -171,7 +177,7 @@
   --ombre-flottante: 0 8px 24px rgba(13, 17, 23, .10);
   --ombre-fenetre: 0 20px 50px rgba(13, 17, 23, .16);
   --ombre-ovale: 0 -14px 34px rgba(13, 17, 23, .10);
-  --fw-chiffre: 650;
+  --fw-chiffre: 600;
   /*    La police du systeme d'abord, Inter ensuite. Inter est excellente, et elle
    est aussi la police par defaut de tous les gabarits web : c'est le premier
    signal qui fait dire d'une application qu'elle sort d'un modele. Avec
@@ -181,6 +187,10 @@
    web. Inter reste en repli pour les systemes sans police d'interface.*/
   --font: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI",
           Roboto, "Inter", ui-sans-serif, sans-serif;
+  /* Les titres et `.hero-value`, rien d'autre. Le repli est la pile du systeme, la meme
+     que le texte courant : pendant le chargement, et sur un navigateur qui
+     refuse la police, un titre reste un titre -- il ne clignote pas d'une
+     serif a une autre. */
   --font-titre: 'Manrope', var(--font);
   --font-nb: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
@@ -192,45 +202,47 @@
   --font-xl: 20px;
   --font-2xl: 26px;
   --font-hero: 34px;
+  --font-montant-tel: 48px;
+  --font-montant: 66px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-1: #101114;
-  --surface-2: #181a1f;
-  --page: #08090b;
-  --sidebar: #050506;
-  --sidebar-ink: #f2f3f5;
-  --sidebar-muted: #9a9ca3;
-  --sidebar-faible: #7d8089;
+  --surface-1: #131316;
+  --surface-2: #1d1d21;
+  --page: #0a0a0c;
+  --sidebar: #0a0a0c;
+  --sidebar-ink: #f4f4f6;
+  --sidebar-muted: #b4b5bd;
+  --sidebar-faible: #92949e;
   --sidebar-hover: rgba(255, 255, 255, .05);
-  --sidebar-active: rgba(255, 255, 255, .08);
-  --sidebar-border: rgba(255, 255, 255, .07);
-  --text-primary: #f2f3f5;
-  --text-secondary: #9a9ca3;
+  --sidebar-active: rgba(255, 255, 255, .06);
+  --sidebar-border: rgba(255, 255, 255, .06);
+  --text-primary: #f4f4f6;
+  --text-secondary: #b4b5bd;
   /* Meme regle qu'en clair : un gris comme #6a6c74 ne rend que 3,61:1 sur une
      carte et 3,32 sur `--surface-2`, aux tailles ou les caracteres sont les plus
-     fins. #83858e rend 5,13, 5,42 et 4,73, et reste sous `--text-secondary`
-     (6,88) : la hierarchie des trois gris tient. */
-  --muted: #83858e;
-  --grid: #1e2025;
+     fins. #92949e rend 6,14, 5,56 et 6,55, et reste sous `--text-secondary`
+     (9,08) : la hierarchie des trois gris tient. */
+  --muted: #92949e;
+  --grid: #232327;
   --axis: #2c2f36;
-  --border: rgba(255, 255, 255, .045);
-  --border-strong: rgba(255, 255, 255, .11);
+  --border: #222226;
+  --border-strong: #37373d;
 
-  --accent: #9a72e8;
+  --accent: #a787ed;
 
-  --series-1:  #65a7f2;   /* liquidites, monetaire      -- azur */
-  --series-2:  #35c5be;   /* actions, actifs de marche  -- turquoise */
-  --series-3:  #e06da4;   /* non cote                   -- rose */
-  --series-4:  #ca85cb;   /* immobilier, immobilier cote -- mauve */
-  --series-5:  #46b1e3;   /* crypto                     -- bleu ciel */
-  --series-6:  #b2b867;   /* metaux precieux            -- or olive */
-  --series-7:  #3fbbd0;   /* obligations                -- cyan */
-  --series-8:  #8ebe77;   /* multi-actifs               -- vert */
-  --series-9:  #8d9be2;   /* biens de valeur */
-  --series-10: #6b8ca8;
-  --series-11: #8fbf5a;
+  --series-1:  #6da1dc;   /* liquidites, monetaire      -- azur */
+  --series-2:  #56bab4;   /* actions, actifs de marche  -- turquoise */
+  --series-3:  #cd729c;   /* non cote                   -- rose */
+  --series-4:  #bc85bd;   /* immobilier, immobilier cote -- mauve */
+  --series-5:  #5aa9d0;   /* crypto                     -- bleu ciel */
+  --series-6:  #abb172;   /* metaux precieux            -- or olive */
+  --series-7:  #59b1c2;   /* obligations                -- cyan */
+  --series-8:  #8fb57d;   /* multi-actifs               -- vert */
+  --series-9:  #8b96cf;   /* biens de valeur */
+  --series-10: #6b859b;
+  --series-11: #8fb668;
   --series-12: #9c9aa6;   /* et la teinte des classes sans attribution */
   --series-13: #847a6b;   /* creances : neutre chaud, plus sombre que la douzieme */
 
@@ -241,10 +253,11 @@
   --serious: #e08048;
   --critical: #e0574f;
 
-  --shadow: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, .045);
   --ombre-flottante: 0 8px 24px rgba(0, 0, 0, .45);
   --ombre-fenetre: 0 24px 60px rgba(0, 0, 0, .5);
   --ombre-ovale: 0 -14px 34px rgba(0, 0, 0, .3);
+  --choix-actif: #303036;
 }
 
 /* ---------------------------------------------------------------
@@ -478,7 +491,7 @@ input, textarea,
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-text strong { font-size: var(--font-lg); letter-spacing: -.01em; }
 .brand-text span { font-size: var(--font-sm); color: var(--sidebar-faible); }
-.brand-sous b { font-weight: 600; color: var(--accent); }
+.brand-sous b { font-weight: 500; color: inherit; }
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-tete { display: none; }
@@ -502,14 +515,11 @@ input, textarea,
 @media (hover: hover) { .nav a:hover { background: var(--sidebar-hover); color: var(--sidebar-ink); } }
 .nav a.active { background: var(--sidebar-active); color: var(--sidebar-ink); font-weight: 600; }
 @media (hover: hover) { .nav a.active:hover { background: var(--sidebar-active); } }
-.nav a.active::before {
-  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2.5px;
-  border-radius: 0 2px 2px 0; background: var(--accent);
-}
+.nav a.active svg.ic { color: var(--accent); opacity: 1; }
 
 .nav-groupe {
   margin: 14px 0 4px; padding: 0 11px;
-  font-size: var(--font-xs); font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+  font-size: var(--font-sm); font-weight: 500;
   color: var(--sidebar-faible);
 }
 .nav-groupe:first-child { margin-top: 2px; }
@@ -528,11 +538,8 @@ input, textarea,
    l'attribut, et l'etiquette resterait visible hors demonstration. */
 .etiquette-demo {
   display: inline-block; flex: none; align-self: center;
-  padding: 2px 7px; border-radius: var(--radius-pill);
-  font-size: var(--font-xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  font-size: var(--font-sm); font-weight: 500;
   color: var(--sidebar-faible);
-  border: 1px solid var(--sidebar-border);
-  background: none;
   white-space: nowrap;
 }
 .etiquette-demo[hidden] { display: none; }
@@ -556,21 +563,21 @@ input, textarea,
 
 .sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 18px; }
 .sb-net {
-  background: var(--sidebar-hover); border: 1px solid var(--sidebar-border);
-  border-radius: var(--radius-sm); padding: 11px 12px; display: flex; flex-direction: column; gap: 2px;
+  border-top: 1px solid var(--sidebar-border);
+  padding: 14px 11px 0; display: flex; flex-direction: column; gap: 2px;
 }
 /* Aucune garde contre le surlignage propre a ce bloc : la regle de `body` la
    couvre, et une selection tiree depuis ailleurs ne peut commencer nulle part.
    L'aplat violet qui peut s'y montrer n'est pas une selection mais le lavis
    d'une valeur mise a jour, eteint au repos ; un test le tient. */
 
-.sb-label { font-size: var(--font-xs); color: var(--sidebar-faible); text-transform: uppercase; letter-spacing: .06em; }
-.sb-net strong { font-size: var(--font-xl); font-weight: 700; letter-spacing: -.03em; color: var(--sidebar-ink); }
+.sb-label { font-size: var(--font-sm); font-weight: 500; color: var(--sidebar-faible); }
+.sb-net strong { font-size: var(--font-xl); font-weight: var(--fw-chiffre); letter-spacing: -.03em; color: var(--sidebar-ink); }
 .sb-delta { font-size: var(--font-sm); color: #7d8896; }
 .sb-delta.up { color: var(--good-text); }
 .sb-delta.down { color: var(--critical); }
-.saved { font-size: var(--font-xs); color: var(--sidebar-muted); text-align: center; transition: color .2s; }
-.compte-liens { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: var(--font-xs); }
+.saved { font-size: var(--font-xs); color: var(--sidebar-muted); padding-left: 11px; transition: color .2s; }
+.compte-liens { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--font-xs); }
 .compte-liens a { color: var(--sidebar-faible); }
 /* Une valeur qu'on lit et qu'on ne modifie pas. Un champ desactive dirait
    "modifiable, mais pas maintenant" ; celle-ci n'est simplement pas a saisir.
@@ -612,8 +619,7 @@ input, textarea,
 }
 .apercu-verrou.principal .silhouette { color: color-mix(in oklab, var(--text-primary) 28%, var(--border-strong)); }
 
-.familles-titre { margin: 18px 0 8px; font-size: var(--font-xs); font-weight: 600;
-                  letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.familles-titre { margin: 18px 0 8px; font-size: var(--font-sm); font-weight: 500; color: var(--muted); }
 .familles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .famille { display: flex; align-items: center; justify-content: space-between; gap: 8px;
            min-width: 0; min-height: 46px; padding: 9px 12px; border-radius: var(--radius-sm); cursor: pointer;
@@ -865,7 +871,7 @@ body.discret .acct-val {
 
    En dessous, `margin: 0 auto` ne fait rien ; au-dela, il centre. */
 .view {
-  padding: 22px 30px 64px; display: flex; flex-direction: column; gap: 18px;
+  padding: 22px 30px 64px; display: flex; flex-direction: column; gap: var(--ecart-vue);
   max-width: 1100px; margin: 0 auto; width: 100%;
 }
 
@@ -881,14 +887,14 @@ body.discret .acct-val {
    deux, ou aucun : une marque qui change de police d'un ecran a l'autre n'en
    est plus une.
 
-   Rien d'autre. Aucun de ces elements ne porte de montant -- verifie : les
-   seules valeurs interpolees dans un titre sont un millesime ("Objectif a
-   fin 2026") et un rang ("Allocation 2"), qui ne s'alignent en colonne
-   nulle part. Le jour ou un titre afficherait un total, il faudrait le
-   sortir d'ici ou verifier que Manrope porte bien `tnum`. */
+   Et le grand montant d'une page, `.hero-value` : il se lit seul, comme un
+   titre. Il change de chiffres en defilant, donc ils doivent avoir la meme
+   largeur ; Manrope porte `tnum`, et les dix chiffres mesurent pareil. Tous
+   les autres montants gardent la police du systeme : ils vivent en colonnes. */
 h1, h2, h3,
 .lancement-marque span,
-.brand-text strong {
+.brand-text strong,
+.hero-value {
   font-family: var(--font-titre);
 }
 
@@ -1106,14 +1112,14 @@ table .field :is(input, select) { max-width: none; }
    suivrait la saisie garde sa place au lieu d'etre pousse avec elle. */
 .grid > .field > label { margin-bottom: auto; }
 
+/* ---------------- Cartes ----------------
+   Un aplat, un filet, un rayon. En sombre, `--shadow` porte l'arete claire du
+   haut : c'est ainsi qu'une surface attrape la lumiere, et cela suffit a la
+   detacher sans cadre. */
 .card {
-  background:
-    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
-    linear-gradient(180deg,
-      color-mix(in oklab, var(--text-primary) 9%, var(--border)),
-      var(--border) 42%) border-box;
-  border: 1px solid transparent;
-  border-radius: var(--radius); padding: 18px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius); padding: var(--marge-carte);
   box-shadow: var(--shadow);
 }
 .card.tight { padding: 14px 16px; }
@@ -1227,8 +1233,8 @@ table .field :is(input, select) { max-width: none; }
 }
 
 .sous-titre-carte {
-  margin: 22px 0 10px; font-size: var(--font-sm); font-weight: 700;
-  text-transform: uppercase; letter-spacing: .06em; color: var(--text-secondary);
+  margin: 22px 0 10px; font-size: var(--font-md); font-weight: 600;
+  color: var(--text-secondary);
   border-top: 1px solid var(--grid); padding-top: 16px;
 }
 
@@ -1283,7 +1289,7 @@ table .field :is(input, select) { max-width: none; }
 .avert-liste li { overflow-wrap: anywhere; }
 .dest-auto { margin: 0; font-weight: 550; color: var(--text-primary); }
 
-.grid { display: grid; gap: 16px; }
+.grid { display: grid; gap: var(--ecart-vue); }
 /* Un enfant de grille refuse par defaut de descendre sous sa largeur
    min-content : une carte au contenu large (un libelle qui ne se coupe pas,
    un tableau) pousserait alors toute la page en debordement horizontal. Les
@@ -1324,11 +1330,11 @@ table .field :is(input, select) { max-width: none; }
 .budget-duo > .duo-col > * { min-width: 0; }
 @media (min-width: 1181px) {
   .grid.budget-duo { align-items: stretch; }
-  .budget-duo > .duo-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .budget-duo > .duo-col { display: flex; flex-direction: column; gap: var(--ecart-vue); min-width: 0; }
   .budget-duo:has(.card.retenir) > .duo-col > * { flex: 1 1 auto; }
   .grid.budget-duo:not(:has(.card.retenir)) { display: contents; }
   .budget-duo:not(:has(.card.retenir)) > .duo-col:first-child {
-    display: grid; gap: 16px; align-items: start;
+    display: grid; gap: var(--ecart-vue); align-items: start;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   }
   .budget-duo:not(:has(.card.retenir)) > .duo-col:last-child { display: contents; }
@@ -1337,14 +1343,13 @@ table .field :is(input, select) { max-width: none; }
 }
 @media (max-width: 1180px) {
   .grid.budget-duo { display: contents; }
-  .budget-duo > .duo-col:first-child { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  .budget-duo > .duo-col:first-child { display: grid; gap: var(--ecart-vue); grid-template-columns: minmax(0, 1fr); }
   .budget-duo > .duo-col:last-child { display: contents; }
 }
 
 .hero {
-  background: linear-gradient(180deg,
-    color-mix(in oklab, var(--surface-2) 70%, var(--surface-1)), var(--surface-1));
-  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 24px 26px;
   display: flex; flex-direction: column; gap: 16px;
 }
@@ -1356,7 +1361,7 @@ table .field :is(input, select) { max-width: none; }
    dans `.hero` : la fiche d'un compte pose le meme intitule dans un bloc sans
    `gap`, ou la marge negative ferait chevaucher l'intitule et le nom. */
 .hero-label {
-  font-size: var(--font-sm); text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary);
+  font-size: var(--font-base); font-weight: 500; color: var(--text-secondary);
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 .hero > .hero-label { margin-bottom: -10px; }
@@ -1368,12 +1373,11 @@ table .field :is(input, select) { max-width: none; }
 .btn:not(.icon) > .ic-geste:first-child { margin-right: .4em; }
 .hero-label > .hero-actes {
   margin-left: auto; display: inline-flex; gap: 8px;
-  text-transform: none; letter-spacing: normal;
 }
 
 /* La version reduite du controle segmente vit plus bas, apres `.segmented` :
    ecrite ici, avant lui et a specificite egale, elle perdrait. */
-.hero-sous { font-size: var(--font-sm); margin-top: 2px; text-transform: none; letter-spacing: 0; }
+.hero-sous { font-size: var(--font-sm); margin-top: 2px; }
 
 .bien { padding: 12px 0; border-bottom: 1px solid var(--grid); }
 .bien:last-child { border-bottom: none; }
@@ -1409,7 +1413,10 @@ table .field :is(input, select) { max-width: none; }
 @media (hover: hover) { .val-masquable:hover { opacity: .72; } }
 .val-masquable:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 
-.hero-value { font-size: clamp(38px, 5vw, 54px); font-weight: 600; letter-spacing: -.035em; line-height: 1; margin: 8px 0 0; }
+.hero-value {
+  font-size: clamp(38px, 5vw, 54px); font-weight: 500; line-height: 1; margin: 8px 0 0;
+  letter-spacing: -.038em; word-spacing: .07em;
+}
 .hero-defile { font-variant-numeric: tabular-nums; }
 .hero-barre {
   display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden;
@@ -1490,14 +1497,14 @@ table .field :is(input, select) { max-width: none; }
    tout ce qui suit le montant, et un pourcentage gris a cote d'un montant vert
    dirait deux choses differentes du meme mouvement. En heritant du `b`, il
    prend la couleur de hausse, de baisse ou de neutre sans qu'on la repete.
-   Le rang ensuite : l'oeil doit prendre le montant en premier. Un point plus
-   petit, un demi-cran de graisse en moins et un voile d'opacite suffisent a le
-   mettre second sans le rendre secondaire.
+   Le rang ensuite : l'oeil doit prendre le montant en premier. Une graisse en
+   moins suffit a le mettre second. Pas de voile d'opacite : le vert d'une
+   hausse tomberait sous 4,5:1 en theme clair.
 
    Le selecteur passe par `b` pour battre `.hero-delta span`, qui est plus
    specifique que la classe seule. */
-.hero-delta b .hero-pct { font-size: var(--font-md); font-weight: 550; color: inherit;
-                          opacity: .82; margin-left: 7px; letter-spacing: 0; }
+.hero-delta b .hero-pct { font-size: inherit; font-weight: 500; color: inherit;
+                          margin-left: 7px; letter-spacing: 0; }
 
 .up { color: var(--good-text); }
 .down { color: var(--critical); }
@@ -1522,13 +1529,8 @@ table .field :is(input, select) { max-width: none; }
   position: relative; overflow: hidden;
   transition: border-color .15s ease, transform .15s ease, background .15s ease;
 }
-.tile::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
-  background: var(--tile-color, var(--series-1));
-  opacity: .85; transition: opacity .15s ease;
-}
 .tile .t-label {
-  font-size: var(--font-xs); font-weight: 650; letter-spacing: .07em; text-transform: uppercase;
+  font-size: var(--font-sm); font-weight: 500;
   color: var(--muted); display: flex; align-items: center;
 }
 .tile .t-value { font-size: var(--font-2xl); font-weight: var(--fw-chiffre); letter-spacing: -.02em; line-height: 1.05; }
@@ -1541,7 +1543,6 @@ table .field :is(input, select) { max-width: none; }
   background: color-mix(in oklab, var(--tile-color, var(--series-1)) 5%, var(--surface-1));
   transform: translateY(-1px);
 } }
-@media (hover: hover) { .tile-link:hover::before { opacity: 1; } }
 .tile-link:active { transform: translateY(0); }
 .tile-link:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
@@ -1572,8 +1573,7 @@ button.pf-total, button.pf-mesure { cursor: pointer; }
   gap: 10px 28px; margin-left: auto; flex: 1 1 300px; max-width: 420px;
 }
 .pf-lab {
-  font-size: var(--font-xs); font-weight: 650; letter-spacing: .07em;
-  text-transform: uppercase; color: var(--muted);
+  font-size: var(--font-sm); font-weight: 500; color: var(--muted);
 }
 .pf-val { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .pf-mesure b {

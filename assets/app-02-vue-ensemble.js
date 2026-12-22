@@ -38,7 +38,7 @@ function carteAVerifier() {
         <b class="retenir-titre">${esc(String(e.nom))}</b>
         <p class="retenir-texte">${esc(quoi(e))}</p>
         <button type="button" class="lien-vue retenir-lien" data-action="${o.action}" ${o.attrs}
-          >${o.libelle} <span aria-hidden="true">→</span></button>
+          >${o.libelle}<span class="lien-chev" aria-hidden="true">›</span></button>
       </li>`; }).join('')}
     </ul>
   </section>`;
@@ -70,9 +70,9 @@ function ligneInsight(i, p, precedent, destinationsVues) {
              est dans ce qu'il fait, pas dans ce qu'il montre. */
           ? `<button type="button" class="lien-vue retenir-lien" data-action="goto"
                 data-view="${esc(cta.vue)}" data-anchor="${esc(cta.ancre)}"
-                >${esc(trad(cta.libelle))} <span aria-hidden="true">→</span></button>`
+                >${esc(trad(cta.libelle))}<span class="lien-chev" aria-hidden="true">›</span></button>`
           : `<a class="lien-vue retenir-lien" href="#/${cta.vue}"
-             >${esc(trad(cta.libelle))} <span aria-hidden="true">→</span></a>`}
+             >${esc(trad(cta.libelle))}<span class="lien-chev" aria-hidden="true">›</span></a>`}
       </li>`;
 }
 
@@ -444,7 +444,7 @@ function carteRepartitionResume() {
     return `
   <div class="card repart repart-synthese">
     <div class="card-head"><h2>${trad('Répartition')}</h2>
-      <a class="hint lien-vue" href="#/allocation">${trad('Voir toute l’allocation')} →</a></div>
+      <a class="hint lien-vue" href="#/allocation">${trad('Voir toute l’allocation')}<span class="lien-chev" aria-hidden="true">›</span></a></div>
     ${s.tete.map(ligneClasse).join('')}
     ${!s.autres ? '' : `
     <button type="button" class="repart-ligne repart-autres" data-action="repart-autres"
@@ -497,7 +497,7 @@ function carteTitresResume() {
   return `
   <div class="card">
     <div class="card-head"><h2>${trad('Tes titres')}</h2>
-      <a class="hint lien-vue" href="#/positions">${trad('Voir les positions')} →</a></div>
+      <a class="hint lien-vue" href="#/positions">${trad('Voir les positions')}<span class="lien-chev" aria-hidden="true">›</span></a></div>
     <div class="pf-corps">
       <button type="button" class="pf-total" data-action="apercu" data-apercu="portefeuille">
         <span class="pf-lab">${trad('Valeur actuelle')}</span>
@@ -1199,7 +1199,7 @@ const carteObjectif = () => {
   <button type="button" class="card goal card-link goal-vide" data-action="apercu"
           data-apercu="objectif" title="${trad('Fixer un objectif de patrimoine')}">
     <span>${trad('Aucun objectif fixé pour {a}').replace('{a}', esc(an))}</span>
-    <span class="muted">${trad('En poser un →')}</span>
+    <span class="muted">${trad('En poser un')}<span class="lien-chev" aria-hidden="true">›</span></span>
   </button>` : '';
 
     const p = progressionObjectif(g);

@@ -276,14 +276,14 @@ suite('L’interface tient ses seuils', () => {
 
        L'orange est dans la liste parce qu'il ecrit les ecarts au budget, il n'est
        pas qu'un aplat. L'accent aussi : il ecrit l'horizon retenu de la
-       projection. */
+       projection. Le rouge et le vert ecrivent les baisses et les hausses. */
     const memoire = document.documentElement.dataset.theme;
     const fautes = [];
     try {
       for (const theme of ['light', 'dark']) {
         document.documentElement.dataset.theme = theme;
         const fonds = ['--surface-1', '--surface-2', '--page'].map(n => [n, jeton(n)]);
-        for (const encre of ['--muted', '--text-secondary', '--serious', '--accent']) {
+        for (const encre of ['--muted', '--text-secondary', '--serious', '--accent', '--critical', '--good-text']) {
           const c = jeton(encre);
           vrai(c, `${encre} doit être lisible en ${theme}`);
           for (const [nom, fond] of fonds) {
@@ -558,19 +558,20 @@ suite('L’interface tient ses seuils', () => {
   });
 
   test('les tailles viennent de l’échelle', () => {
-    /* Huit paliers, chacun un role, declares une fois. Un demi-pixel entre deux
+    /* Dix paliers, chacun un role, declares une fois. Un demi-pixel entre deux
        indices n'est pas une nuance, c'est une occasion de diverger, et chaque ecran
        finirait par avoir l'air dessine a part. Les glyphes qui servent d'icones --
        chevrons, "?", fleches de tri -- gardent leur taille optique, qui n'est pas
        de la typographie. */
     const css = (lireSource('assets/styles.css') || '').replace(/\/\*[\s\S]*?\*\//g, '');
     const jetons = ['--font-xs', '--font-sm', '--font-md', '--font-base',
-                    '--font-lg', '--font-xl', '--font-2xl', '--font-hero'];
+                    '--font-lg', '--font-xl', '--font-2xl', '--font-hero',
+                    '--font-montant-tel', '--font-montant'];
     const valeurs = jetons.map(j => {
       const m = css.match(new RegExp(j + ':\\s*([\\d.]+)px'));
       return m ? +m[1] : null;
     });
-    vrai(valeurs.every(v => v), 'les huit paliers sont déclarés : ' + valeurs.join(', '));
+    vrai(valeurs.every(v => v), 'les dix paliers sont déclarés : ' + valeurs.join(', '));
     vrai(css.indexOf('--font-xs:') < css.indexOf('@media'), 'et hors de toute requête média');
     for (let i = 1; i < valeurs.length; i++) {
       vrai(valeurs[i] > valeurs[i - 1], 'l’échelle monte d’un palier à l’autre');

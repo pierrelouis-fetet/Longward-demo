@@ -93,7 +93,7 @@ function openApercu(cle, arg) {
   $('#modalFoot').innerHTML =
     `<button class="btn ghost" data-action="modal-close">${trad('Fermer')}</button>
      ${saisissable ? `<button class="btn" data-action="apercu-enregistrer">${trad('Enregistrer')}</button>` : ''}
-     ${ailleurs ? `<button class="btn" data-action="goto" data-view="${a.vue}" data-anchor="${a.ancre}">${esc(a.cta)} →</button>` : ''}`;
+     ${ailleurs ? `<button class="btn" data-action="goto" data-view="${a.vue}" data-anchor="${a.ancre}">${esc(a.cta)}<span class="lien-chev" aria-hidden="true">›</span></button>` : ''}`;
   /* `montrerModal` et non `hidden = false` : c'est elle qui gele le fond. Sans
      elle, la page derriere resterait libre de defiler, et le `focus()`
      ci-dessous la ramenerait en haut -- un panneau fixe qui prend le focus fait

@@ -664,7 +664,8 @@ suite('La carte de répartition se lit au niveau du patrimoine', () => {
 
   test('la carte s’est resserrée, elle n’est pas devenue dense', () => {
     const css = lireSource('assets/styles.css');
-    const bloc = css.slice(css.indexOf('.repart { padding'), css.indexOf('.repart-ligne:last-child'));
+    const bloc = css.slice(css.lastIndexOf('.repart-ligne {', css.indexOf('.repart-ligne:last-child')),
+      css.indexOf('.repart-ligne:last-child'));
     vrai(/padding: 10px 0;/.test(bloc), 'la rangée rend trois pixels en haut et en bas');
     vrai(/gap: 5px;/.test(bloc), 'et un de plus entre le texte et sa barre');
     /* CE QUI NE BOUGE PAS : la police, la graisse, la hauteur de barre. Une
@@ -696,7 +697,7 @@ suite('La carte de répartition se lit au niveau du patrimoine', () => {
        se lirait comme leur suite. Son en-tete porte aussi le renvoi a la page
        qui la detaille. */
     vrai(/<h2>\$\{trad\('Répartition'\)\}<\/h2>/.test(c), 'elle se nomme');
-    vrai(/href="#\/allocation">\$\{trad\('Voir toute l’allocation'\)\} →<\/a>/.test(c), 'et mène à Allocation');
+    vrai(/href="#\/allocation">\$\{trad\('Voir toute l’allocation'\)\}<span class="lien-chev" aria-hidden="true">›<\/span><\/a>/.test(c), 'et mène à Allocation');
     vrai(!!I18N.en['Voir toute l’allocation'], 'dans les deux langues');
   });
 
@@ -1758,8 +1759,14 @@ suite('À retenir : chaque insight se lit dans le même ordre', () => {
     const css = lireSource('assets/styles.css');
     const bloc = c => css.slice(css.indexOf(`.retenir-${c} {`),
       css.indexOf('}', css.indexOf(`.retenir-${c} {`)));
+    /* Comparees et non recopiees : la graisse des montants se regle a un seul
+       endroit, et le titre doit rester en dessous quelle qu'elle soit. */
+    const graisse = c => {
+      const g = bloc(c).match(/font-weight: (\d+|var\(--fw-chiffre\))/)[1];
+      return +g || +css.match(/--fw-chiffre: (\d+)/)[1];
+    };
     vrai(/font-size: var\(--font-xl\)/.test(bloc('valeur'))
-      && /font-weight: 700/.test(bloc('valeur')),
+      && /font-weight: var\(--fw-chiffre\)/.test(bloc('valeur')) && graisse('valeur') > graisse('titre'),
       'la valeur est le plus gros et le plus gras de l’entrée');
     vrai(/var\(--text-secondary\)/.test(bloc('texte')) && !/font-size/.test(bloc('texte')),
       'le contexte garde la taille du texte courant');

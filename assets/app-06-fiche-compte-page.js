@@ -1425,7 +1425,7 @@ function viewBudget(section = 'depenses') {
           <td class="montant">${fmtEUR0(stats.average)}</td><td></td></tr></tfoot>
     </table></div>
     <p class="cats-pied"><button type="button" class="lien-vue" data-action="gerer-categories"
-      >${trad('Gérer les catégories')} →</button></p>
+      >${trad('Gérer les catégories')}<span class="lien-chev" aria-hidden="true">›</span></button></p>
   </div>`}` : ''}
 
   ${!aDesDepensesSaisies() ? '' : `

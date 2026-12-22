@@ -156,13 +156,12 @@
 
   .retour-page { display: none; }
 
-  /* Le fond et le flou n'existent que dans l'ovale. Sous l'ovale, rien.
+  /* Le fond n'existe que dans l'ovale. Sous l'ovale, rien.
 
      Rien n'est peint autour de la pilule : le contenu defile jusqu'au bord bas
      de l'ecran, zone de gestes comprise, et c'est ce qu'on veut voir. Une jupe de
      `var(--page)` peinte sous elle masquerait le contenu au lieu de le laisser
-     defiler, et une barre pleine largeur flouterait tout le bas, pas seulement
-     l'ovale.
+     defiler.
 
      Pas besoin de jupe non plus pour le cas ou le navigateur decale la fenetre
      visible -- clavier qui se referme, barre d'outils qui se replie -- et
@@ -196,18 +195,9 @@
        reserve rien. Sans plancher, la pilule y collerait au bord physique. */
     bottom: max(10px, calc(3px + var(--zone-geste) / 2));
     border-radius: var(--radius-pill);
-    background:
-      linear-gradient(to bottom,
-        rgba(255, 255, 255, .10),
-        rgba(255, 255, 255, 0) 58%),
-      color-mix(in oklab, var(--surface-1) 11%, transparent);
-    backdrop-filter: blur(18px) saturate(190%) brightness(1.06);
-    -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.06);
-    border: 1px solid color-mix(in oklab, var(--border-strong) 70%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16),
-                inset 0 -1px 0 rgba(0, 0, 0, .22),
-                0 12px 32px -10px rgba(0, 0, 0, .55),
-                0 2px 6px -2px rgba(0, 0, 0, .35);
+    background: var(--surface-1);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--ombre-flottante);
   }
   .tabbar a, .tabbar button {
     position: relative;
@@ -215,11 +205,6 @@
     min-height: 52px; padding: 7px 2px 8px;
     background: none; border: none; cursor: pointer; text-decoration: none;
     font: inherit; font-size: var(--font-xs); font-weight: 550; letter-spacing: .01em;
-    text-shadow: 0 1px 2px color-mix(in oklab, var(--page) 78%, transparent),
-                 0 0 7px color-mix(in oklab, var(--page) 55%, transparent);
-    /* L'encre discrete des annotations est trop faible ici : a 10,5 px, une
-       destination doit se lire, pas se deviner. Mesure 3,2 contre le fond
-       avec `--muted`, 6,4 avec celle-ci. */
     color: var(--text-secondary);
     transition: color .14s;
   }
@@ -516,7 +501,7 @@ tbody tr { transition: background .12s ease; }
   backdrop-filter: blur(6px);
 }
 .chart-tip .tt-head {
-  font-size: var(--font-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  font-size: var(--font-sm); font-weight: 500;
   color: var(--muted); margin-bottom: 6px;
 }
 
@@ -702,7 +687,7 @@ details[open]::details-content { block-size: auto; }
 }
 
 .sous-onglets .pastille-onglet {
-  display: inline-block; width: 6px; height: 6px; border-radius: var(--radius-pill);
+  display: inline-block; width: 5px; height: 5px; border-radius: var(--radius-pill);
   margin-left: 6px; vertical-align: 2px;
   background: var(--warning);
 }
@@ -790,6 +775,8 @@ details[open]::details-content { block-size: auto; }
 .fiche-actes.apres-champs {
   margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid);
 }
+.plc-ligne:has(+ .fiche-actes.apres-champs) { border-bottom: none; }
+.retour-page { align-self: flex-start; }
 @media (min-width: 768px) {
   .fiche-actes {
     grid-template-columns: repeat(2, minmax(0, 14em));
@@ -800,16 +787,13 @@ details[open]::details-content { block-size: auto; }
 }
 
 .cpt-section {
-  font-size: var(--font-sm); font-weight: 700; text-transform: uppercase;
-  letter-spacing: .06em; color: var(--text-secondary);
+  font-size: var(--font-base); font-weight: 600; color: var(--text-secondary);
   margin: 26px 0 10px; display: flex; align-items: baseline; gap: 8px;
   flex-wrap: wrap;
 }
 .cpt-section:first-child { margin-top: 4px; }
 .cpt-section .sub {
-  font-size: var(--font-xs); font-weight: 500; text-transform: none;
-  letter-spacing: 0; color: var(--text-secondary);
-  opacity: .8;
+  font-size: var(--font-sm); font-weight: 400; color: var(--muted);
 }
 
 /* --- l'ecran des anciens comptes ---------------------------------------

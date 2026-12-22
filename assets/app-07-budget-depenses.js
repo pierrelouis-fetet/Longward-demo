@@ -209,7 +209,7 @@ function viewData() {
         <div class="frise-quoi"><b>${esc(majuscule(trad(b.reason)))}</b>
           <span class="sub">${pluriel(((b.data && b.data.positions) || []).length, 'position', 'positions')} · ${
             (JSON.stringify(b.data || {}).length / 1024).toFixed(0)} Ko · ${fmtWhen(b.at)}</span></div>
-        <button class="btn sm ghost" data-action="restore-backup" data-i="${i}">${trad('Restaurer')} →</button>
+        <button class="btn sm ghost" data-action="restore-backup" data-i="${i}">${trad('Restaurer')}</button>
       </li>`;
   const recentes = backups.slice(0, 3), anciennes = backups.slice(3);
 

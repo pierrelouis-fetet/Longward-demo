@@ -9,7 +9,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   width: 15px; height: 15px; padding: 0; margin-left: 5px;
   border-radius: var(--radius-pill); border: 1px solid var(--border);
-  background: var(--surface-2); color: var(--muted);
+  background: none; color: var(--muted);
   font: inherit; font-size: 10px; font-weight: 700; line-height: 1;
   cursor: help; vertical-align: middle; flex-shrink: 0;
   position: relative;
@@ -92,7 +92,7 @@
 .jour-eur { font-size: clamp(30px, 6vw, 44px); font-weight: 720; letter-spacing: -.02em; }
 .jour-pct { font-size: var(--font-lg); font-weight: 650; }
 .jour-note { font-size: var(--font-sm); color: var(--text-secondary); flex-basis: 100%; }
-.jour-total.up .jour-eur, .jour-total.up .jour-pct { color: var(--good); }
+.jour-total.up .jour-eur, .jour-total.up .jour-pct { color: var(--good-text); }
 .jour-total.down .jour-eur, .jour-total.down .jour-pct { color: var(--critical); }
 
 /* Bandeau de reperes, defilement libre.
@@ -204,7 +204,7 @@
   fill: none; stroke: currentColor; stroke-width: 1.9;
   stroke-linecap: round; stroke-linejoin: round;
 }
-.rp-seance.open  { color: var(--good); }
+.rp-seance.open  { color: var(--good-text); }
 .rp-seance.pre,
 .rp-seance.post  { color: var(--warning); }
 .rp-seance.close { color: var(--muted); fill: currentColor; stroke: none; }
@@ -223,8 +223,7 @@
   transition: border-color .12s;
 }
 @media (hover: hover) { .repere:hover { border-color: var(--accent); } }
-.rp-nom { font-size: var(--font-xs); font-weight: 700; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.rp-nom { font-size: var(--font-sm); font-weight: 500; color: var(--muted); white-space: nowrap; }
 .rp-prix { font-size: var(--font-base); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rp-unite { font-size: var(--font-xs); font-weight: 500; color: var(--text-secondary); margin-left: 2px; }
 .rp-var { font-size: var(--font-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -274,7 +273,7 @@
 .jm-pct { font-size: var(--font-sm); font-weight: 500; }
 /* Les memes teintes que partout : `cls()` pose up / down / flat, et le neutre
    reste neutre plutot que de choisir un camp. */
-.jm-eur.up, .jm-pct.up { color: var(--good); }
+.jm-eur.up, .jm-pct.up { color: var(--good-text); }
 .jm-eur.down, .jm-pct.down { color: var(--critical); }
 .jm-eur.flat, .jm-pct.flat { color: var(--text-secondary); }
 .jm-poids { display: none; text-align: right; font-variant-numeric: tabular-nums; }
@@ -356,7 +355,7 @@
   display: block; max-width: 100%;
 }
 .jour-ligne.entete {
-  font-size: var(--font-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  font-size: var(--font-sm); font-weight: 500;
   color: var(--muted); padding-bottom: 4px;
 }
 /* Les intitules s'alignent sur leurs chiffres, a droite. Deux regles, parce
@@ -454,13 +453,13 @@
 .prix-cell .dev.etr { color: var(--series-4); font-weight: 700; }
 
 th .u {
-  font-size: var(--font-xs); font-weight: 600; opacity: .55;
-  margin-left: 3px; text-transform: none;
+  font-size: var(--font-xs); font-weight: 400;
+  margin-left: 3px;
 }
 
 .badge {
   flex-shrink: 0; align-self: center;
-  width: 6px; height: 6px; border-radius: var(--radius-pill); margin-left: -4px;
+  width: 5px; height: 5px; border-radius: var(--radius-pill); margin-left: -4px;
   background: var(--warning); color: transparent;
   font-size: 0; line-height: 0; overflow: hidden;
   animation: pastille-rappel 2.4s ease-in-out infinite;
@@ -514,7 +513,7 @@ th .u {
 :is(.note-relance, .note:has(> .rappel-sorties)) > span:not(.rappel-sorties) {
   flex: 1 1 220px;
 }
-.rappel-sorties .btn.ghost { color: var(--text-secondary); }
+.rappel-sorties .btn.ghost { color: var(--text-secondary); border-color: transparent; background: none; font-weight: 500; }
 .rappel-sorties .btn.icon.xs { font-size: var(--font-md); padding: 3px 7px; }
 @media (hover: hover) { .rappel-sorties .btn.icon.xs:hover:not(:disabled) { color: var(--text-primary); background: var(--surface-2); } }
 
@@ -550,7 +549,7 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .btn.en-cours { animation: none; } }
 
-.surtitre { font-size: var(--font-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.surtitre { font-size: var(--font-md); font-weight: 600; color: var(--muted); }
 .controles-tete { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 1px 12px; align-items: center; }
 .controles-tete .etat-point { grid-row: 1 / span 2; margin-top: 0; }
 .controles-tete > b { font-size: var(--font-md); font-weight: 650; color: var(--text-primary); }
@@ -560,7 +559,7 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .controle-texte { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .controle-texte b, .controle-texte h2 { margin: 0; font-size: var(--font-md); font-weight: 600; color: var(--text-primary); }
 .controle-texte .sub { display: block; overflow-wrap: anywhere; }
-.controle-ic { text-align: center; font-size: var(--font-md); color: var(--warning); }
+.controle-ic { text-align: center; font-size: var(--font-md); color: var(--warning-text); }
 .controle-error .controle-ic { color: var(--critical); }
 .controle-info .controle-ic { color: var(--muted); }
 .controle .btn { flex: none; text-decoration: none; }
@@ -612,8 +611,8 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .regl-groupe { display: flex; flex-direction: column; gap: 6px; }
 .colonnes-bureau { display: contents; }
 @media (min-width: 1181px) {
-  .colonnes-bureau { display: block; columns: 2; column-gap: 18px; margin-bottom: -18px; }
-  .colonnes-bureau > * { break-inside: avoid; margin-bottom: 18px; }
+  .colonnes-bureau { display: block; columns: 2; column-gap: var(--ecart-vue); margin-bottom: calc(-1 * var(--ecart-vue)); }
+  .colonnes-bureau > * { break-inside: avoid; margin-bottom: var(--ecart-vue); }
   .colonnes-bureau > .regl-notifs { break-before: column; }
 }
 .regl-groupe > .surtitre, .regl-tete { padding: 0 4px; }
@@ -665,26 +664,17 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .choix-coche { flex: none; width: 22px; text-align: center; color: var(--accent); font-weight: 700; visibility: hidden; }
 .choix-ligne.on .choix-coche { visibility: visible; }
 .card.retenir { position: relative; overflow: hidden; }
-.card.retenir::before {
-  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
-  background: linear-gradient(to bottom,
-    var(--accent), color-mix(in oklab, var(--accent) 35%, transparent));
-}
 
 .card.retenir .card-head h2 {
   font-size: var(--font-base); font-weight: 600; color: var(--text-secondary);
 }
 .card.retenir .card-head { margin-bottom: 10px; }
-.card.retenir { padding-block: 13px; }
+.card.retenir { padding-block: 16px; }
 
 .retenir-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
-.retenir-item { position: relative; padding-left: 16px; }
+.retenir-item { position: relative; }
 .retenir-item + .retenir-item {
   border-top: 1px solid var(--grid); margin-top: 9px; padding-top: 9px;
-}
-.retenir-item::before {
-  content: ''; position: absolute; left: 0; top: .52em; width: 6px; height: 6px;
-  border-radius: 50%; background: var(--accent);
 }
 .retenir-cadre { container: retenir / inline-size; }
 @container retenir (min-width: 720px) {
@@ -698,37 +688,36 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
    quoi : sur une carte qui porte trois remarques sans rapport entre elles, l'oeil
    a besoin d'un mot pour savoir s'il lit une histoire de depenses ou de dette.
 
-   En majuscules espacees et dans l'encre secondaire, comme les intitules de
-   colonnes : c'est le seul registre de l'application qui annonce sans se lire
-   comme un titre. Aucune couleur d'accent, aucune pastille -- elle classe, elle
-   n'alerte pas, et une etiquette coloree sur trois entrees rendrait la carte
-   bariolee pour ne rien ajouter.
+   Petite et dans l'encre secondaire, comme les intitules de colonnes : c'est le
+   registre de l'application qui annonce sans se lire comme un titre. Aucune
+   couleur d'accent, aucune pastille -- elle classe, elle n'alerte pas, et une
+   etiquette coloree sur trois entrees rendrait la carte bariolee pour ne rien
+   ajouter.
 
    Le contraste passe par `--text-secondary` et non `--muted` : a cette taille,
    c'est la limite sous laquelle le texte cesse d'etre lisible sur une carte.
    Et la taille vient de l'echelle, comme les autres intitules du meme registre :
    une valeur ecrite en pixels ici aurait cree un onzieme palier pour elle seule. */
 .retenir-oeil {
-  display: block; font-size: var(--font-xs); font-weight: 650; letter-spacing: .06em;
-  text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0;
+  display: block; font-size: var(--font-sm); font-weight: 500;
+  color: var(--text-secondary); margin-bottom: 0;
 }
-.retenir-titre { display: block; font-size: var(--font-base); font-weight: 600; letter-spacing: -.01em; }
+.retenir-titre { display: block; font-size: var(--font-base); font-weight: 550; letter-spacing: -.01em; }
 /* LE CHIFFRE QU'ON VIENT CHERCHER SE LIT SEUL.
 
    Noye dans une phrase, un montant obligerait a la lire en entier pour le
    trouver. Pose devant, en gras et d'un cran plus grand, il se prend d'un coup
    d'oeil et la phrase ne sert plus qu'a le situer dans le temps.
 
-   Il ne prend pas la couleur de l'accent : celle-ci appartient deja au filet,
-   aux puces et au chevron, et un quatrieme violet dans la meme carte la
-   viderait de sa force. Un chiffre en encre pleine se voit bien assez.
+   Il ne prend pas la couleur de l'accent, qui dit ce qui est actif ou se regle.
+   Un chiffre en encre pleine se voit bien assez.
 
    `tabular-nums` parce que deux entrees voisines portant des montants doivent
    aligner leurs chiffres ; `nowrap` parce qu'un montant par mois se coupe apres
    le signe monetaire si on le laisse faire, et une unite orpheline sur la ligne
    suivante se lit comme une faute. */
 .retenir-valeur {
-  margin: 1px 0 0; font-size: var(--font-xl); font-weight: 700; line-height: 1.15;
+  margin: 1px 0 0; font-size: var(--font-xl); font-weight: var(--fw-chiffre); line-height: 1.15;
   letter-spacing: -.02em; color: var(--text-primary);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
@@ -749,7 +738,7 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .retenir-second {
   margin: 1px 0 0; color: var(--muted); font-size: var(--font-sm); max-width: 62ch;
 }
-.retenir-lien { display: inline-block; margin-top: 6px; font-size: var(--font-sm); font-weight: 600; }
+.retenir-lien { display: inline-block; margin-top: 6px; font-size: var(--font-sm); }
 
 /* Deux commandes dans un en-tete de carte. Sans ce groupe, le `space-between`
    de `.card-head` traite chaque bouton comme un element a part et les eloigne
@@ -771,15 +760,14 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .retenir-pastille {
   display: inline-flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; flex: none; border-radius: 50%;
-  background: color-mix(in oklab, var(--accent) 14%, transparent);
   transition: background .15s ease;
 }
 @media (hover: hover) {
-  .retenir-bascule:hover .retenir-pastille { background: color-mix(in oklab, var(--accent) 24%, transparent); }
+  .retenir-bascule:hover .retenir-pastille { background: var(--surface-2); }
 }
 .retenir-chevron {
   width: 16px; height: 16px; flex: none;
-  fill: none; stroke: var(--accent); stroke-width: 2.1;
+  fill: none; stroke: var(--muted); stroke-width: 2.1;
   stroke-linecap: round; stroke-linejoin: round;
   transition: transform .24s cubic-bezier(.16, 1, .3, 1);
 }
@@ -990,8 +978,12 @@ td .empty, th .empty { background: none; border: none; }
    le libelle et un sous le montant, avec un trou au milieu -- le trait cesserait
    de se lire comme la barre d'une addition. L'ecart vit donc dans le remplissage
    du libelle : meme respiration entre les deux colonnes, et un filet continu.
-   L'ecart entre les LIGNES, lui, ne change pas. */
+   L'ecart entre les LIGNES, lui, ne change pas. Et les deux cellules prennent
+   la meme hauteur : alignees sur leur ligne de base, la plus grande monterait
+   plus haut que l'autre, et le filet ferait une marche. */
 .kv-accumul { column-gap: 0; }
+.kv-accumul .cle { align-self: stretch; }
+.kv-accumul dt.cle { display: flex; align-items: center; }
 .kv-accumul dt { padding-right: 14px; }
 /* Trois niveaux, et ils se lisent comme une addition posee.
 
@@ -1029,7 +1021,7 @@ td .empty, th .empty { background: none; border: none; }
   font: inherit; font-size: var(--font-sm); font-weight: 550; border: none; background: transparent; color: var(--text-secondary);
   padding: 7px 12px; border-radius: var(--radius-xs); cursor: pointer;
 }
-.segmented button.on { background: var(--surface-1); color: var(--text-primary); box-shadow: var(--shadow); }
+.segmented button.on { background: var(--choix-actif); color: var(--text-primary); box-shadow: var(--shadow); }
 
 /* --- la seconde famille : les filtres de vue ---------------------------
    Deux natures de controle segmente vivent dans cette application, et elles ne
@@ -1057,7 +1049,7 @@ td .empty, th .empty { background: none; border: none; }
    boutons-icones et les pastilles d'aide : quatre pixels tout autour, poses en
    absolu, qui n'occupent aucune place et ne peignent rien. Trente-trois pixels
    sous le pouce pour vingt-cinq a l'oeil. */
-.seg-mini { padding: 2px; }
+.seg-mini { padding: 2px; border-color: transparent; }
 .seg-mini button {
   font-size: var(--font-sm); letter-spacing: .01em; padding: 5px 12px;
   border-radius: var(--radius-xs); position: relative;
@@ -1189,7 +1181,7 @@ body.haut-cache .sous-onglets::before { content: ''; }
 .sous-onglets .segmented:has(> :nth-child(4):last-child) { --n: 4; }
 .sous-onglets .segmented::before {
   content: ''; position: absolute; z-index: 0;
-  bottom: 0; left: 0; height: 3px;
+  bottom: 0; left: 0; height: 2px;
   width: calc((100% + var(--ecart-onglets)) / var(--n, 2) - var(--ecart-onglets));
   background: var(--accent);
   transform: translateX(calc(var(--onglet, 0) * (100% + var(--ecart-onglets))));
@@ -1360,21 +1352,6 @@ body.haut-cache .sous-onglets::before { content: ''; }
        Un grand ecran ne montre jamais le cas : la barre y fait toute la hauteur et
        n'a rien a decouper. */
     overflow: visible;
-    /* Le fond est celui de la page, et rien d'autre.
-
-       `var(--sidebar)`, #050506 contre #08090b pour la page, ferait trois
-       valeurs de rouge d'ecart, assez pour dessiner une bande noire en haut de
-       l'ecran sans qu'aucune bordure ne le demande. Rien du tout ne suffirait
-       pas non plus : la barre se retire au defilement, mais au premier geste vers
-       le haut elle revient en pleine page et y reste tant qu'on remonte, et les
-       lignes d'une carte traverseraient alors le titre et les deux icones, sur
-       toute la remontee.
-
-       La couleur de la page, opaque, tient les deux : en haut de page elle se
-       confond avec ce qui l'entoure, aucune bande ; en cours de remontee, les
-       cartes passent dessous et non a travers. Pas de bordure, pas de verre : le
-       bas de l'ecran en porte, mais le haut n'a pas a se detacher, seulement a
-       masquer. */
     background: var(--page);
     border-right: none; border-bottom: none;
     /* Le mouvement du retour ne se declare pas ici : la regle de bascule de theme
@@ -1489,9 +1466,10 @@ body.haut-cache .sous-onglets::before { content: ''; }
   }
   .brand-text .etiquette-tel:not([hidden]) {
     display: inline-block; align-self: flex-start; margin-top: 2px;
-    padding: 0 6px; font-size: var(--font-xs); line-height: 15px;
+    font-size: var(--font-sm); line-height: 15px;
   }
-  .view { padding: 14px 16px 48px; gap: 14px; }
+  :root { --ecart-vue: 14px; --marge-carte: 18px; }
+  .view { padding: 14px 16px 48px; }
   .sous-onglets { padding: 0 0 6px; }
   .g-2, .g-3, .g-4 { grid-template-columns: minmax(0, 1fr); }
   .grid.g-2[data-paire] { display: contents; }
@@ -1554,7 +1532,7 @@ body.haut-cache .sous-onglets::before { content: ''; }
   .topbar-actions { width: 100%; flex-wrap: wrap; }
   .topbar h1 { font-size: var(--font-xl); }
   .hero-value { font-size: var(--font-hero); }
-  .card, .hero { padding: 15px; }
+  .hero { padding: 18px; }
 
   .sous-onglets .segmented button { min-height: 34px; padding: 0 10px; font-size: var(--font-sm); }
 
@@ -1830,41 +1808,27 @@ body.haut-cache .sous-onglets::before { content: ''; }
   font-size: var(--font-xs);
 }
 body[data-vue="overview"] #view > .hero {
-  background: radial-gradient(ellipse at 85% 15%,
-    color-mix(in oklab, var(--accent) 10%, transparent), transparent 62%), var(--surface-1);
-  border-color: color-mix(in oklab, var(--accent) 20%, var(--border));
   gap: 18px;
-  padding: clamp(18px, 3vw, 32px);
+  padding: clamp(18px, 3vw, 30px);
 }
-body[data-vue="overview"] #view > .hero .hero-label {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: var(--font-base);
-  font-weight: 600;
-}
+/* Le patrimoine, a sa taille propre : elle suit la fenetre entre les deux
+   paliers, et redescend sur les telephones les plus etroits. `break-word` et
+   non `anywhere` : il laisse au montant sa largeur entiere dans le calcul de la
+   colonne, et c'est la courbe qui cede la place au-dela du million. */
 body[data-vue="overview"] #view > .hero .hero-value {
-  font-size: clamp(var(--font-hero), 11vw, calc(var(--font-hero) * 1.75));
+  font-size: clamp(var(--font-montant-tel), 5.4vw, var(--font-montant));
   margin-top: 3px;
-  overflow-wrap: anywhere;
-}
-body[data-vue="overview"] #view > .hero .hero-label .segmented button.on {
-  background: color-mix(in oklab, var(--accent) 20%, var(--surface-2));
+  overflow-wrap: break-word;
 }
 body[data-vue="overview"] #view > .hero .hero-deltas { margin-top: 12px; }
 body[data-vue="overview"] #view > .hero .hero-delta { gap: 5px; }
 body[data-vue="overview"] #view > .hero .hero-delta b {
   align-self: flex-start;
-  border-radius: var(--radius-pill);
-  padding: 4px 8px;
-  background: color-mix(in oklab, currentColor 11%, transparent);
+  font-size: var(--font-lg);
 }
 body[data-vue="overview"] #view > .hero .hero-barre { height: 4px; }
 body[data-vue="overview"] #view > .hero .hero-haut:not(:has(.hero-graphique)) {
   grid-template-columns: minmax(0, 1fr);
-}
-:where(body[data-vue="overview"] #view) .card:where(:not(.card-cliquable):not(.card-link):not(.apercu-verrou)) {
-  background: var(--surface-1);
-  border-color: color-mix(in oklab, var(--border) 66%, transparent);
 }
 @media (max-width: 700px) {
   body[data-vue="overview"] #view > .hero .hero-haut {
@@ -1873,44 +1837,6 @@ body[data-vue="overview"] #view > .hero .hero-haut:not(:has(.hero-graphique)) {
   }
 }
 
-body[data-vue="overview"]:has(#view > .hero) {
-  --page: #f6f7fb;
-  --text-primary: #191932;
-  --muted: #60647b;
-  --border: #e3e4ee;
-  --teinte-apercu: color-mix(in oklab, var(--accent) 11%, var(--surface-1));
-  background-color: var(--page);
-  color: var(--text-primary);
-}
-:root[data-theme="dark"] body[data-vue="overview"]:has(#view > .hero) {
-  --page: inherit;
-  --surface-1: #101010;
-  --surface-2: #1c1c1c;
-  --text-primary: #f7f7f7;
-  --text-secondary: #bcbcbc;
-  --muted: #ababab;
-  --border: #2b2b2b;
-  --teinte-apercu: var(--surface-1);
-  --accent: #b39aff;
-}
-:root[data-theme="dark"] body[data-vue="overview"] #heroSpark polygon {
-  fill: none;
-}
-:root[data-theme="dark"] body[data-vue="overview"] #heroSpark path[stroke-dasharray] {
-  stroke: var(--muted);
-}
-:root[data-theme="dark"] body[data-vue="overview"]:has(#view > .hero) .tabbar {
-  background: var(--surface-1);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-:root[data-theme="dark"] body[data-vue="overview"] #view > .hero .hero-label .segmented button.on,
-:root[data-theme="dark"] body[data-vue="overview"] #view > .hero + .retenir .retenir-pastille {
-  background: var(--border);
-}
-body[data-vue="overview"]:has(#view > .hero) .nav a.active {
-  background: var(--teinte-apercu); color: var(--accent); border-radius: var(--radius);
-}
 #view .sous-onglets .segmented {
   background: transparent; border: 0; border-bottom: 1px solid var(--border);
   border-radius: 0; padding: 0; --ecart-onglets: clamp(4px, 2vw, 24px); gap: var(--ecart-onglets);
@@ -1919,50 +1845,39 @@ body[data-vue="overview"]:has(#view > .hero) .nav a.active {
   background: transparent; border: 0; border-radius: 0; box-shadow: none;
   padding-inline: 5px; padding-bottom: 10px;
 }
-:root[data-theme="dark"] #view .sous-onglets .segmented { --accent: #b39aff; }
-#view .sous-onglets .segmented button.on {
-  color: var(--accent);
-}
-body[data-vue="overview"] #view > .hero {
-  background: radial-gradient(ellipse at 87% 20%, var(--teinte-apercu), transparent 66%), var(--surface-1);
-  border-color: var(--border); border-radius: 22px;
-}
-#view > .hero .hero-value { font-weight: 650; letter-spacing: -.045em; }
 #heroSpark svg { overflow: visible; }
-#heroSpark polyline { stroke-width: 2.8; }
 #view > .hero .hero-haut { align-items: center; }
-body[data-vue="overview"] #view > .hero:has(+ .retenir) { border-radius: 22px 22px 0 0; border-bottom: none; }
+body[data-vue="overview"] #view > .hero:has(+ .retenir) { border-radius: var(--radius) var(--radius) 0 0; border-bottom: none; }
 #view > .hero + .retenir {
-  margin-top: -18px; border-radius: 0 0 22px 22px; box-shadow: none;
-  padding-inline: clamp(18px, 3vw, 32px); background: var(--surface-1);
+  margin-top: calc(-1 * var(--ecart-vue)); border-radius: 0 0 var(--radius) var(--radius); box-shadow: none;
+  padding-inline: clamp(18px, 3vw, 30px);
 }
-#view > .hero + .retenir::before { display: none; }
 
-.apercu-duo { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.apercu-duo { display: grid; gap: var(--ecart-vue); grid-template-columns: minmax(0, 1fr); }
 .apercu-duo > .rappels {
-  align-content: start; padding: 22px; border: 1px solid var(--border);
-  background: var(--surface-1); border-radius: 21px; min-width: 0;
+  align-content: start; padding: var(--marge-carte); border: 1px solid var(--border);
+  background: var(--surface-1); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0;
 }
-.apercu-duo h2 { font-size: var(--font-lg); font-weight: 720; letter-spacing: -.03em; }
+.apercu-duo h2 { font-size: var(--font-lg); }
+.apercu-duo .rappel-pastille { display: none; }
 .apercu-duo > .rappels h2 { margin: 0 0 16px; }
 .apercu-duo .rappels > .rappel {
   border: none; border-top: 1px solid var(--border); border-radius: 0;
   padding: 20px 0; box-shadow: none; flex-wrap: wrap;
 }
-#view .repart-synthese { border-radius: 21px; }
 #view .repart-synthese > .hero-barre {
-  height: 11px; margin: 4px 0 10px; width: 100%;
+  height: 8px; margin: 6px 0 12px; width: 100%;
 }
-#view .repart-synthese .dot { border-radius: 3px; }
 @media (min-width: 1150px) {
   .apercu-duo { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); }
-  .apercu-duo > .card.repart-synthese { display: block; padding: 22px; }
+  .apercu-duo > .card.repart-synthese { display: block; }
   .apercu-duo .repart-synthese > .repart-autres-detail:not([hidden]) { display: block; }
   #view > .hero .hero-haut:has(.hero-graphique) { grid-template-columns: minmax(min-content, 4fr) minmax(0, 6fr); }
 }
 @media (max-width: 700px) {
-  body[data-vue="overview"] #view > .hero { gap: 6px; padding: 12px 16px; }
-  #view > .hero + .retenir { padding: 4px 16px 9px; margin-top: -14px; }
+  body[data-vue="overview"] #view > .hero { gap: 6px; padding: 16px 18px 14px; }
+  body[data-vue="overview"] #view > .hero .hero-value { font-size: clamp(var(--font-hero), 12.8vw, var(--font-montant-tel)); }
+  #view > .hero + .retenir { padding: 10px 18px 14px; }
   #view > .hero + .retenir .indicateurs {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
   }
@@ -1970,8 +1885,7 @@ body[data-vue="overview"] #view > .hero:has(+ .retenir) { border-radius: 22px 22
     margin: 0; border: 0; padding: 0; overflow-wrap: anywhere;
   }
 
-  #view > .hero + .retenir .retenir-valeur { font-size: var(--font-md); }
-  .apercu-duo > .rappels { padding: 16px; }
+  #view > .hero + .retenir .retenir-valeur { font-size: var(--font-lg); }
   #view:has(> .hero) > .sous-onglets { margin-bottom: -10px; }
   body[data-vue="overview"] #view > .hero .hero-haut { gap: 7px; }
   body[data-vue="overview"] #view > .hero .hero-delta {
@@ -1979,24 +1893,20 @@ body[data-vue="overview"] #view > .hero:has(+ .retenir) { border-radius: 22px 22
   }
   body[data-vue="overview"] #view > .hero .hero-deltas { margin-top: 7px; }
   #view > .hero + .retenir .card-head { margin-bottom: 3px; }
-  #view .repart-synthese { padding: 12px 15px; }
   #view .repart-synthese .card-head { margin-bottom: 6px; }
   #view .repart-synthese > .hero-barre { margin: 0 0 4px; }
   #view .repart-synthese .repart-ligne { padding-block: 4px; min-height: 44px; }
-  #view .repart-synthese > .hero-barre { height: 9px; }
 }
 
 #view .indicateurs .retenir-item { padding: 0; }
-#view .indicateurs .retenir-item::before { display: none; }
 #view .indicateurs summary {
   display: grid; position: relative; min-height: 44px; padding-right: 16px;
   cursor: pointer; list-style: none;
 }
 #view .indicateurs summary::after {
   content: ''; position: absolute; right: 4px; top: 8px; width: 6px; height: 6px;
-  border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 #view .indicateurs details[open] summary::after { transform: rotate(225deg); }
 #view .indicateurs details[open] summary { margin-bottom: 8px; }
-#view .indicateurs .retenir-valeur { font-weight: 700; }
 #view .indicateurs summary:focus-visible { outline: 2px solid var(--accent); }

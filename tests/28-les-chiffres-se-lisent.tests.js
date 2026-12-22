@@ -12,6 +12,64 @@ suite('Les chiffres se lisent, les portes se trouvent', () => {
     return i < 0 ? '' : src.slice(i, src.indexOf('\n}\n', i) + 2);
   };
 
+  test('les dates d’un graphique tiennent dans le dessin et ne se touchent pas', () => {
+    /* La derniere date est celle du chiffre qu'on lit : centree sous le dernier
+       point, elle sort du dessin par la droite et se fait couper. Mesure sur le
+       vrai trace, a la largeur d'une carte de telephone. charts.js n'est pas
+       charge par cette page : on execute sa source. */
+    const Traces = new Function(`${lireSource('assets/charts.js')}\nreturn Charts;`)();
+    const boite = document.createElement('div');
+    boite.className = 'chart';
+    boite.style.cssText = 'position:absolute; left:0; top:0; width:307px';
+    document.body.appendChild(boite);
+    const fautes = [];
+    const mesurer = SVGGraphicsElement.prototype.getBBox;
+    try {
+      for (const lang of ['fr', 'en']) {
+        enLangue(lang, () => {
+          /* Des dates ordinaires, puis des libelles de plus en plus longs : selon
+             leur longueur, c'est la voisine ou la derniere date qui les ecarte. */
+          const cas = [1, 2, 5, 12, 13, 24, 37].map(n => [n, '']);
+          for (let k = 2; k <= 20; k += 2) cas.push([24, ' ' + 'n'.repeat(k)]);
+          /* Une carte masquee au moment du trace rend une largeur nulle, ou une
+             exception : les dates restent lisibles une fois la carte montree. */
+          cas.push([13, '', 'carte masquée'], [13, '', 'mesure refusée']);
+          for (const [n, suite, panne] of cas) {
+            const points = Array.from({ length: n }, (_, i) => {
+              const mois = `${2023 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`;
+              return { key: mois, month: mois, label: fmtMonth(mois) + suite, total: 1000 + i, a: 1000 + i };
+            });
+            if (panne === 'carte masquée') boite.style.display = 'none';
+            if (panne === 'mesure refusée') SVGGraphicsElement.prototype.getBBox = () => { throw new Error('sans mise en page'); };
+            try {
+              Traces.stackedArea(boite, { points, height: 200, series: [{ key: 'a', label: 'A', color: '#3774b7' }] });
+            } finally {
+              boite.style.display = '';
+              SVGGraphicsElement.prototype.getBBox = mesurer;
+            }
+            const cadre = boite.getBoundingClientRect();
+            vrai(boite.querySelector('svg').getBoundingClientRect().right <= cadre.right + 0.5, 'le dessin tient dans sa carte');
+            const dates = [...boite.querySelectorAll('text.tick:not([data-tick])')].map(e => e.getBoundingClientRect())
+              .sort((p, q) => p.left - q.left);
+            const nom = `${lang}, ${n} mois${suite}${panne ? ', ' + panne : ''}`;
+            vrai(dates.length >= (n > 1 && !suite ? 2 : 1), `${nom} : une période se lit à ses deux bouts`);
+            const textes = [...boite.querySelectorAll('text.tick:not([data-tick])')].map(e => e.textContent);
+            vrai(textes.includes(points[n - 1].label), `${nom} : la dernière date est écrite`);
+            for (const d of dates) {
+              if (d.left < cadre.left - 0.5 || d.right > cadre.right + 0.5) fautes.push(`${nom} : une date sort du dessin`);
+            }
+            for (let i = 1; i < dates.length; i++) {
+              if (dates[i].left < dates[i - 1].right + 2) fautes.push(`${nom} : deux dates se touchent`);
+            }
+          }
+        });
+      }
+    } finally {
+      boite.remove();
+    }
+    eq(fautes.length, 0, 'une date coupée ne se lit pas : ' + fautes.join(' | '));
+  });
+
   test('aucun formateur ne rend l’espace fine que Windows efface', () => {
     /* Segoe UI dessine U+202F sur un ou deux pixels : "1639" au lieu de
        "1 639". Le controle porte sur ce que les formateurs RENDENT, a des

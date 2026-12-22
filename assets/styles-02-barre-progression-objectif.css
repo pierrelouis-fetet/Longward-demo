@@ -30,7 +30,7 @@
 .goal-top b { font-size: var(--font-xl); letter-spacing: -.02em; }
 .goal-top-empile { flex-wrap: wrap; gap: 2px 12px; }
 .goal-top-empile .muted { min-width: 0; font-size: var(--font-sm); }
-.goal-bar { height: 12px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.goal-bar { height: 5px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
 /* L'accent, et non le degrade du budget.
 
    `--degrade-budget`, bleu vers rose, accorde entre elles les barres de
@@ -66,8 +66,7 @@ tr.mois-attendu > td.sticky-col { box-shadow: inset 3px 0 0 var(--warning); }
 }
 .plan-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
 .plan-cols h3 {
-  margin: 0 0 6px; font-size: var(--font-xs); font-weight: 700;
-  letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+  margin: 0 0 6px; font-size: var(--font-sm); font-weight: 500; color: var(--muted);
 }
 .plan-cols ul { margin: 0; padding-left: 16px; line-height: 1.85; font-size: var(--font-md); }
 
@@ -87,7 +86,7 @@ tr.mois-attendu > td.sticky-col { box-shadow: inset 3px 0 0 var(--warning); }
 dt .sub .mois-lien { font: inherit; color: inherit; }
 .reeq { list-style: none; margin: 4px 0 0; padding: 0; }
 .reeq-groupe {
-  font-size: var(--font-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  font-size: var(--font-sm); font-weight: 500;
   color: var(--muted); padding: 2px 0 6px;
 }
 .reeq-groupe-suite { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border-strong, var(--border)); }
@@ -236,7 +235,7 @@ dt .sub .mois-lien { font: inherit; color: inherit; }
 .role-barre-lien:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-pill); }
 .role-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; font-size: var(--font-sm); color: var(--text-secondary); }
 .role-legende span { display: inline-flex; align-items: center; gap: 5px; }
-.role-legende i { width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--series-1)); }
+.role-legende i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--series-1)); }
 
 .liste-mobile { display: none; }
 
@@ -262,15 +261,18 @@ tr.ligne-ouvre .mois-lien { pointer-events: none; }
 .revoir .revoir-surplus { display: none; }
 .revoir.ouvert .revoir-surplus { display: flex; }
 .cpt-sans-rien { margin: 10px 4px 0; }
-/* UNE SEULE ALLURE POUR LES RENVOIS : l'accent, a la graisse d'un intitule,
-   quelle que soit la carte. `.hint` lui garde sa taille sans lui retirer sa
-   couleur. Le soulignement est le signe du survol ; la fleche fait partie du
-   texte du renvoi, et `::after` porte deja la zone du doigt sur telephone. */
-.lien-vue, .hint.lien-vue { color: var(--accent); font-weight: 600; text-decoration: none; }
+/* UNE SEULE ALLURE POUR LES RENVOIS : l'encre secondaire et un chevron, quelle
+   que soit la carte. L'accent, repete au coin de chaque carte, ne designerait
+   plus rien. Le soulignement est le signe du survol ; le chevron est un element
+   a part, muet pour les lecteurs d'ecran, et `::after` porte deja la zone du
+   doigt sur telephone. */
+.lien-vue, .hint.lien-vue { color: var(--text-secondary); font-weight: 500; text-decoration: none; }
+.lien-chev { display: inline-block; margin-left: 5px; color: var(--muted); }
+.btn .lien-chev { color: inherit; }
 @media (hover: hover) { .lien-vue:hover { text-decoration: underline; } }
 .lien-vue:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs); }
 button.lien-vue {
-  background: none; border: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer;
+  background: none; border: none; padding: 0; font: inherit; font-weight: 500; cursor: pointer;
 }
 /* Le mois en cours se repere dans la liste comme il se repere dans le
    tableau. La regle passe avant `:active`, sinon l'appui n'aurait plus de
@@ -473,7 +475,7 @@ button.lien-vue {
 .table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
 table { width: 100%; border-collapse: collapse; font-size: var(--font-md); }
 th {
-  text-align: right; font-weight: 600; font-size: var(--font-xs); text-transform: uppercase; letter-spacing: .05em;
+  text-align: right; font-weight: 500; font-size: var(--font-sm);
   color: var(--muted); padding: 0 10px 9px; white-space: nowrap; border-bottom: 1px solid var(--border);
   position: sticky; top: 0; background: var(--surface-1); z-index: 1;
 }
@@ -548,7 +550,7 @@ td .sub, dt .sub { display: block; font-size: var(--font-xs); color: var(--muted
   background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border); letter-spacing: .01em;
   white-space: nowrap; flex: none;
 }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 7px; vertical-align: baseline; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: baseline; }
 
 table.editable td { padding: 4px 5px; }
 table.editable input, table.editable select {
@@ -651,7 +653,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .tt-row b { margin-left: auto; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .tt-total { border-top: 1px solid var(--grid); margin-top: 5px; padding-top: 5px; font-weight: 600; }
 .tt-note { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--grid); color: var(--muted); font-size: var(--font-sm); white-space: normal; max-width: 260px; }
-.sw { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+.sw { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 /* Le mois par mois d'une categorie, dans sa bulle : la couleur du texte
    porte les barres (`currentColor`), celle de la ligne le mois le plus haut. */
 .tt-mois { display: block; margin: 8px 0 2px; color: var(--text-secondary); overflow: visible; }
@@ -661,11 +663,11 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 
 /* --- La bulle de la sparkline : deux lignes, et rien de plus ----------------
 
-   Elle emprunte tout au reste -- le fond, la bordure, l'ombre, l'intitule en
-   petites capitales de `tt-head` -- et ne change que ce qu'une bulle de deux
+   Elle emprunte tout au reste -- le fond, la bordure, l'ombre, l'intitule
+   discret de `tt-head` -- et ne change que ce qu'une bulle de deux
    lignes demande : un remplissage plus serre, et aucun plancher de largeur.
    Celui des grandes infobulles, 170 px, la rendrait deux fois trop large pour
-   "MARS 2026" et la pousserait contre les bords sans raison.
+   "mars 2026" et la pousserait contre les bords sans raison.
 
    `tabular-nums` SUR LE MONTANT, ET CE N'EST PAS UNE COQUETTERIE. Le doigt
    glisse d'un mois a l'autre : sans chiffres de largeur egale, la bulle change
@@ -711,7 +713,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 
 .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: var(--font-sm); color: var(--text-secondary); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .legend i.legend-bande {
   width: 16px; height: 0; border-radius: 0;
   border-top: 1px dashed var(--muted);
@@ -884,7 +886,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   display: inline-flex; align-items: baseline; gap: 3px; justify-content: center;
 }
 .hero-delta-reglable .hero-delta-chev {
-  font-size: 12px; font-weight: 600; opacity: .75; line-height: 1;
+  font-size: 12px; font-weight: 600; line-height: 1;
 }
 @media (hover: hover) { .hero-delta-reglable:hover > b { border-bottom-color: var(--accent); } }
 .hero-delta-reglable:focus-visible {
@@ -958,13 +960,10 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 
 .cpt-gtitre {
   display: flex; align-items: center; gap: 10px;
-  background: linear-gradient(to right,
-    color-mix(in oklab, var(--teinte) 16%, var(--surface-2)),
-    var(--surface-2) 65%);
+  background: var(--surface-2);
   padding: 0 12px 0 0;
   position: sticky; top: var(--h-entete); z-index: 5;
   border-bottom: 1px solid var(--border);
-  box-shadow: inset 3px 0 0 var(--teinte);
 }
 .cpt-pastille {
   flex: none; width: 9px; height: 9px; border-radius: 3px;
@@ -975,8 +974,6 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   background: none; border: none; cursor: pointer;
   padding: 13px 0 13px 14px; font: inherit; color: var(--text-primary); text-align: left;
 }
-.cpt-corps { box-shadow: inset 3px 0 0 color-mix(in oklab, var(--teinte) 38%, transparent); }
-
 /*    Le pli anime : une grille dont la rangee passe de 0fr a 1fr. C'est la seule
    facon d'animer une hauteur inconnue sans la mesurer -- `height: auto` ne se
    transitionne pas. La visibilite part APRES le mouvement (delai en fermant,
@@ -1072,8 +1069,8 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .plc-lien:active { background: var(--surface-2); }
 .plc-lien .cpt-chev { justify-self: end; }
 .plc-entete {
-  font-size: var(--font-xs); text-transform: uppercase; letter-spacing: .05em;
-  color: var(--muted); font-weight: 600; padding-top: 6px; padding-bottom: 6px;
+  font-size: var(--font-sm);
+  color: var(--muted); font-weight: 500; padding-top: 6px; padding-bottom: 6px;
 }
 @media (max-width: 479px) {
   .plc-placement { grid-template-columns: minmax(0, 1fr) auto; }
@@ -1122,7 +1119,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   color: var(--critical);
 } }
 
-.repart { padding: 4px 16px; }
+.repart:not(:has(> .card-head)) { padding-block: 10px; }
 .repart-ligne {
   display: flex; flex-direction: column; gap: 5px; width: 100%;
   background: none; border: none; border-bottom: 1px solid var(--border);
@@ -1139,7 +1136,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   letter-spacing: -.02em; font-variant-numeric: tabular-nums;
 }
 .ptf-compo {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   gap: 7px 14px; margin: 14px 0 0; padding-top: 12px;
   border-top: 1px solid var(--grid); font-size: var(--font-md);
 }
@@ -1202,12 +1199,12 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   background: var(--surface-2); overflow: hidden;
 }
 .repart-barre i { display: block; height: 100%; border-radius: var(--radius-pill); }
-.repart-pied { margin: 4px 0 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.repart-pied { margin: 0 0 12px; padding-top: 12px; }
 .proj-tete { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 16px; }
 .proj-tete .hero-value { margin: 0; }
 .ligne-cible { margin: -4px 0 12px; font-size: var(--font-md); color: var(--text-secondary); }
 .ligne-cible b { color: var(--text-primary); }
-.repart-base { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.repart-base { margin: 0; padding-top: 12px; }
 /* Un montant ne se coupe pas apres la virgule. La regle mobile qui fait
    replier les cellules de tableau -- necessaire pour les libelles longs --
    l'emporterait sinon sur `nowrap` : ces deux selecteurs sont assez specifiques
@@ -1324,8 +1321,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 #fete.modal-ferme .modal-panel { animation: modal-sort var(--duree-fenetre-sortie) ease forwards; }
 #fete .modal-panel::before { content: none; }
 .fete-surtitre {
-  margin: 0 0 6px; font-size: var(--font-sm); font-weight: 650;
-  letter-spacing: .08em; text-transform: uppercase; color: var(--accent);
+  margin: 0 0 6px; font-size: var(--font-base); font-weight: 600; color: var(--accent);
 }
 .fete-montant {
   margin: 0 0 14px; font-size: var(--font-hero); font-weight: 720;
@@ -1476,8 +1472,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   gap: 8px 12px; margin: 24px 4px 10px;
 }
 .periode-ventes-titre {
-  font-size: var(--font-sm); font-weight: 650; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--muted);
+  font-size: var(--font-md); font-weight: 600; color: var(--muted);
 }
 .periode-ventes .carte-filtres { margin: 0; }
 .data-view summary::before { content: '▸'; transition: transform .15s; display: inline-block; }
@@ -1577,7 +1572,7 @@ select.annee {
   display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
   padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--grid);
 }
-.dep-libelle { flex-basis: 100%; font-size: var(--font-xs); font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.dep-libelle { flex-basis: 100%; font-size: var(--font-sm); font-weight: 500; color: var(--muted); }
 .dep-somme { font-size: var(--font-2xl); font-weight: 720; letter-spacing: -.02em; }
 .dep-ecart { font-size: var(--font-md); font-weight: 600; }
 .dep-grille {

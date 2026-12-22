@@ -253,13 +253,27 @@ suite('Les cases se voient, se touchent et se lisent', () => {
 
   test('l’encre se lit sur le fond qu’elle a vraiment, dans les deux thèmes', () => {
     const memoire = document.documentElement.dataset.theme;
+    /* La variation du heros a des regles propres a l'accueil : la sonde se
+       monte dans la meme structure, sur la meme vue. */
+    const vue = document.body.dataset.vue;
+    document.body.dataset.vue = 'overview';
     const boite = monter(`<div class="sonde-contraste" style="background: var(--surface-1)">
       <style>.sonde-contraste, .sonde-contraste * { transition: none !important; animation: none !important; }</style>
       <aside class="sidebar" style="position:static; transform:none"><span class="saved">Sauvegardé</span>
         <span class="saved flash">Sauvegardé</span></aside>
       <div class="card"><table><tbody><tr class="mois-attendu"><td><span class="marque-attendu">●</span></td></tr></tbody></table></div>
       <div class="popover-notifs" style="position:static; animation:none"><div class="notif-ligne">
-        <button type="button" class="btn icon xs notif-x">✕</button></div></div></div>`);
+        <button type="button" class="btn icon xs notif-x">✕</button></div></div>
+      <div id="view"><div class="hero"><div class="hero-haut"><div class="hero-gauche"><div class="hero-deltas">
+        <div class="hero-delta"><b class="up">+1 <span class="hero-pct">· +1 %</span></b></div>
+        <div class="hero-delta"><b class="down">−1 <span class="hero-pct">· −1 %</span></b></div>
+        <button type="button" class="hero-delta hero-delta-reglable"><b>1 <span class="hero-delta-chev">›</span></b></button>
+      </div></div></div></div></div>
+      <button type="button" class="btn">Voir<span class="lien-chev">›</span></button>
+      <table><thead><tr><th>PRU <span class="u">dev.</span></th></tr></thead></table>
+      <h2 class="cpt-section">Comptes <span class="sub">en banque</span></h2>
+      <div class="controle"><span class="controle-ic">●</span></div>
+      <a class="lien-vue">Voir<span class="lien-chev">›</span></a></div>`);
     const fautes = [];
     try {
       for (const theme of ['light', 'dark']) {
@@ -270,6 +284,11 @@ suite('Les cases se voient, se touchent et se lisent', () => {
           ['.saved au repos', mesurer(q('.saved:not(.flash)')), 4.5],
           ['.saved.flash', mesurer(q('.saved.flash')), 4.5],
           ['.marque-attendu sur sa rangée ambrée', mesurer(q('.marque-attendu')), 4.5],
+          /* Une encre tenue se pale vite d'un voile d'opacite ou d'une teinte
+             prevue pour un aplat : la mesure compose les deux. */
+          ...['.up .hero-pct', '.down .hero-pct', '.hero-delta-chev', 'th .u', '.cpt-section .sub', '.controle-ic',
+              '.lien-vue', '.lien-vue .lien-chev', '.btn .lien-chev']
+            .map(s => [s, mesurer(q(s)), 4.5]),
           /* La croix : visible au doigt, et sur la ligne survolee avec une souris. */
           ['.notif-x', mesurer(q('.notif-x'), { opacite: 1 }), 3],
           ['.notif-x sur la ligne survolée', mesurer(q('.notif-x'), { opacite: 1, fondEnPlus: surface2 }), 3],
@@ -278,6 +297,7 @@ suite('Les cases se voient, se touchent et se lisent', () => {
       }
     } finally {
       boite.remove();
+      if (vue == null) delete document.body.dataset.vue; else document.body.dataset.vue = vue;
       if (memoire) document.documentElement.dataset.theme = memoire;
       else delete document.documentElement.dataset.theme;
     }

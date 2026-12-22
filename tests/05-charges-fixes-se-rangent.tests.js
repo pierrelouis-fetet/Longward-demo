@@ -1713,15 +1713,14 @@ suite('Pièges de source', () => {
     const debut = css.lastIndexOf('.tabbar {');
     const regleTabbar = css.slice(debut, css.indexOf('}', debut) + 1);
     /* La borne existe pour attraper une tranche qui mangerait la moitie du
-       fichier, pas pour limiter la regle, que le verre allonge de plusieurs
-       declarations. Elle reste tres en dessous de la taille du bloc suivant. */
+       fichier, pas pour limiter la regle. Elle reste tres en dessous de la
+       taille du bloc suivant. */
     vrai(regleTabbar.length < 1400,
       'la tranche lue doit être la seule règle .tabbar, pas la moitié du fichier');
     /* Le jeton et non 999px en toutes lettres : l'intention du controle est
        que c'est une pilule, et l'echelle des rayons est fermee. */
     vrai(/border-radius:\s*var\(--radius-pill\)/.test(regleTabbar),
-      'la barre du bas est un ovale : c’est lui qui porte le fond et le flou, et '
-      + 'lui seul');
+      'la barre du bas est un ovale : c’est lui qui porte le fond, et lui seul');
     vrai(/left:\s*[1-9]/.test(regleTabbar) && /right:\s*[1-9]/.test(regleTabbar),
       'et elle est détachée des bords latéraux, sinon l’ovale n’a plus de côtés');
     const ecart = regleTabbar.match(/bottom:\s*([^;]+);/);
@@ -1742,21 +1741,17 @@ suite('Pièges de source', () => {
       'donc pas de padding-bottom sur la barre : c’est ce qui étendait son fond '
       + 'jusqu’au bord bas');
 
-    /* Le verre et l'ombre du texte tiennent ensemble, et c'est le lien qu'on
-       oublie. Le fond de la barre est presque transparent : ce qui garde
-       "Allocation" lisible quand un aplat clair du graphique passe dessous, ce
-       n'est pas le fond, c'est l'ombre portee des libelles et des traits
-       d'icones. La retirer ne casserait rien de visible en developpement --
-       sur un theme sombre, une ombre sombre ne se voit pas -- et rendrait la
-       barre illisible sur les seules pages qui ont des couleurs claires
-       derriere. */
-    const opacite = regleTabbar.match(/var\(--surface-1\)\s*(\d+)%/);
-    vrai(opacite, 'le fond de la barre doit se lire dans sa règle');
-    const lien = css.indexOf('.tabbar a, .tabbar button');
-    const regleLien = css.slice(lien, css.indexOf('}', lien) + 1);
-    vrai(/text-shadow:/.test(regleLien),
-      `le fond de la barre est à ${opacite[1]} % : sans ombre portée sur les `
-      + 'libellés, un aplat clair passant dessous les mange');
+    /* Rien ne traverse la barre. La page a des couleurs, et un aplat clair du
+       graphique qui defile sous une pilule translucide mange "Allocation" sur
+       les seules pages qui en ont un : le defaut ne se voit pas en developpant.
+       Un fond de carte plein garantit le contraste des libelles partout, et il
+       est le meme dans les deux themes. */
+    vrai(/background:\s*var\(--surface-1\);/.test(regleTabbar),
+      'le fond de la barre est plein : translucide, elle prend la couleur de ce qui défile dessous');
+    vrai(!/backdrop-filter|opacity/.test(regleTabbar), 'ni flou ni voile, qui la rendraient traversante');
+    vrai([...css.matchAll(/([^{}]*\.tabbar[^{}:]*)\{([^}]*)\}/g)]
+      .every(m => /background/.test(m[2]) === false || /var\(--surface-1\)|none/.test(m[2])),
+      'et aucune page ne lui donne un autre fond');
 
     /* La variable vit hors de toute requete media. Declaree sous un point de
        rupture, elle ne vaudrait rien pour les regles ecrites sous un autre, et
