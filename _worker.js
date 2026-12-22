@@ -1557,6 +1557,7 @@ export default {
       '/privacy.html', '/privacy',
       '/brancher-une-ia.html', '/brancher-une-ia',
       '/connect-an-ai.html', '/connect-an-ai', '/guide/guide.js',
+      '/assets/manrope-latin.woff2',
       '/api/connecteur'];
     const captureDuGuide = /^\/guide\/[a-z-]+\.webp$/.test(path);
 

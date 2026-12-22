@@ -558,10 +558,10 @@ suite('Comptes séparés et authentification', () => {
       vrai(publics.includes(`'${chemin}'`), `${chemin} doit être lisible sans session`);
     }
     const motif = new RegExp((/const captureDuGuide = \/(.+)\/\.test\(path\)/.exec(worker) || [])[1]);
-    for (const [chemin, permis] of [['/guide/fr-accord.webp', true], ['/guide/..%2findex.html', false],
-      ['/guide/a/b.webp', false], ['/guide/', false], ['/guidex/fr-accord.webp', false],
-      ['/Guide/fr-accord.webp', false], ['/guide/FR-accord.webp', false], ['/guide/fr-accord.WEBP', false],
-      ['//guide/fr-accord.webp', false], ['/guide//fr-accord.webp', false], ['/guide/%66r-accord.webp', false]]) {
+    for (const [chemin, permis] of [['/guide/fr-acces.webp', true], ['/guide/..%2findex.html', false],
+      ['/guide/a/b.webp', false], ['/guide/', false], ['/guidex/fr-acces.webp', false],
+      ['/Guide/fr-acces.webp', false], ['/guide/FR-acces.webp', false], ['/guide/fr-acces.WEBP', false],
+      ['//guide/fr-acces.webp', false], ['/guide//fr-acces.webp', false], ['/guide/%66r-acces.webp', false]]) {
       eq(motif.test(chemin), permis, `${chemin} : ${permis ? 'servi' : 'refusé'} sans session`);
     }
     vrai(/const authorised = PUBLIC\.includes\(path\) \|\| captureDuGuide\s/.test(worker), 'et c’est ce motif qui ouvre les captures');
@@ -571,16 +571,21 @@ suite('Comptes séparés et authentification', () => {
     vrai(/href="\/connect-an-ai">English<\/a>/.test(fr) && /href="\/brancher-une-ia">Français<\/a>/.test(en), 'et mène à l’autre');
     for (const [page, langue] of [[fr, 'fr'], [en, 'en']]) {
       const images = [...page.matchAll(/<img src="([^"]+)"/g)].map(x => x[1]);
-      eq(images.length, 2, 'deux captures');
+      eq(images.length, 1, 'une capture');
       for (const x of images) vrai(motif.test(x) && x.startsWith(`/guide/${langue}-`), `${x} est servie, et dans la langue de la page`);
-      /* Un sommaire ou un renvoi ne mene jamais nulle part. */
+      /* Une police ou une icone refusee sans session ne casse rien de visible :
+         la page s'affiche, dans une autre police. */
+      const ressources = [...page.matchAll(/url\((\/[^)]+)\)|<(?:script src|link rel="icon" href)="([^"]+)"/g)].map(x => x[1] || x[2]);
+      eq(ressources.length, 3, 'la police, l’icône et le script');
+      for (const x of ressources) vrai(publics.includes(`'${x}'`), `${x} doit être lisible sans session`);
+      /* Un renvoi ne mene jamais nulle part. */
       for (const [, ancre] of page.matchAll(/href="#([^"]+)"/g)) vrai(page.includes(`id="${ancre}"`), `#${ancre} existe`);
     }
     /* Une personne qui arrive d'un magasin d'applications ne doit croiser ni depot
        de code ni terminal : les commandes restent repliees en bas de page. */
     for (const page of [fr, en]) {
       vrai(!/github/i.test(page), 'aucun renvoi vers GitHub');
-      const visible = page.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<details(?! name="ia")[\s\S]*?<\/details>/g, '');
+      const visible = page.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<details[\s\S]*?<\/details>/g, '');
       vrai(!/terminal|codex|mcp add/i.test(visible), 'aucune commande hors des volets repliés');
       for (const [bouton, id] of page.matchAll(/<button [^>]*data-copie="([^"]+)"[^>]*>/g)) {
         vrai(page.includes(`id="${id}"`), `le bouton copie #${id}, qui existe`);
@@ -588,9 +593,53 @@ suite('Comptes séparés et authentification', () => {
       }
       /* Une IA ne voit Longward que s'il est actif dans la conversation : le
          geste se lit avant le message qui envoie les releves. */
-      const avantEnvoi = visible.slice(visible.indexOf('<h2>4.'), visible.indexOf('id="message"'));
-      vrai(/« \+ »|“\+”/.test(avantEnvoi.replace(/\u00a0/g, ' ')) && /@/.test(avantEnvoi), 'l’étape 4 dit d’activer Longward avant d’envoyer');
+      const debut = visible.indexOf('<span>4</span>'), fin = visible.indexOf('id="message"');
+      vrai(debut > 0 && fin > debut, 'l’étape 4 porte le message');
+      const avantEnvoi = visible.slice(debut, fin);
+      vrai(/class="suite claude">[^\n]*<b>\+<\/b>/.test(avantEnvoi) && /class="suite chatgpt">[^\n]*<b>@<\/b>/.test(avantEnvoi),
+        'l’étape 4 dit d’activer Longward avant d’envoyer, dans chaque IA');
       for (const id of ['avecLien', 'sansLien', 'adresse']) vrai(page.includes(`id="${id}"`), `#${id} attendu par guide.js`);
+    }
+    /* Une seule IA s'affiche a la fois. La page se pose sans son script dans une
+       racine isolee, ou son style s'applique : le choix se clique, puis se lit
+       tel qu'il s'affiche. */
+    for (const [page, langue, copie] of [[fr, 'fr', 'Texte sélectionné'], [en, 'en', 'Text selected']]) {
+      const hote = document.createElement('div');
+      hote.style.cssText = 'position:absolute;left:0;top:0;width:283px';
+      document.body.append(hote);
+      try {
+        const vue = hote.attachShadow({ mode: 'open' });
+        vue.innerHTML = /<style>[\s\S]*?<\/style>/.exec(page)[0] + page.slice(page.indexOf('<main>'), page.indexOf('</main>') + 7);
+        const vu = (x, y) => [...vue.querySelectorAll(x)].filter(e => e.getClientRects().length && e.innerText.includes(y)).length;
+        const etat = {};
+        for (const [ia, autre] of [['claude', 'chatgpt'], ['chatgpt', 'claude']]) {
+          if (ia === 'chatgpt') vue.querySelector('label[for="ia-chatgpt"]').click();
+          eq(vu(`section .${autre}`, ''), 0, `${langue} : ${ia} choisi, rien de ${autre}`);
+          etat[ia] = vu(`section .${ia}`, '');
+          eq(vu('section a.bouton', ''), 1, `${langue} : un seul bouton pour ouvrir ${ia}`);
+          /* Le guide se suit d'un coup d'oeil : le detail vit dans les volets. */
+          const mots = vue.querySelector('main').innerText.match(/[\p{L}\p{N}]+/gu).length;
+          vrai(mots > 80 && mots < 180, `${langue}, ${ia} : ${mots} mots affichés, moins de 180 attendus`);
+        }
+        eq(etat.claude, 3, 'le titre, les gestes et l’activation');
+        eq(etat.chatgpt, etat.claude, 'Claude et ChatGPT à égalité');
+        vue.querySelector('label[for="ia-claude"]').click();
+        eq(vu('section .claude', ''), 3, `${langue} : le retour à Claude rend ses passages`);
+        eq(vu('section .chatgpt', ''), 0, 'et cache ceux de ChatGPT');
+        /* Une copie refusee selectionne le texte et le dit dans le bouton : les
+           deux tiennent dans la colonne d'un telephone de 375 px. */
+        vue.querySelector('main').style.display = 'block';
+        vue.querySelector('main').style.padding = '0';
+        const cadre = vue.querySelector('#avecLien'), bouton = cadre.querySelector('button'), lien = cadre.querySelector('code');
+        for (const e of [cadre, bouton]) e.hidden = false;
+        lien.textContent = 'https://connecteur.exemple/mcp';
+        cadre.style.width = '283px';
+        bouton.textContent = bouton.dataset.secours;
+        vrai(bouton.textContent.startsWith(copie), 'le bouton dit que le texte est sélectionné');
+        const [c, b, l] = [cadre, bouton, lien].map(e => e.getBoundingClientRect());
+        vrai(b.right <= c.right && b.left >= c.left, `${langue} : le bouton reste dans son cadre`);
+        vrai(l.width >= 120, `${langue} : le lien sélectionné reste lisible (${Math.round(l.width)} px)`);
+      } finally { hote.remove(); }
     }
     for (const balise of ['h2', 'li', 'p', 'dt', 'dd', 'details', 'button', 'code', 'figure']) {
       const compter = page => page.split(new RegExp(`<${balise}[ >]`)).length;

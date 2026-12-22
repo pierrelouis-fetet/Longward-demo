@@ -4,123 +4,144 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0a0c">
 <title>Connect your AI to Longward</title>
+<link rel="icon" href="/icon-192.png">
 <style>
-body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:#0a0a0c;color:#f4f4f6;margin:0}
-main{width:min(640px,calc(100% - 40px));margin:40px auto 80px}h1,h2{line-height:1.2}h1{font-size:32px;margin:20px 0 10px}h2{font-size:21px;margin:0 0 10px}p{margin:10px 0}
-a{color:#a787ed}.langues{display:flex;gap:14px;font-size:14px}.petit{font-size:15px;color:#b4b5bd}
-.carte{border:1px solid #222226;border-radius:16px;padding:20px 22px;margin:16px 0;background:#131316}.carte ol,.carte ul{margin:12px 0;padding-left:22px}.carte li{margin:7px 0}
-.bouton,button{display:inline-block;box-sizing:border-box;min-height:44px;padding:10px 20px;border:0;border-radius:9px;background:#f4f4f6;color:#0a0a0c;font:600 16px/24px system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
-@media(hover:hover){.bouton:hover,button:hover{opacity:.85}}.bouton:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #a787ed;outline-offset:2px}
-.copie{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.copie code{flex:1 1 260px;padding:11px 14px}
-.choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0 6px}.choix>div{border:1px solid #37373d;border-radius:12px;padding:16px;background:#1d1d21}h3{font-size:18px;line-height:1.2;margin:0}.choix h3+p{margin:4px 0 12px}
-[hidden]{display:none!important}
-details{border:1px solid #37373d;border-radius:12px;margin:10px 0;padding:0 16px;background:#1d1d21}summary{padding:13px 0;font-weight:600;cursor:pointer}details[open]{padding-bottom:12px}
-.dire{margin:12px 0;padding:14px 16px;border-left:3px solid #a787ed;background:#1d1d21;border-radius:0 10px 10px 0}
-code{font:15px/1.5 ui-monospace,Consolas,monospace;background:#2a2a30;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;user-select:all}
-dt{font-weight:600;margin-top:14px}dd{margin:4px 0 0;color:#b4b5bd}
-figure{margin:16px 0 4px;max-width:420px}figure img{display:block;width:100%;height:auto;border:1px solid #222226;border-radius:14px}
+@font-face{font-family:Manrope;src:url(/assets/manrope-latin.woff2) format("woff2");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{color-scheme:dark}body{margin:0;background:#0a0a0c;color:#f4f4f6;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,.marque{font-family:Manrope,system-ui,sans-serif;letter-spacing:-.02em;margin:0}p,ol,dl{margin:0}a{color:inherit}
+.haut{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;max-width:1160px;height:76px;margin:auto;padding:0 24px;font-size:14px}
+.haut a{display:flex;align-items:center;min-height:44px;color:#b4b5bd;text-decoration:none}.haut .marque{gap:6px;margin-left:-9px;color:#f4f4f6;font-size:17px;font-weight:700}
+main{position:relative;max-width:1160px;margin:auto;padding:0 24px 72px}
+.entree{position:relative;padding:36px 0 150px}h1{font-size:clamp(40px,11vw,64px);line-height:1.02;font-weight:750;letter-spacing:-.04em}
+.entree p{margin:18px 0 30px;max-width:22em;font-size:18px;color:#b4b5bd}
+.courbe{position:absolute;left:-24px;bottom:0;width:calc(100% + 48px);height:130px;pointer-events:none}
+.choix{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;max-width:340px;margin:0;padding:4px;border:1px solid #222226;border-radius:13px;background:#131316}
+.choix legend,.choix input{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);opacity:0}
+.choix label{display:grid;place-items:center;min-height:44px;border-radius:9px;color:#b4b5bd;font-weight:550;cursor:pointer;transition:background .16s,color .16s}
+.choix input:checked+label{background:#f4f4f6;color:#0a0a0c}
+main:has(#ia-claude:checked) .chatgpt,main:has(#ia-chatgpt:checked) .claude{display:none}
+.etape{display:grid;grid-template-columns:44px minmax(0,1fr);padding:30px 0;border-top:1px solid #222226}.etape:first-child{border-top:0}
+.etape>span{font:600 15px/28px Manrope,system-ui,sans-serif;color:#92949e}h2{font-size:21px;line-height:28px;font-weight:700}
+.etape p,.etape ol{margin-top:12px;color:#b4b5bd}.etape p+ol{margin-top:18px}.etape ol{padding:0;list-style:none;display:grid;gap:10px}
+b{display:inline-block;padding:2px 9px;border:1px solid #37373d;border-radius:7px;background:#1d1d21;color:#f4f4f6;font-size:14px;font-weight:550}.etape li,.suite{display:flex;flex-wrap:wrap;align-items:center;gap:7px}i{color:#92949e;font-style:normal}
+.bouton,button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:9px;background:#f4f4f6;color:#0a0a0c;font:550 15px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
+button{flex:0 1 auto;background:#2a2a30;color:#f4f4f6}
+.copie,.etape .copie,.etape .vide{margin-top:16px;border:1px solid #37373d;border-radius:12px;background:#131316}
+.copie{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:5px 5px 5px 16px}.copie code{flex:1 1 130px;min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none;background:none;border:0;padding:0;color:#f4f4f6}
+.etape .vide{padding:15px 16px;border-style:dashed;font-size:15px}
+.envoi{margin-top:18px;padding:14px;border:1px solid #37373d;border-radius:18px;background:#131316}.envoi .pieces{display:flex;gap:8px;margin:0 0 12px;font-size:13px}
+.pieces span{padding:7px 12px;border-radius:9px;background:#1d1d21;color:#b4b5bd}.etape .envoi #message{margin:0 2px;color:#f4f4f6}.envoi div:last-child{display:flex;justify-content:flex-end;margin-top:12px}
+.etape .envoi+p{margin-top:24px}.idees{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}ul.idees li{padding:8px 14px;border:1px solid #222226;border-radius:99px;color:#b4b5bd;font-size:14px}
+details{border-top:1px solid #222226}details:last-child{border-bottom:1px solid #222226}
+summary{display:flex;justify-content:space-between;align-items:center;min-height:56px;font-weight:550;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;margin:-4px 4px 0 0;border:solid #92949e;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .16s}details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+details>:last-child{padding-bottom:24px}details p,dd{color:#b4b5bd;font-size:15px}details p+p,details p+figure{margin-top:12px}dl+p{margin-top:18px}
+dl{display:grid;gap:14px}dt{font-size:15px;font-weight:550}dd{margin:2px 0 0}
+code{padding:3px 7px;border-radius:6px;background:#1d1d21;color:#f4f4f6;font:14px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+figure{margin:0;max-width:340px}figure img{display:block;width:100%;height:auto;border:1px solid #222226;border-radius:14px}
+a:focus-visible,button:focus-visible,summary:focus-visible,.choix input:focus-visible+label{outline:2px solid #a787ed;outline-offset:2px}
+@media(hover:hover){.bouton:hover{opacity:.88}button:hover{background:#37373d}.haut a:hover,.choix label:hover,summary:hover{color:#fff}.choix input:checked+label:hover{color:#0a0a0c}}
+@media(min-width:960px){main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:0 88px}
+.entree{position:sticky;top:0;align-self:start;height:calc(100vh - 76px);min-height:480px;padding:11vh 0 0}.courbe{position:fixed;left:0;width:calc(50vw - 40px);height:34vh;-webkit-mask:linear-gradient(90deg,#000 55%,transparent);mask:linear-gradient(90deg,#000 55%,transparent)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script src="/guide/guide.js" defer></script>
 </head>
-<body><main>
-<p class="langues"><a href="/">← Longward</a> <a href="/brancher-une-ia">Français</a></p>
-<h1>Connect your AI to Longward</h1>
-<p>You send your statements to your AI, and it fills in Longward for you. You add it only once, from a computer.</p>
-
-<section class="carte" id="link">
-<h2>1. Copy your link</h2>
-<p class="copie" id="avecLien" hidden><code id="adresse"></code> <button type="button" data-copie="adresse" data-fait="Copied" data-secours="Text selected, copy it now" hidden>Copy</button></p>
-<p id="sansLien">It shows here, ready to copy, when you open this page from your Longward. The demo has none: its data is fictional.</p>
-</section>
-
-<section class="carte" id="ai">
-<h2>2. Paste it into your AI</h2>
-<p>ChatGPT or Claude, whichever you already use.</p>
-<div class="choix">
+<body>
+<header class="haut"><a class="marque" href="/"><svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8d5bff"/><stop offset=".55" stop-color="#7a2cff"/><stop offset="1" stop-color="#3f6bff"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="#0c0c0f"/><path d="M22 18v23a4 4 0 0 0 4 4h16" fill="none" stroke="url(#lw)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>Longward</a><a href="/brancher-une-ia">Français</a></header>
+<main>
+<div class="entree">
+<h1>Connect<br>your AI</h1>
+<p>It reads your statements and fills in Longward for you.<br>Just once, on a computer.</p>
+<fieldset class="choix"><legend>Your AI</legend>
+<input type="radio" name="ia" id="ia-claude" checked><label for="ia-claude">Claude</label>
+<input type="radio" name="ia" id="ia-chatgpt"><label for="ia-chatgpt">ChatGPT</label>
+</fieldset>
+<svg class="courbe" viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a787ed" stop-opacity=".34"/><stop offset="1" stop-color="#a787ed" stop-opacity="0"/></linearGradient></defs><path d="M0 196C50 190 78 172 122 174S196 150 240 142S306 158 350 128S428 92 470 84S548 40 600 22V240H0Z" fill="url(#fond)"/><path d="M0 196C50 190 78 172 122 174S196 150 240 142S306 158 350 128S428 92 470 84S548 40 600 22" fill="none" stroke="#a787ed" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+</div>
 <div>
-<h3>Claude</h3>
-<p class="petit">Works with a free account</p>
+<section class="etape" id="link"><span>1</span><div>
+<h2>Copy your link</h2>
+<p class="copie" id="avecLien" hidden><code id="adresse"></code> <button type="button" data-copie="adresse" data-fait="Copied" data-secours="Text selected, copy it now" hidden>Copy</button></p>
+<p class="vide" id="sansLien">Your link shows here, in your Longward. The demo has none.</p>
+</div></section>
+<section class="etape" id="ai"><span>2</span><div>
+<h2>Paste it into <span class="claude">Claude</span><span class="chatgpt">ChatGPT</span></h2>
+<div class="claude">
 <p><a class="bouton" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Open Claude</a></p>
 <ol>
-<li>Click “+ Add”, then “Add custom connector”.</li>
-<li>Paste your link, then click “Continue” and “Add”.</li>
-<li>Click “Connect”.</li>
+<li><b>+ Add</b><i aria-hidden="true">›</i><b>Add custom connector</b></li>
+<li>Paste your link<i aria-hidden="true">›</i><b>Continue</b><i aria-hidden="true">›</i><b>Add</b></li>
+<li><b>Connect</b></li>
 </ol>
 </div>
-<div>
-<h3>ChatGPT</h3>
-<p class="petit">Tested with a Plus account</p>
+<div class="chatgpt">
 <p><a class="bouton" href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Open ChatGPT</a></p>
 <ol>
-<li>Click “Add” (or “+”), then “Add custom MCP server”.</li>
-<li>Type “Longward” under “Name”, and paste your link under “Connection”.</li>
-<li>Tick the box at the bottom, click “Create as a plugin”, then install it.</li>
+<li><b>Add</b> or <b>+</b><i aria-hidden="true">›</i><b>Add custom MCP server</b></li>
+<li><b>Name</b> Longward<i aria-hidden="true">›</i><b>Connection</b> your link</li>
+<li>Tick the box<i aria-hidden="true">›</i><b>Create as a plugin</b><i aria-hidden="true">›</i>Install it</li>
 </ol>
-<p class="petit">You do not see this option? Pick Claude: a free account is enough.</p>
 </div>
+</div></section>
+<section class="etape" id="consent"><span>3</span><div>
+<h2>Say yes</h2>
+<p class="suite">Your e-mail, the code you received, then <b>Read and edit</b></p>
+<p>A backup before each change. No transfers, no stock orders.</p>
+</div></section>
+<section class="etape" id="fill"><span>4</span><div>
+<h2>Send your statements</h2>
+<p class="suite claude">New conversation<i aria-hidden="true">›</i><b>+</b><i aria-hidden="true">›</i><b>Connectors</b><i aria-hidden="true">›</i>Longward</p>
+<p class="suite chatgpt">New conversation<i aria-hidden="true">›</i>type <b>@</b><i aria-hidden="true">›</i>Longward</p>
+<div class="envoi">
+<div class="pieces" aria-hidden="true"><span>Statement.pdf</span><span>Screenshot.png</span></div>
+<p id="message">Here are my statements. Fill in my Longward: accounts, investments, loans, income and fixed costs. Ask me for anything missing, then list what you filled in and what I should check.</p>
+<div><button type="button" data-copie="message" data-fait="Copied" data-secours="Text selected, copy it now" hidden>Copy the message</button></div>
 </div>
-</section>
-
-<section class="carte" id="consent">
-<h2>3. Say yes</h2>
-<p>The Longward page opens. Enter your e-mail address, then the code you received, and choose <strong>Read and edit</strong>.</p>
-<p>Each change is backed up for 90 days: you can go back. And Longward makes no transfer and places no stock order.</p>
-<figure><img src="/guide/en-accord.webp" width="704" height="379" loading="lazy" alt="The “Read and edit” button, recommended"></figure>
-</section>
-
-<section class="carte" id="fill">
-<h2>4. Send your statements</h2>
-<ol>
-<li>Open a new conversation and turn Longward on. In Claude: “+”, then “Connectors”. In ChatGPT: type “@” and pick Longward.</li>
-<li>Ask: <strong>what is in my Longward?</strong> Your AI tells you what it finds there, even if it is still empty.</li>
-<li>Attach your statements, screenshots of your bank’s app or an Excel sheet, with this message:</li>
-</ol>
-<p class="dire" id="message">Here are my statements and screenshots. Fill in my Longward: my accounts first, then my investments, my loans, my income and my fixed costs. Ask me for anything missing. At the end, give me the list of what you filled in and what I should check.</p>
-<p><button type="button" data-copie="message" data-fait="Copied" data-secours="Text selected, copy it now" hidden>Copy the message</button></p>
-</section>
-
-<p><strong>That is all.</strong> Then ask anything you like:</p>
-<ul>
+<p>Then ask:</p>
+<ul class="idees">
 <li>Where is my money?</li>
-<li>How much did I spend this month, and on what?</li>
+<li>How much did I spend this month?</li>
 <li>When will my loan be paid off?</li>
 </ul>
-
+</div></section>
 <details id="help"><summary>Something stuck?</summary>
 <dl>
-<dt>The code does not arrive</dt><dd>Wait a minute and check your spam folder. Check that you entered the address of your Longward account, then click “Send a new code”. You do not see that button? Click “Use another address” and type the same one again.</dd>
-<dt>“The sign-in expired”</dt><dd>Start the connection again from your AI, in the same browser.</dd>
-<dt>“Open Longward first”</dt><dd>Open the app, sign in with the same address, then start again from your AI.</dd>
-<dt>Claude refuses to add the link</dt><dd>A free account accepts a single custom connector: remove the other one first.</dd>
-<dt>Your AI asks for a client ID or a secret</dt><dd>Leave both empty. If it offers several ways to identify itself, choose “CIMD”.</dd>
-<dt>Your AI answers without looking in Longward</dt><dd>Turn Longward on in the conversation, as in step 4, then write “look in Longward”.</dd>
-<dt>Your AI says it can only read</dt><dd>Disconnect Longward in your AI, connect it again, and choose “Read and edit”.</dd>
-<dt>An Excel file does not go through</dt><dd>Send it as a CSV, or send a screenshot.</dd>
-<dt>An amount is not right</dt><dd>Give your AI the right amount, or say “undo the last change”.</dd>
-<dt>Your AI mentions a daily limit</dt><dd>Try again tomorrow, and ask it to group everything into a single change.</dd>
-<dt>And on your phone?</dt><dd>Once connected from a computer, Longward is also in the Claude app on your phone.</dd>
+<div><dt>The code does not arrive</dt><dd>Check your spam folder, and that it is the address of your Longward account. Then click “Send a new code”, or “Use another address” to type it again.</dd></div>
+<div><dt>“The sign-in expired”</dt><dd>Start it again from your AI, in the same browser.</dd></div>
+<div><dt>“Open Longward first”</dt><dd>Sign in to the app with the same address, then start again.</dd></div>
+<div><dt>ChatGPT does not show the option</dt><dd>Pick Claude: a free account is enough. ChatGPT is tested with a Plus account.</dd></div>
+<div><dt>Claude refuses the link</dt><dd>A free account accepts a single custom connector: remove the other one.</dd></div>
+<div><dt>A client ID or a secret is requested</dt><dd>Leave it empty. Between several ways to identify, choose “CIMD”.</dd></div>
+<div><dt>Your AI does not look in Longward</dt><dd>Turn it on in the conversation, as in step 4, then write “look in Longward”.</dd></div>
+<div><dt>Your AI can only read</dt><dd>Disconnect Longward, connect it again, and choose “Read and edit”.</dd></div>
+<div><dt>An Excel file does not go through</dt><dd>Send a CSV or a screenshot.</dd></div>
+<div><dt>An amount is wrong</dt><dd>Give your AI the right one, or say “undo the last change”.</dd></div>
+<div><dt>A daily limit is reached</dt><dd>Try again tomorrow, asking for a single grouped change.</dd></div>
+<div><dt>And on your phone?</dt><dd>Once connected, Longward is also in the Claude app.</dd></div>
 </dl>
-<p>Still stuck? Write to the person who gave you access to Longward, with a screenshot of the page.</p>
+<p>Still stuck? Write to the person who gave you access, with a screenshot.</p>
 </details>
 <details id="remove"><summary>Suspend or remove access</summary>
-<p>Open your link in your browser, then <strong>See or remove the access of my AIs</strong>.</p>
-<ul>
-<li><strong>Suspend writes</strong>: your AIs still read, but no longer change anything.</li>
-<li><strong>Revoke</strong>: that access ends. If the same AI appears on several lines, revoke them all.</li>
-</ul>
-<p>If you do nothing, an access ends by itself after 30 days, and your AI asks you to sign in again.</p>
+<p>Open your link in your browser, then <b>See or remove the access of my AIs</b>.</p>
+<p><b>Suspend writes</b>: your AIs still read, but no longer change anything.</p>
+<p><b>Revoke</b>: the access ends. If an AI has several lines, revoke them all. If you do nothing, it ends after 30 days.</p>
 <figure><img src="/guide/en-acces.webp" width="840" height="1336" loading="lazy" alt="The access page: an authorised AI with its Revoke button, and the Suspend writes button"></figure>
 </details>
 <details id="data"><summary>What about your data?</summary>
-<p>Your files go to your AI’s publisher, like everything you send it, not to Longward, which only receives the data your AI passes on. You can hide IBANs and card numbers: Longward does not need them. The details are in the <a href="/privacy">privacy policy</a>.</p>
+<p>Your files go to your AI’s publisher, not to Longward, which only receives what your AI passes on. Hide IBANs and card numbers if you like: they are not needed here. A backup is taken before each change, and kept for 90 days. <a href="/privacy">Privacy policy</a></p>
 </details>
 <details id="others"><summary>Claude Code, Codex</summary>
 <p>In a terminal, with your link instead of the example:</p>
 <p><code>claude mcp add --transport http --scope user longward https://connector.example/mcp</code></p>
-<p>Then open Claude Code, type <code>/mcp</code>, choose “longward” and sign in.</p>
+<p>Then type <code>/mcp</code> in Claude Code, choose “longward” and sign in.</p>
 <p><code>codex mcp add longward --url https://connector.example/mcp</code></p>
-<p>The Longward page opens in your browser. If not, run <code>codex mcp login longward</code>.</p>
+<p>The Longward page opens. If not: <code>codex mcp login longward</code></p>
 </details>
-</main></body>
+</div>
+</main>
+</body>
 </html>
