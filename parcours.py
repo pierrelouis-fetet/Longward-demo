@@ -993,8 +993,11 @@ PARCOURS = [
           const traverse = () => [4, 40, 80].find(y => [1, innerWidth / 2, innerWidth - 2]
             .some(x => document.elementFromPoint(x, y) !== document.body));
           if (traverse()) return `Aperçu : à ${traverse()} px du haut, le contenu défile derrière l’heure`;
-          /* Le reglage de l'accueil n'a pas de sous-onglets, et sa barre se retire aussi. */
-          document.querySelector('[data-action="apercu-editer"]').click();
+          /* Le reglage de l'accueil n'a pas de sous-onglets, et sa barre se retire aussi.
+             Une instance encore vide n'a rien a regler : le controle s'arrete avant. */
+          const regler = document.querySelector('[data-action="apercu-editer"]');
+          if (!regler) return pasAFaire('comptes') || 'le bouton du réglage de l’accueil manque';
+          regler.click();
           if (!await attendre(() => document.querySelector('#view .apercu-edition') && !document.querySelector('.sous-onglets')))
             return 'le réglage de l’accueil ne s’ouvre pas';
           scrollTo(0, 0); await pause(80); scrollTo(0, 400);
