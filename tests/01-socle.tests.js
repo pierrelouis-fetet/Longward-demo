@@ -565,17 +565,34 @@ suite('Comptes séparés et authentification', () => {
       eq(motif.test(chemin), permis, `${chemin} : ${permis ? 'servi' : 'refusé'} sans session`);
     }
     vrai(/const authorised = PUBLIC\.includes\(path\) \|\| captureDuGuide\s/.test(worker), 'et c’est ce motif qui ouvre les captures');
+    for (const chemin of ['/guide/guide.js', '/api/connecteur']) vrai(publics.includes(`'${chemin}'`), `${chemin} doit être lisible sans session`);
     const fr = lireSource('brancher-une-ia.html'), en = lireSource('connect-an-ai.html');
     vrai(/<html lang="fr"/.test(fr) && /<html lang="en"/.test(en), 'chacune déclare sa langue');
     vrai(/href="\/connect-an-ai">English<\/a>/.test(fr) && /href="\/brancher-une-ia">Français<\/a>/.test(en), 'et mène à l’autre');
     for (const [page, langue] of [[fr, 'fr'], [en, 'en']]) {
       const images = [...page.matchAll(/<img src="([^"]+)"/g)].map(x => x[1]);
-      eq(images.length, 3, 'trois captures');
+      eq(images.length, 2, 'deux captures');
       for (const x of images) vrai(motif.test(x) && x.startsWith(`/guide/${langue}-`), `${x} est servie, et dans la langue de la page`);
       /* Un sommaire ou un renvoi ne mene jamais nulle part. */
       for (const [, ancre] of page.matchAll(/href="#([^"]+)"/g)) vrai(page.includes(`id="${ancre}"`), `#${ancre} existe`);
     }
-    for (const balise of ['h2', 'h3', 'li', 'p', 'tr', 'td', 'code', 'figure']) {
+    /* Une personne qui arrive d'un magasin d'applications ne doit croiser ni depot
+       de code ni terminal : les commandes restent repliees en bas de page. */
+    for (const page of [fr, en]) {
+      vrai(!/github/i.test(page), 'aucun renvoi vers GitHub');
+      const visible = page.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<details(?! name="ia")[\s\S]*?<\/details>/g, '');
+      vrai(!/terminal|codex|mcp add/i.test(visible), 'aucune commande hors des volets repliés');
+      for (const [bouton, id] of page.matchAll(/<button [^>]*data-copie="([^"]+)"[^>]*>/g)) {
+        vrai(page.includes(`id="${id}"`), `le bouton copie #${id}, qui existe`);
+        vrai(/data-fait="[^"]+"/.test(bouton) && /data-secours="[^"]+"/.test(bouton), 'et dit si la copie a eu lieu ou non');
+      }
+      /* Une IA ne voit Longward que s'il est actif dans la conversation : le
+         geste se lit avant le message qui envoie les releves. */
+      const avantEnvoi = visible.slice(visible.indexOf('<h2>4.'), visible.indexOf('id="message"'));
+      vrai(/« \+ »|“\+”/.test(avantEnvoi.replace(/\u00a0/g, ' ')) && /@/.test(avantEnvoi), 'l’étape 4 dit d’activer Longward avant d’envoyer');
+      for (const id of ['avecLien', 'sansLien', 'adresse']) vrai(page.includes(`id="${id}"`), `#${id} attendu par guide.js`);
+    }
+    for (const balise of ['h2', 'li', 'p', 'dt', 'dd', 'details', 'button', 'code', 'figure']) {
       const compter = page => page.split(new RegExp(`<${balise}[ >]`)).length;
       eq(compter(fr), compter(en), `autant de <${balise}> dans les deux versions`);
     }

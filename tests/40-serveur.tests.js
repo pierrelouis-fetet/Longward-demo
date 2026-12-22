@@ -60,6 +60,21 @@ suite('L’ouverture publique se réserve au site sans comptes', () => {
     eq(r.status, 401, 'la page de connexion, pas l’application');
     vrai((await r.text()) !== 'application', 'l’application n’est pas servie');
   });
+
+  test('le guide reçoit le lien du connecteur sans session, et jamais une adresse mal écrite', async () => {
+    const w = await serveurNeuf();
+    const ferme = { DASHBOARD_PASSWORD: 'mot-de-passe-de-test' };
+    const lien = async URL_MCP => {
+      const r = await w.fetch(requeteServeur('/api/connecteur'), { ...ferme, ...(URL_MCP === undefined ? {} : { URL_MCP }) });
+      return r.status === 200 ? (await r.json()).adresse : `statut ${r.status}`;
+    };
+    eq(await lien('https://ia.longward.test/mcp'), 'https://ia.longward.test/mcp', 'le lien de l’instance');
+    for (const faux of [undefined, '', 'ia.longward.test/mcp', 'http://ia.longward.test/mcp', 'https://ia.longward.test/',
+      'https://a:b@ia.longward.test/mcp', 'https://ia.longward.test/mcp?x=1', 'https://ia.longward.test/mcp?', 'https://ia.longward.test/mcp#', 'javascript:alert(1)']) {
+      eq(await lien(faux), null, `${faux} : aucun lien, le guide renvoie à l’invitation`);
+    }
+    eq((await w.fetch(requeteServeur('/api/state'), ferme)).status, 403, 'le reste demande toujours une session');
+  });
 });
 
 suite('La passerelle de marché a un frein', () => {

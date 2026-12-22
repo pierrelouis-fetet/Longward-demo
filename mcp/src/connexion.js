@@ -441,7 +441,7 @@ async function pageConsentement(request, conf, info, handle, headers, identite, 
     + `<p class="petit">${t('consentement_demande', { client: info.clientDomain && info.clientDomain !== nom ? `${nom} (${info.clientDomain})` : nom })}`
     + ` ${t('consentement_compte', { adresse: identite ? identite.email : conf.email })}</p>`
     + (neuf ? `<p>${t('consentement_neuf')}</p>` : '')
-    + `<p class="prudence">${t('consentement_prudence')}</p>`
+    + `<p>${t('consentement_prudence')}</p>`
     + `<form method="post" action="/consentement" class="choix"><input type="hidden" name="handle" value="${echapper(handle)}">`
     + (identite ? `<input type="hidden" name="preuve" value="${echapper(await preuveConsentement(conf, handle, identite))}">` : '')
     + choix('autoriser_ecriture', 'choix_ecriture', 'choix_ecriture_texte', ` <em>${t('choix_recommande')}</em>`)

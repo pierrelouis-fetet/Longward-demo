@@ -163,7 +163,7 @@ test('le consentement en anglais dit la meme chose', async () => {
   assert.equal(r.status, 200);
   assert.match(html, /lang="en"/);
   const v = visible(html);
-  for (const m of ['Claude wants to access your Longward', `Longward account: ${A.email}`, 'Only accept if', 'accounts, positions, budget, history and monthly notes',
+  for (const m of ['Claude wants to access your Longward', `Longward account: ${A.email}`, 'If you did not ask for anything, refuse', 'accounts, positions, budget, history and monthly notes',
     'deletes and restores', 'without asking you again', 'backup is taken before each change', 'technically read', '30 days', 'href="/autorisations"', 'you go back to claude.ai']) assert.ok(v.includes(m), m);
 });
 
@@ -172,7 +172,7 @@ test('le consentement dit tout ce qui engage sans rien deplier, le choix recomma
   const { r, html } = await i.jusquauConsentement(A, { client: CLAUDE });
   assert.equal(r.status, 200);
   const v = visible(html);
-  for (const m of ['Claude veut accéder à ton Longward', 'Claude (claude.ai)', A.email, 'N’accepte que si tu viens toi-même',
+  for (const m of ['Claude veut accéder à ton Longward', 'Claude (claude.ai)', A.email, 'Si tu n’as rien demandé, refuse',
     'comptes, positions, budget, historique et notes', 'supprime et restaure', 'sans te redemander', 'envoie tes relevés ou des captures à ton IA', 'sauvegarde est prise avant chaque changement',
     'peut techniquement lire', '30 jours', 'href="/autorisations"', 'tu reviens sur claude.ai']) assert.ok(v.includes(m), m);
   const ordre = ['value="autoriser_ecriture"', 'value="autoriser"', 'value="refuser"'].map(x => v.indexOf(x));

@@ -311,9 +311,10 @@ only" grants reading alone.
   page](https://claude.ai/customize/connectors), "+ Add", "Add custom
   connector", paste the address, "Continue", "Add", then "Connect". A free
   account accepts a single custom connector.
-- **ChatGPT** (website; Business, Enterprise and Edu accounts according to
-  OpenAI's help): "Plugins", "+", "Add custom MCP server", the address under
-  "Connection", OAuth, "Create as a plugin", then install it.
+- **ChatGPT** (website): "Plugins", "Add" (or "+"), "Add custom MCP server",
+  the address under "Connection", OAuth, "Create as a plugin", then install it.
+  OpenAI's help lists Business, Enterprise and Edu; it was also tried
+  successfully on a Plus account in December 2026. Free accounts: not checked.
 - **Claude Code**: `claude mcp add --transport http longward <address>`, then
   `/mcp` in a session.
 - **Codex**: `codex mcp add longward --url <address>`; if the sign-in does not
@@ -431,7 +432,9 @@ back through the address page, the only one that carries the check.
 In `wrangler.beta.jsonc`: `UTILISATEURS`, `URL_MCP`, `URL_APP`,
 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `QUOTA_COMPTE_JOUR` (20),
 `QUOTA_GLOBAL_JOUR` (40), and `TURNSTILE_SITE_KEY` if needed. Secrets:
-`CLE_COOKIE`, and `TURNSTILE_SECRET_KEY` with Turnstile.
+`CLE_COOKIE`, and `TURNSTILE_SECRET_KEY` with Turnstile. In the **app's** own
+settings, `URL_MCP` with the same value: its guide then shows the link with a
+"Copy" button, instead of sending people back to their invitation.
 `SUPABASE_PUBLISHABLE_KEY` is the publishable key (`sb_publishable_…`, or the
 older token with the `anon` role). A secret key in its place, a
 `SUPABASE_SERVICE_ROLE_KEY` setting, or a single-owner setting (`ETAT_CLE`,

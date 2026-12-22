@@ -14,6 +14,18 @@ const HEADERS = {
   'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8',
 };
 
+/* `URL_MCP` porte l'adresse du connecteur MCP de cette instance. Absente ou mal
+   ecrite, le guide renvoie la personne a son invitation : il ne donne jamais a
+   coller une adresse qui ne menerait nulle part. */
+function adresseDuConnecteur(env) {
+  let url;
+  try { url = new URL(env.URL_MCP); } catch { return null; }
+  /* La fin de `href` attrape le `?` ou le `#` nu, que `search` et `hash` taisent. */
+  const nue = url.protocol === 'https:' && url.pathname === '/mcp' && url.href.endsWith('/mcp')
+    && !url.search && !url.hash && !url.username && !url.password;
+  return nue ? url.href : null;
+}
+
 const json = (data, status = 200, entetes = {}) => new Response(JSON.stringify(data), {
   status,
   headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...entetes },
@@ -1518,7 +1530,8 @@ export default {
       '/confidentialite.html', '/confidentialite',
       '/privacy.html', '/privacy',
       '/brancher-une-ia.html', '/brancher-une-ia',
-      '/connect-an-ai.html', '/connect-an-ai'];
+      '/connect-an-ai.html', '/connect-an-ai', '/guide/guide.js',
+      '/api/connecteur'];
     const captureDuGuide = /^\/guide\/[a-z-]+\.webp$/.test(path);
 
     const email = await accessEmail(request, env);
@@ -1558,6 +1571,8 @@ export default {
     }
 
     try {
+      if (path === '/api/connecteur') return json({ adresse: adresseDuConnecteur(env) });
+
       if (path === '/api/account/delete-code' && request.method === 'POST') {
         if (!appIdentity) return json({ error: 'identité requise' }, 403);
         const parIp = await compteur(env, `otp:ip:${clientIp(request)}`,

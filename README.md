@@ -103,7 +103,7 @@ is `https://longward-mcp.<your-subdomain>.workers.dev/mcp`:
 | Client | How |
 |---|---|
 | **Claude** (web, desktop, then mobile) | [Connectors page](https://claude.ai/customize/connectors), “+ Add”, “Add custom connector”, paste the address |
-| **ChatGPT** (Business, Enterprise, Edu) | Plugins, “+”, “Add custom MCP server”, paste the address |
+| **ChatGPT** (Plus, Business, Enterprise, Edu) | Plugins, “Add”, “Add custom MCP server”, paste the address |
 | **Claude Code** | `claude mcp add --transport http longward <address>`, then `/mcp` |
 | **Codex** | `codex mcp add longward --url <address>` |
 

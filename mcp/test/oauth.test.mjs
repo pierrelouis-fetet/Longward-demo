@@ -523,8 +523,8 @@ test('la page de consentement nomme le client, previent, et se protege', async (
   /* Ce qui engage se lit sans rien deplier, dans les deux langues, et nomme
      le compte que l'accord ouvre. */
   for (const [langue, mots] of [
-    ['fr', ['ChatGPT veut accéder à ton Longward', `Compte Longward : ${EMAIL}`, 'N’accepte que si', 'supprime et restaure', '30 jours', 'tu reviens sur chatgpt.com']],
-    ['en', ['ChatGPT wants to access your Longward', `Longward account: ${EMAIL}`, 'Only accept if', 'deletes and restores', '30 days', 'you go back to chatgpt.com']],
+    ['fr', ['ChatGPT veut accéder à ton Longward', `Compte Longward : ${EMAIL}`, 'Si tu n’as rien demandé, refuse', 'supprime et restaure', '30 jours', 'tu reviens sur chatgpt.com']],
+    ['en', ['ChatGPT wants to access your Longward', `Longward account: ${EMAIL}`, 'If you did not ask for anything, refuse', 'deletes and restores', '30 days', 'you go back to chatgpt.com']],
   ]) {
     const c = await jusquauConsentement(CLIENTS.ChatGPT, { langue });
     assert.ok(c.html.includes(`lang="${langue}"`), langue);
