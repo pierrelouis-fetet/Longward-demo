@@ -950,20 +950,21 @@ const escHtml = value => String(value || '').replace(/[&<>"']/g, c => ({
 
 const AUTH_STYLE = `<style>
 *{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-background:#08080A;color:#ECEADF;margin:0;min-height:100dvh;display:grid;place-items:center;
-padding:24px;background-image:radial-gradient(60em 40em at 20% -10%,rgba(126,77,255,.16),transparent 60%)}
-form{width:min(25em,100%);background:#121216;border:1px solid #292930;border-radius:18px;padding:28px}
+background:#0a0a0c;color:#f4f4f6;margin:0;min-height:100dvh;display:grid;place-items:center;
+padding:24px}
+form{width:min(25em,100%);background:#131316;border:1px solid #222226;border-radius:16px;padding:28px}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;font-weight:650}.brand img{border-radius:8px}
-h1{font-size:25px;margin:0 0 8px}p{color:#aaa8b0;font-size:14px;line-height:1.55}
+h1{font-size:25px;margin:0 0 8px}p{color:#b4b5bd;font-size:14px;line-height:1.55}
 label{display:block;font-size:13px;margin:22px 0 7px}input{width:100%;font:inherit;font-size:16px;
-padding:13px 14px;border-radius:11px;border:1px solid #35353e;background:#0e0e12;color:#fff}
-button{width:100%;font:inherit;font-weight:650;padding:13px;margin-top:18px;border:0;border-radius:11px;
-color:#fff;background:linear-gradient(135deg,#7E4DFF,#9A63FF);cursor:pointer}.err{color:#ff7770}
-.legal{font-size:11.5px;text-align:center;margin-top:18px}.legal a{color:#b98cff}
+padding:13px 14px;border-radius:9px;border:1px solid #37373d;background:#0a0a0c;color:#f4f4f6}
+button{width:100%;font:inherit;font-weight:600;padding:13px;margin-top:18px;border:0;border-radius:9px;
+color:#0a0a0c;background:#f4f4f6;cursor:pointer}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #a787ed;outline-offset:2px}.err{color:#ff7770}
+.legal{font-size:11.5px;text-align:center;margin-top:18px}.legal a{color:#a787ed}
  .langues{font-size:11.5px;text-align:center;margin-top:14px;display:flex;justify-content:center;gap:10px}
- .langues a{color:#6F6D76;text-decoration:none;padding:4px 2px}
- .langues a.on{color:#B9B7B0;font-weight:620}
- .langues span{color:#3A3A42}</style>`;
+ .langues a{color:#92949e;text-decoration:none;padding:4px 2px}
+ .langues a.on{color:#f4f4f6;font-weight:620}
+ .langues span{color:#37373d}</style>`;
 
 /* LES PAGES DU WORKER PARLENT LA LANGUE DU VISITEUR.
 
