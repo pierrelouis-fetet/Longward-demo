@@ -35,6 +35,7 @@ function repondreSupabase(chemin, corps, entetes) {
   supabase.appels.push({ chemin, corps, entetes });
   const forcee = supabase.reponse[chemin.split('?')[0]];
   if (forcee instanceof Error) throw forcee;
+  if (forcee instanceof Response) return forcee;
   if (forcee) return Response.json(forcee.corps || {}, { status: forcee.statut || 200 });
   const compte = supabase.annuaire.get(corps.email);
   if (chemin === '/auth/v1/otp') return compte ? Response.json({}) : Response.json({ msg: 'Signups not allowed for otp' }, { status: 422 });

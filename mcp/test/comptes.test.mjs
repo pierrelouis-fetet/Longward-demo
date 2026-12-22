@@ -117,8 +117,8 @@ test('la session Supabase se ferme, seule, et rien ne s ecrit avant l identifica
 });
 
 test('une adresse inconnue et une adresse connue rendent la meme page', async () => {
-  const i = instance();
   const rendu = async (adresse, reponse = null) => {
+    const i = instance();
     const bocal = new Bocal();
     const p = await i.page('/connexion?retour=/autorisations', bocal);
     supabase.reponse = reponse ? { '/auth/v1/otp': reponse } : {};
@@ -128,9 +128,14 @@ test('une adresse inconnue et une adresse connue rendent la meme page', async ()
   const inconnue = await rendu('inconnue@exemple.test');
   assert.equal(inconnue.statut, 200);
   assert.deepEqual(inconnue, await rendu(A.email));
-  /* Le frein du fournisseur ne tombe que sur une adresse connue : le dire
-     dirait qu'elle l'est. */
-  assert.deepEqual(inconnue, await rendu(A.email, { statut: 429, corps: { error_code: 'over_email_send_rate_limit' } }));
+  /* Le frein du fournisseur et la panne du courrier ne tombent que sur une
+     adresse connue : les dire dirait qu'elle l'est. */
+  const trop = new DOMException('trop long', 'TimeoutError');
+  for (const reponse of [{ statut: 429, corps: { error_code: 'over_email_send_rate_limit' } },
+    { statut: 500, corps: { error_code: 'unexpected_failure' } }, { statut: 504, corps: { error_code: 'request_timeout' } },
+    trop, new Response(new ReadableStream({ start: c => c.error(trop) }), { status: 500 })]) {
+    assert.deepEqual(await rendu(A.email, reponse), inconnue, String(reponse.statut || reponse.name || 'corps interrompu'));
+  }
 });
 
 test('les pages du connecteur renvoient vers l app un compte sans espace, sans rien inscrire', async () => {
@@ -179,8 +184,9 @@ test('freins : adresse, code, IP, sur les seaux de l app', async () => {
 
 test('Supabase ou la base en panne : refus temporaire, jamais une connexion', async () => {
   for (const [chemin, reponse, attendu] of [
-    ['/auth/v1/otp', { statut: 500 }, 502], ['/auth/v1/otp', new Error('reseau'), 503],
-    ['/auth/v1/verify', { statut: 500 }, 502], ['/auth/v1/verify', new Error('reseau'), 503],
+    ['/auth/v1/otp', { statut: 500 }, 503], ['/auth/v1/otp', { statut: 401, corps: { error_code: 'x' } }, 503],
+    ['/auth/v1/otp', new Error('reseau'), 503],
+    ['/auth/v1/verify', { statut: 500 }, 503], ['/auth/v1/verify', new Error('reseau'), 503],
     ['/auth/v1/verify', { corps: { user: { id: A.id, email: A.email } } }, 403],
     ['/auth/v1/verify', { corps: { user: { id: A.id, email: B.email, email_confirmed_at: 'x' } } }, 403],
     ['/auth/v1/verify', { corps: { user: { id: 'proprietaire', email: A.email, email_confirmed_at: 'x' } } }, 403],

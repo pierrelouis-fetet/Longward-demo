@@ -177,6 +177,16 @@ async function supabase(conf, chemin, corps, jeton = null) {
   return { ok: r.ok, statut: r.status, lire: () => r.json() };
 }
 
+/* Le motif que donne le service de comptes lui-meme ; vide quand c'est une
+   passerelle ou un projet en pause qui repond a sa place. Un delai depasse
+   pendant la lecture remonte : ce n'est pas une reponse sans motif. */
+async function motifDuService(reponse) {
+  try { return String((await reponse.lire())?.error_code || ''); } catch (e) {
+    if (e?.name === 'TimeoutError') throw e;
+    return '';
+  }
+}
+
 /* 'ok', 'refus' ou 'panne' : injoignable, le controle ne laisse pas passer. */
 async function controlerTurnstile(request, conf, jeton) {
   if (!conf.turnstileSecret) return 'ok';
@@ -197,11 +207,13 @@ const adresseIp = request => request.headers.get('CF-Connecting-IP') || 'ip-inco
 
 /* Envoie un code a `adresse`. Rend null, ou le refus { motif, erreur,
    statut }. Les memes freins et les memes controles pour un premier envoi et
-   pour un renvoi. UN REFUS DU FOURNISSEUR NE SE DIT PAS : une adresse sans compte
-   en recoit un (422), une adresse connue qui redemande trop vite en recoit un
-   autre (429), et les distinguer dirait qui a un compte. La page est la meme ;
-   le journal garde la nature du refus. Seuls les freins du connecteur, poses
-   avant de savoir si l'adresse existe, et une panne du fournisseur se voient. */
+   pour un renvoi. CE QUE LE FOURNISSEUR REFUSE NE SE DIT PAS : une adresse sans
+   compte recoit un 422 ; une adresse connue recoit un 429 si elle redemande
+   trop vite, un 500 si le courrier ne part pas, rien a temps s'il traine. Les
+   distinguer dirait qui a un compte. La page est la meme ; le journal garde la
+   nature du refus. Se voient seulement ce qui ne depend pas de l'adresse : les
+   freins du connecteur, une clef refusee (401), et une panne ou le service n'a
+   pas repondu lui-meme (pas de `error_code`). */
 async function envoyerCode(request, env, conf, p, adresse) {
   const refus = (motif, erreur, statut) => ({ motif, erreur, statut });
   try {
@@ -210,9 +222,20 @@ async function envoyerCode(request, env, conf, p, adresse) {
     if (humain === 'panne') return refus('turnstile_injoignable', 'erreur_fournisseur', 503);
     if (humain !== 'ok') return refus('turnstile', 'c_robot', 400);
     if (!await env.COMPTES.freiner(`otp:mail:${adresse}`, ABUS.mailParAdresse)) return refus('frein_adresse', 'c_trop', 429);
-    const envoi = await supabase(conf, '/auth/v1/otp', { email: adresse, create_user: false });
+    let envoi, motif = '';
+    try {
+      envoi = await supabase(conf, '/auth/v1/otp', { email: adresse, create_user: false });
+      if (envoi.statut >= 500) motif = await motifDuService(envoi);
+    } catch (e) {
+      if (e?.name !== 'TimeoutError') throw e;
+      journaliser('connexion_refusee', { motif: 'fournisseur_envoi' });
+      return null;
+    }
+    if (envoi.ok) return null;
+    const refuse = envoi.statut >= 400 && envoi.statut < 500 && envoi.statut !== 401;
+    if (!refuse && !motif) return refus('fournisseur', 'erreur_fournisseur', 503);
     if (envoi.statut === 429) journaliser('connexion_refusee', { motif: 'fournisseur_frein' });
-    if (!envoi.ok && !(envoi.statut >= 400 && envoi.statut < 500)) return refus('fournisseur', 'erreur_fournisseur', 502);
+    if (!refuse) journaliser('connexion_refusee', { motif: 'fournisseur_envoi' });
     return null;
   } catch { return refus('indisponible', 'erreur_fournisseur', 503); }
 }
@@ -277,7 +300,7 @@ export async function recevoirCode(request, env, conf, ctx) {
     if (!await env.COMPTES.freiner(`code:mail:${charge.m}`, ABUS.essaisParAdresse)) return refuser('frein_code', 'c_trop', 429);
     const r = await supabase(conf, '/auth/v1/verify', { email: charge.m, token: code, type: 'email' });
     if (r.statut === 429) return refuser('fournisseur_frein', 'c_trop', 429);
-    if (!r.ok && !(r.statut >= 400 && r.statut < 500)) return refuser('fournisseur', 'erreur_fournisseur', 502);
+    if (!r.ok && !(r.statut >= 400 && r.statut < 500)) return refuser('fournisseur', 'erreur_fournisseur', 503);
     if (!r.ok) return refuser('code_refuse', 'c_code_faux', 401);
     rendu = await r.lire();
   } catch { return refuser('indisponible', 'erreur_fournisseur', 503); }
