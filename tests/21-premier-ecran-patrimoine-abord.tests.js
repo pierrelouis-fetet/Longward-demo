@@ -1365,7 +1365,7 @@ suite('La page de connexion se choisit sa langue', () => {
     const bloc = w.slice(w.indexOf('const CHOIX_LANGUE = lang => `'), w.indexOf('const EMAIL_LOGIN_PAGE'));
     vrai(/\[\['fr', 'Français'\], \['en', 'English'\]\]/.test(bloc),
       'deux langues, chacune nommée dans la sienne');
-    eq((bloc.match(/href="\?lang=\$\{code\}"/g) || []).length, 2, 'un lien par langue, dérivé du code');
+    eq((bloc.match(/href="\/\?lang=\$\{code\}"/g) || []).length, 2, 'un lien par langue, dérivé du code');
     vrai(/aria-current="page"/.test(bloc), 'la langue affichée se signale');
     vrai(/\.langues\{/.test(w), 'et elle a son style');
     /* Les deux pages le portent : celle qui demande l'adresse, et celle du code. */

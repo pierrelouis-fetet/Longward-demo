@@ -982,13 +982,16 @@ const AUTH_TEXTES = {
     titreCode: 'Verify · Longward',
     confidentialite: '/privacy',
     h1: 'Enter your space',
-    intro: 'We send you a one-time code. If this address is new, your account is created once it is verified.',
+    intro: 'We send a one-time code to your email.',
     labelEmail: 'Email address',
     bouton: 'Send me a code',
     legalAvant: 'By continuing, you confirm you have read the ',
     legalLien: 'privacy policy',
     h1Code: 'Check your email',
-    introAvant: 'Enter the code sent to ',
+    introAvant: 'Type the code you receive at ',
+    introApres: '. It only arrives if this address has access to Longward.',
+    rienRecu: 'Nothing yet? Check your spam folder, or ',
+    autreAdresse: 'try another address',
     labelCode: 'Code',
     boutonCode: 'Verify code',
     emailInvalide: 'Invalid email address.',
@@ -1007,13 +1010,16 @@ const AUTH_TEXTES = {
     titreCode: 'Vérification · Longward',
     confidentialite: '/confidentialite',
     h1: 'Entre dans ton espace',
-    intro: 'Tu reçois un code à usage unique. Si cette adresse est nouvelle, ton compte est créé après vérification.',
+    intro: 'Tu reçois un code à usage unique par e-mail.',
     labelEmail: 'Adresse e-mail',
     bouton: 'Recevoir mon code',
     legalAvant: 'En continuant, tu reconnais avoir lu la ',
     legalLien: 'politique de confidentialité',
     h1Code: 'Vérifie ton e-mail',
-    introAvant: 'Entre le code envoyé à ',
+    introAvant: 'Écris ici le code reçu à ',
+    introApres: '. Il n’arrive que si cette adresse a accès à Longward.',
+    rienRecu: 'Rien reçu ? Regarde dans les indésirables, ou ',
+    autreAdresse: 'essaie une autre adresse',
     labelCode: 'Code',
     boutonCode: 'Valider le code',
     emailInvalide: 'Adresse e-mail invalide.',
@@ -1054,10 +1060,14 @@ const TURNSTILE_WIDGET = siteKey => !siteKey ? '' :
   `<div class="cf-turnstile" data-sitekey="${escHtml(siteKey)}" data-theme="dark"></div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`;
 
+/* Les deux langues, nommees chacune dans la sienne : « Français » et
+   « English » se lisent pareil des deux cotes, donc aucune clef a traduire.
+   Le lien part de la racine : ces pages repondent aussi a l'envoi d'un
+   formulaire, et un lien relatif y viserait `/api/auth/...`, qui ne s'ouvre pas. */
 const CHOIX_LANGUE = lang => `<p class="langues">`
   + [['fr', 'Français'], ['en', 'English']].map(([code, nom]) => lang === code
-    ? `<a href="?lang=${code}" class="on" aria-current="page">${nom}</a>`
-    : `<a href="?lang=${code}">${nom}</a>`).join('<span aria-hidden="true">·</span>')
+    ? `<a href="/?lang=${code}" class="on" aria-current="page">${nom}</a>`
+    : `<a href="/?lang=${code}">${nom}</a>`).join('<span aria-hidden="true">·</span>')
   + `</p>`;
 
 const EMAIL_LOGIN_PAGE = (error, siteKey = '', T = AUTH_TEXTES.en) => `<!DOCTYPE html><html lang="${T.lang}"><meta charset="utf-8">
@@ -1072,10 +1082,10 @@ ${TURNSTILE_WIDGET(siteKey)}
 const VERIFY_PAGE = (email, error = '', T = AUTH_TEXTES.en) => `<!DOCTYPE html><html lang="${T.lang}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${T.titreCode}</title>${AUTH_STYLE}
 <form method="POST" action="/api/auth/verify-code?lang=${T.lang}"><div class="brand"><img src="/icon-192.png" alt="" width="34" height="34">Longward</div>
-<h1>${T.h1Code}</h1><p>${T.introAvant}<b>${escHtml(email)}</b>.</p>
+<h1>${T.h1Code}</h1>${email ? `<p>${T.introAvant}<b>${escHtml(email)}</b>${T.introApres}</p>` : ''}
 ${error ? `<p class="err">${escHtml(error)}</p>` : ''}<input name="email" type="hidden" value="${escHtml(email)}">
 <label for="code">${T.labelCode}</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" required autofocus>
-<button type="submit">${T.boutonCode}</button>${CHOIX_LANGUE(T.lang)}</form></html>`;
+<button type="submit">${T.boutonCode}</button><p class="legal">${T.rienRecu}<a href="/?lang=${T.lang}">${T.autreAdresse}</a>.</p>${CHOIX_LANGUE(T.lang)}</form></html>`;
 
 /* LA PORTE D'ENTREE MERITE LE SOIN DU RESTE.
 
@@ -1430,9 +1440,24 @@ export default {
         }
 
         const sent = await supabaseAuth(env, '/auth/v1/otp', { email, create_user: true });
+        /* CE QUE LE SERVICE DE COMPTES REFUSE NE SE DIT PAS. Inscriptions
+           fermees, une adresse sans compte recoit un 422 ; une adresse connue
+           recoit un 429 si elle redemande trop vite, et un 500 si le courrier ne
+           part pas. Les montrer dirait qui a un compte : la page est donc la
+           meme que pour un code parti. Le journal garde le statut et le motif,
+           sans l'adresse.
+
+           Une clef refusee (401) et une panne ou le service n'a pas repondu
+           lui-meme (pas de `error_code`) ne dependent pas de l'adresse : elles
+           se disent. En 503, jamais en 502 : sur un domaine a soi, Cloudflare
+           remplace le corps d'un 502 par sa propre page. */
         if (!sent.ok) {
-          return new Response(pageConnexion(T.envoiImpossible),
-            { status: sent.status === 429 ? 429 : 502, headers: htmlHeaders });
+          const motif = sent.data?.error_code;
+          console.warn('code non envoye', sent.status, motif || '');
+          if (sent.status === 401 || (sent.status >= 500 && !motif)) {
+            return new Response(pageConnexion(T.envoiImpossible),
+              { status: 503, headers: htmlHeaders });
+          }
         }
         return new Response(pageCode(email), { status: 200, headers: htmlHeaders });
       } catch (e) {

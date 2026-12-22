@@ -77,6 +77,76 @@ suite('L’ouverture publique se réserve au site sans comptes', () => {
   });
 });
 
+/* ------------------------------------------------------------------
+   La demande de code ne dit pas qui a un compte.
+
+   Le fournisseur repond autrement selon l'adresse ; la page, non. Une panne se
+   dit, elle, avec un statut dont l'hebergeur laisse passer le corps. La requete
+   est un objet simple : un navigateur interdit de poser `Origin` sur un `Request`.
+   ------------------------------------------------------------------ */
+suite('La demande de code ne dit pas qui a un compte', () => {
+  const SITE = 'https://longward.test';
+  const DB = { prepare: () => ({ bind: () => ({
+    first: async () => ({ count: 1, reset_at: Math.floor(Date.now() / 1000) + 900 }), run: async () => ({}) }), run: async () => ({}) }) };
+  const env = { ASSETS: assetsFactices, SUPABASE_URL: 'https://auth.longward.test', SUPABASE_PUBLISHABLE_KEY: 'cle', DB };
+  async function demander(repondre, lang = 'fr', adresse = 'personne@longward.test') {
+    const w = await serveurNeuf();
+    const fetch0 = globalThis.fetch, warn0 = console.warn;
+    const journal = [], sortis = [];
+    globalThis.fetch = async (url, init) => { sortis.push({ url: String(url), corps: JSON.parse(init.body) }); return repondre(); };
+    console.warn = (...mots) => journal.push(mots.join(' '));
+    try {
+      const formulaire = new FormData();
+      formulaire.set('email', adresse);
+      const r = await w.fetch({ method: 'POST', url: `${SITE}/api/auth/request-code?lang=${lang}`,
+        headers: new Headers({ Origin: SITE, 'CF-Connecting-IP': '203.0.113.7' }), formData: async () => formulaire }, env);
+      return { statut: r.status, page: await r.text(), journal: journal.join('\n'), sortis };
+    } finally { globalThis.fetch = fetch0; console.warn = warn0; }
+  }
+  const reponse = (statut, corps = {}) => () => new Response(JSON.stringify(corps), { status: statut });
+
+  test('adresse connue, inconnue ou trop pressée : la même page, mot pour mot', async () => {
+    for (const lang of ['fr', 'en']) {
+      const parti = await demander(reponse(200), lang);
+      eq(parti.statut, 200, 'le code est parti');
+      eq(parti.sortis.length, 1, 'une seule demande au fournisseur');
+      vrai(/name="code"/.test(parti.page) && parti.page.includes('personne@longward.test'), 'la page demande le code et rappelle l’adresse');
+      vrai((lang === 'fr' ? /n’arrive que si/ : /only arrives if/).test(parti.page), 'et ne promet pas un envoi certain');
+      eq(parti.journal, '', 'rien au journal quand tout va bien');
+      for (const [cas, statut, code] of [['sans compte, inscriptions fermées', 422, 'signup_disabled'],
+        ['compte connu, trop de demandes', 429, 'over_email_send_rate_limit'], ['adresse refusée', 400, 'email_address_invalid'],
+        ['compte connu, courrier en panne', 500, 'unexpected_failure'], ['compte connu, courrier trop lent', 504, 'request_timeout']]) {
+        const refus = await demander(reponse(statut, { error_code: code }), lang);
+        eq(refus.statut, parti.statut, `${cas} : le même statut`);
+        eq(refus.page, parti.page, `${cas} : la même page`);
+        vrai(refus.journal.includes(String(statut)) && !refus.journal.includes('personne@'), `${cas} : le journal a le statut, pas l’adresse`);
+      }
+    }
+  });
+
+  test('une panne se dit, avec un statut que l’hébergeur ne remplace pas', async () => {
+    for (const [cas, repondre] of [['fournisseur en panne', reponse(500)], ['passerelle en panne', reponse(502)],
+      ['clef refusée', reponse(401)], ['injoignable', () => { throw new TypeError('reseau'); }]]) {
+      const r = await demander(repondre);
+      eq(r.statut, 503, `${cas} : 503, jamais 502`);
+      vrai(/class="err"/.test(r.page) && /name="email" type="email"/.test(r.page), `${cas} : une phrase, et le formulaire pour réessayer`);
+    }
+  });
+
+  test('après l’envoi, changer de langue ou d’adresse ramène à la connexion', async () => {
+    const { page } = await demander(reponse(200));
+    const liens = [...page.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]);
+    eq(liens.length, 3, 'une autre adresse, et les deux langues');
+    const w = await serveurNeuf();
+    for (const lien of liens) {
+      const r = await w.fetch(new Request(new URL(lien, `${SITE}/api/auth/request-code?lang=fr`)), env);
+      const recu = await r.text();
+      vrai(/name="email" type="email"/.test(recu), `${lien} : la page de connexion, pas une erreur brute`);
+      vrai(recu.includes(`lang="${new URL(lien, SITE).searchParams.get('lang')}"`), `${lien} : dans la langue demandée`);
+    }
+  });
+});
+
 suite('La passerelle de marché a un frein', () => {
   test('le coût se compte en appels sortants au pire, partagé par les trois routes', async () => {
     await avecFournisseurFactice(async appels => {
