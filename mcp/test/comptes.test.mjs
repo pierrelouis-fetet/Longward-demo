@@ -118,30 +118,39 @@ test('la session Supabase se ferme, seule, et rien ne s ecrit avant l identifica
 
 test('une adresse inconnue et une adresse connue rendent la meme page', async () => {
   const i = instance();
-  const rendu = async adresse => {
+  const rendu = async (adresse, reponse = null) => {
     const bocal = new Bocal();
     const p = await i.page('/connexion?retour=/autorisations', bocal);
+    supabase.reponse = reponse ? { '/auth/v1/otp': reponse } : {};
     const r = await i.poster('/connexion/adresse', { parcours: champ(p.html, 'parcours'), adresse }, bocal);
-    return { statut: r.status, html: (await r.text()).replaceAll(adresse, 'ADRESSE').replace(/name="parcours" value="[^"]+"/, '') };
+    return { statut: r.status, html: (await r.text()).replaceAll(adresse, 'ADRESSE').replace(/name="parcours" value="[^"]+"/g, '') };
   };
-  assert.deepEqual(await rendu('inconnue@exemple.test'), await rendu(A.email));
+  const inconnue = await rendu('inconnue@exemple.test');
+  assert.equal(inconnue.statut, 200);
+  assert.deepEqual(inconnue, await rendu(A.email));
+  /* Le frein du fournisseur ne tombe que sur une adresse connue : le dire
+     dirait qu'elle l'est. */
+  assert.deepEqual(inconnue, await rendu(A.email, { statut: 429, corps: { error_code: 'over_email_send_rate_limit' } }));
 });
 
-test('un compte sans espace dans l app est renvoye vers elle, sans rien inscrire', async () => {
+test('les pages du connecteur renvoient vers l app un compte sans espace, sans rien inscrire', async () => {
   const i = instance({ comptes: [[B, REV_B]] });
-  const c = await i.jusquauConsentement(A);
+  const bocal = new Bocal();
+  const p = await i.page('/connexion?retour=/autorisations', bocal);
+  const c = await i.identifier(p.html, A, bocal);
   assert.equal(c.r.status, 403);
   assert.ok(c.html.includes(`href="${URL_APP}"`));
   assert.deepEqual(i.lire('SELECT * FROM mcp_comptes'), []);
   assert.deepEqual(i.kv.ecritures(), []);
 });
 
-test('un compte sans patrimoine : les outils disent quoi faire', async () => {
-  const i = instance({ comptes: [[A, null]] });
+test('un patrimoine efface dans l app : les outils disent quoi faire', async () => {
+  const i = instance();
   const j = await i.connecter(A);
+  i.sql("UPDATE portfolios SET body = '', revision = '' WHERE owner_id = ?", A.id);
   assert.ok((await i.outil(j.access_token, 'get_wealth')).erreur.includes(URL_APP));
   assert.ok((await i.outil(j.access_token, 'get_sync_status')).erreur.includes(URL_APP));
-  assert.equal(i.d1.ligne(A.id), null, 'aucun etat cree');
+  assert.deepEqual(i.d1.ligne(A.id), { body: '', revision: '' }, 'aucun etat recree');
 });
 
 /* --- les freins et les pannes de la connexion ------------------------------------ */
@@ -170,7 +179,7 @@ test('freins : adresse, code, IP, sur les seaux de l app', async () => {
 
 test('Supabase ou la base en panne : refus temporaire, jamais une connexion', async () => {
   for (const [chemin, reponse, attendu] of [
-    ['/auth/v1/otp', { statut: 429 }, 429], ['/auth/v1/otp', { statut: 500 }, 502], ['/auth/v1/otp', new Error('reseau'), 503],
+    ['/auth/v1/otp', { statut: 500 }, 502], ['/auth/v1/otp', new Error('reseau'), 503],
     ['/auth/v1/verify', { statut: 500 }, 502], ['/auth/v1/verify', new Error('reseau'), 503],
     ['/auth/v1/verify', { corps: { user: { id: A.id, email: A.email } } }, 403],
     ['/auth/v1/verify', { corps: { user: { id: A.id, email: B.email, email_confirmed_at: 'x' } } }, 403],

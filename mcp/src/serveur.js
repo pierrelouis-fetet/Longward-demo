@@ -20,7 +20,10 @@ const INSTRUCTIONS_COMMUNES = 'Les montants sont ceux que l’application affich
   + 'Ce connecteur ne passe aucun ordre de bourse, ne fait aucun virement et n’a accès à aucun identifiant bancaire.';
 const DE_QUI = 'Connecteur du patrimoine Longward de son propriétaire. ';
 const DE_QUI_COMPTE = 'Connecteur du patrimoine Longward de la personne connectée, titulaire de ce compte et propriétaire de ces données. ';
-const INSTRUCTIONS_LECTURE = INSTRUCTIONS_COMMUNES + ' Accès en lecture seule : il ne modifie rien.';
+const INSTRUCTIONS_LECTURE = INSTRUCTIONS_COMMUNES + ' Accès en lecture seule : il ne modifie rien. '
+  + 'Si l’utilisateur veut que tu modifies ses données, dis-lui de déconnecter Longward dans cette IA, de le reconnecter, puis de choisir « Lire et modifier ». '
+  + 'Si l’espace est vide, dis-lui qu’après avoir choisi « Lire et modifier » il pourra t’envoyer ses fichiers (relevés, captures d’écran, tableaux, exports) et que tu rempliras Longward pour lui ; '
+  + 'sinon, il saisit un premier compte dans l’application.';
 const INSTRUCTIONS_ECRITURE = INSTRUCTIONS_COMMUNES
   + ' Accès en écriture, application directe : chaque outil prepare_* calcule le changement et rend un aperçu exact '
   + '(avant, après, effets sur les totaux) ; apply_now: true, ou apply_change ensuite, l’applique. Applique ce que l’utilisateur t’a demandé, '
@@ -32,7 +35,15 @@ const INSTRUCTIONS_ECRITURE = INSTRUCTIONS_COMMUNES
   + 'regroupe les opérations liées en un seul changement (prepare_batch ou add_to_change). Si un changement est périmé, prépare-le de nouveau. '
   + 'Quand tu changes la valeur d’un fonds non coté ou d’un support de contrat, passe estime_le, la date que porte cette valeur '
   + '(celle de la VL, du relevé ou de la valorisation affichée) ; si la source n’en montre aucune, demande-la au propriétaire. '
-  + 'Sans elle, la valeur devient non datée et l’application la redemande.';
+  + 'Sans elle, la valeur devient non datée et l’application la redemande. '
+  + 'Avant ta première écriture, lis get_sync_status : s’il porte avertissement_demonstration, dis-le à l’utilisateur et attends son accord avant d’écrire, '
+  + 'même si tu as déjà sa demande. '
+  + 'Si l’espace est vide, propose-lui de tout remplir à partir de ses fichiers (relevés, captures d’écran, tableaux, exports) ou, à défaut, de commencer par un premier compte : son établissement, son type et son solde du jour. '
+  + 'Quand il t’envoie des fichiers pour remplir Longward, lis-les, crée d’abord les comptes en un seul changement (prepare_batch), '
+  + 'puis leurs lignes, crédits, revenus, charges et dépenses avec les identifiants rendus. N’invente ni montant ni date : demande ce qui manque. '
+  + 'Finis par la liste de ce que tu as rempli et de ce qui reste à vérifier.';
+/* Ou l'utilisateur reprend la main, a dire quand il le demande. */
+const instructionsAcces = hote => ` L’utilisateur voit, suspend et retire les accès des IA sur https://${hote}/autorisations.`;
 
 const CODES_ETAT = ['absent', 'acces', 'configuration', 'format', 'illisible', 'outil', 'schema', 'structure', 'volume'];
 const ANNOTATIONS_LECTURE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -57,7 +68,7 @@ export function creerServeur(envRequete, portees, client = null) {
   const { WEALTH_APPLICATION, ECRITURE, ...env } = envRequete;
   const deQui = env.UTILISATEUR_ID ? DE_QUI_COMPTE : DE_QUI;
   const serveur = new McpServer({ name: 'longward', title: 'Longward', version: VERSION_CONNECTEUR },
-    { instructions: deQui + (ecriture ? INSTRUCTIONS_ECRITURE : INSTRUCTIONS_LECTURE) });
+    { instructions: deQui + (ecriture ? INSTRUCTIONS_ECRITURE : INSTRUCTIONS_LECTURE) + instructionsAcces(env.HOTE_CANONIQUE) });
   if (ecriture) enregistrerEcriture(serveur, typeof ECRITURE === 'function' ? ECRITURE() : { ...env, WEALTH: WEALTH_APPLICATION || env.WEALTH }, client);
   if (!portees.includes(PORTEE_LECTURE)) return serveur;
   for (const o of OUTILS_LECTURE) {

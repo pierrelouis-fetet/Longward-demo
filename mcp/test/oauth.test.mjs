@@ -145,7 +145,7 @@ async function jusquauConsentement(client, options = {}) {
   bocal.prendre(r1);
   const code = 'code-' + aleatoire(8);
   access.attendus.set(code, { nonce: vers.searchParams.get('nonce'), challenge: vers.searchParams.get('code_challenge') });
-  const r2 = await appeler(new Request(`${ORIGINE}/callback?code=${code}&state=${encodeURIComponent(vers.searchParams.get('state'))}${options.retourEnPlus || ''}`, { headers: { Cookie: bocal.entete() } }));
+  const r2 = await appeler(new Request(`${ORIGINE}/callback?code=${code}&state=${encodeURIComponent(vers.searchParams.get('state'))}${options.retourEnPlus || ''}`, { headers: { Cookie: bocal.entete(), ...(options.langue ? { 'Accept-Language': options.langue } : {}) } }));
   bocal.prendre(r2);
   return { r2, bocal, verificateur, html: await r2.text() };
 }
@@ -319,6 +319,13 @@ test('aucune ecriture KV sans authentification, sur toutes les routes publiques'
   assert.deepEqual(ecarts, []);
   assert.deepEqual(kv.ecritures(), []);
   assert.ok(!appelsSortants.some(u => u.includes('pirate.example')), 'aucun document de client inconnu n est telecharge');
+});
+
+test('la page d aide ne renvoie pas au guide, que l app de cette instance ne sert pas forcement', async () => {
+  neuf();
+  const html = await (await appeler(new Request(ORIGINE + '/'))).text();
+  assert.match(html, /claude\.ai\/customize\/connectors/);
+  assert.doesNotMatch(html, /brancher-une-ia|connect-an-ai/);
 });
 
 test('une autre identite Access est refusee, sans aucune ecriture', async () => {
@@ -505,7 +512,7 @@ test('la page de consentement nomme le client, previent, et se protege', async (
   neuf();
   const { r2, html } = await jusquauConsentement(CLIENTS.ChatGPT);
   assert.match(html, /ChatGPT \(chatgpt\.com\)/);
-  assert.match(html, /lecture seule/);
+  assert.match(html, /Lire seulement/);
   assert.match(html, /refuse/);
   const csp = r2.headers.get('Content-Security-Policy');
   assert.match(csp, /frame-ancestors 'none'/);
@@ -513,8 +520,24 @@ test('la page de consentement nomme le client, previent, et se protege', async (
   assert.match(csp, /form-action 'self' https:\/\/chatgpt\.com/);
   assert.equal(r2.headers.get('Cache-Control'), 'no-store');
   assert.equal(r2.headers.get('Referrer-Policy'), 'same-origin');
-  const en = await jusquauConsentement(CLIENTS.ChatGPT, {});
-  assert.ok(en.html.includes('lang="fr"'));
+  /* Ce qui engage se lit sans rien deplier, dans les deux langues, et nomme
+     le compte que l'accord ouvre. */
+  for (const [langue, mots] of [
+    ['fr', ['ChatGPT veut accéder à ton Longward', `Compte Longward : ${EMAIL}`, 'N’accepte que si', 'supprime et restaure', '30 jours', 'tu reviens sur chatgpt.com']],
+    ['en', ['ChatGPT wants to access your Longward', `Longward account: ${EMAIL}`, 'Only accept if', 'deletes and restores', '30 days', 'you go back to chatgpt.com']],
+  ]) {
+    const c = await jusquauConsentement(CLIENTS.ChatGPT, { langue });
+    assert.ok(c.html.includes(`lang="${langue}"`), langue);
+    const visible = c.html.replace(/<details>[\s\S]*?<\/details>/g, '');
+    for (const m of mots) assert.ok(visible.includes(m), `${langue} : ${m}`);
+  }
+  /* Chaque client par son nom, et la vraie destination du retour. */
+  for (const [cle, nom, retour] of [['Claude.ai', 'Claude', 'claude.ai.'], ['ChatGPT (adresse par connecteur)', 'ChatGPT', 'chatgpt.com.'],
+    ['Claude Code', 'Claude Code', 'localhost (une application sur cet ordinateur).'], ['Codex', 'Codex', '127.0.0.1 (une application sur cet ordinateur).']]) {
+    const c = await jusquauConsentement(CLIENTS[cle]);
+    assert.ok(c.html.includes(`<h1>${nom} veut accéder à ton Longward</h1>`), cle);
+    assert.ok(c.html.includes(`tu reviens sur ${retour}`), `${cle} : ${/tu reviens sur [^<]*/.exec(c.html)?.[0]}`);
+  }
 });
 
 test('le journal ne contient ni montant, ni adresse, ni jeton, ni texte libre', async () => {

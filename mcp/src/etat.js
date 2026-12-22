@@ -49,6 +49,18 @@ const CACHE_LECTURE = 30;
 const dateDeCorps = texte => { try { return JSON.parse(texte)?.meta?.savedAt || null; } catch { return null; } };
 const octets = texte => new TextEncoder().encode(texte).length;
 
+/* Un etat ne du jeu de demonstration de l'app publique : sa graine pose
+   `seedVersion`, un entier positif, et un etat saisi, vide ou importe n'en a
+   pas (`issuDeLaGraine`, store-01-socle.js). Ce qui a ete saisi depuis reste
+   dans le meme etat : l'avertissement ne dit donc pas que tout est faux. */
+export const estDemonstration = etat => Number(etat?.seedVersion) > 0;
+export const AVERTISSEMENT_DEMONSTRATION = 'Cet espace vient du jeu de démonstration de Longward : ses chiffres sont fictifs, sauf ce que l’utilisateur y a saisi depuis. '
+  + 'Dis-le-lui, et demande-lui avant d’écrire dans cet espace.';
+/* Un changement qui ramene la demonstration dans un espace qui n'en vient
+   pas : une sauvegarde d'avant, qu'on restaure. */
+export const AVERTISSEMENT_RETOUR_DEMONSTRATION = 'Ce changement remettrait en place le jeu de démonstration de Longward, aux chiffres fictifs, à la place des données actuelles. '
+  + 'Dis-le à l’utilisateur, et demande-lui avant de l’appliquer.';
+
 export class ErreurEtat extends Error {
   constructor(code, message) {
     super(message);
@@ -138,7 +150,7 @@ export async function lireEtat(env) {
   const enPlace = env.ETAT_D1 ? await env.ETAT_D1.lire() : await lireEnPlace(env, cle);
   if (!enPlace) {
     throw new ErreurEtat('absent', env.ETAT_D1
-      ? `Ton espace Longward n’existe pas encore : ouvre ${env.URL_APP} une fois, connecte-toi avec la même adresse, puis réessaie.`
+      ? `Ton espace Longward n’a pas de données en ligne : ouvre ${env.URL_APP}, connecte-toi avec la même adresse, puis réessaie.`
       : 'Aucun état Longward en ligne.');
   }
   const value = enPlace.texte;

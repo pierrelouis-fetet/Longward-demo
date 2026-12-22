@@ -54,6 +54,17 @@ function clientDe(id) {
   return CLIENTS.find(c => c.hote === u.hostname && c.chemin.test(u.pathname)) || null;
 }
 export const clientAutorise = id => clientDe(id) !== null;
+/* Le nom d'un client accepte, pour les pages : deduit de l'adresse de son
+   document et d'elle seule, jamais d'un texte recu. Les formes propres a
+   Claude Code et a Codex sont documentees ; toute autre adresse admise ne
+   prouve que son editeur, et porte le nom de son application principale. */
+export function nomClient(id) {
+  const c = clientDe(id);
+  if (!c) return null;
+  const chemin = new URL(id).pathname;
+  if (c.editeur === 'claude') return chemin === '/oauth/claude-code-client-metadata' ? 'Claude Code' : 'Claude';
+  return chemin.startsWith('/oauth/codex/') ? 'Codex' : 'ChatGPT';
+}
 export function retourAutorise(id, retour) {
   const c = clientDe(id);
   return !!c && typeof retour === 'string' && retour.length <= 300 && c.retours.some(r => r.test(retour));
@@ -135,6 +146,21 @@ export async function controlerJeton(request) {
     return { reponse: erreurOAuth(400, 'invalid_request', 'code_verifier is required'), motif: 'pkce_absent' };
   }
   return { requete: new Request(request, { body: corps }) };
+}
+
+/* L'adresse du connecteur ouverte dans un navigateur : une personne, pas un
+   client MCP. Tout doit le dire a la fois (une navigation de document qui
+   attend du HTML), et rien ne doit evoquer un client : ni jeton, ni flux
+   d'evenements, ni en-tete MCP. Le moindre doute garde le 401 et son
+   `WWW-Authenticate`, dont les clients ont besoin pour s'authentifier. */
+export function navigationHumaine(request) {
+  const e = request.headers;
+  /* Les types demandes, hors ceux que le client refuse (`q=0`). */
+  const types = (e.get('Accept') || '').toLowerCase().split(',').map(x => x.split(';').map(y => y.trim()));
+  const demande = type => types.some(([nom, ...p]) => nom === type && !p.some(y => /^q=0(\.0*)?$/.test(y)));
+  return request.method === 'GET' && e.get('Sec-Fetch-Mode') === 'navigate' && e.get('Sec-Fetch-Dest') === 'document'
+    && demande('text/html') && !types.some(([nom]) => nom === 'text/event-stream')
+    && !e.has('Authorization') && ![...e.keys()].some(k => k.toLowerCase().startsWith('mcp-'));
 }
 
 /* Le controle d'une requete MCP : corps borne, lu une seule fois. */

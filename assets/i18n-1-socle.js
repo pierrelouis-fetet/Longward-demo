@@ -98,6 +98,7 @@ const I18N = {
     'nav.settings': 'Preferences',
     'nav.notifications': 'Notifications',
     'nav.networth': 'Net worth',
+    'account.ai': 'Connect an AI',
     'account.privacy': 'Privacy',
     'account.licence': 'AGPL-3.0',
     'account.signout': 'Sign out',

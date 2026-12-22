@@ -22,7 +22,7 @@
    dans un champ `*_omis`, ou marque d'un `tronque`. */
 
 import * as z from 'zod';
-import { lireEtat, ErreurEtat } from './etat.js';
+import { lireEtat, ErreurEtat, estDemonstration, AVERTISSEMENT_DEMONSTRATION } from './etat.js';
 import { noyauPour, observation, VERSION_SOURCES } from './calculs.js';
 import { aujourdhuiParis } from './fuseau.js';
 import { ecrituresSuspendues } from './ecriture/changements.js';
@@ -73,6 +73,7 @@ const contexte = {
   enregistre_le: z.string().max(40).nullable().describe('dernier enregistrement de l’état par l’app (ne désigne pas seul une version : voir revision)'),
   revision: z.string().max(80).describe('révision de l’état lu : identifie la version observée'),
   perimetre: z.string().max(600).describe('ce que couvre la réponse'),
+  avertissement_demonstration: z.string().max(400).optional().describe('présent si l’espace vient du jeu de démonstration : à dire à l’utilisateur'),
 };
 const sortie = champs => z.object({ ...contexte, ...champs }).strict();
 
@@ -764,7 +765,7 @@ outil({
 const outilSynchro = {
   nom: 'get_sync_status',
   titre: 'État de la synchronisation',
-  description: 'Ce que le connecteur lit : révision et date du dernier enregistrement, versions de format, et les limites de fraîcheur. Les écritures ne sont pas disponibles dans cette version.',
+  description: 'Ce que le connecteur lit : révision et date du dernier enregistrement, versions de format, les limites de fraîcheur, et ce que cette connexion permet d’écrire.',
   perimetre: 'L’état tel que le stockage l’a rendu à cette lecture.',
   entree: z.object({}).strict(),
   sortie: sortie({
@@ -785,6 +786,7 @@ function enveloppe(N, lecture, def) {
     enregistre_le: typeof lecture.etat.meta?.savedAt === 'string' ? lecture.etat.meta.savedAt.slice(0, 40) : null,
     revision: String(lecture.revision).slice(0, 80),
     perimetre: def.perimetre,
+    ...(estDemonstration(lecture.etat) ? { avertissement_demonstration: AVERTISSEMENT_DEMONSTRATION } : {}),
   };
 }
 

@@ -24,7 +24,7 @@
    variable, rien ne change : un seul proprietaire, `ETAT_CLE`. */
 
 import { OAuthProvider, OAuthError } from '@cloudflare/workers-oauth-provider';
-import { controlerAutorisation, controlerJeton, controlerMcp, reecrireMetadonnees } from './frontal.js';
+import { controlerAutorisation, controlerJeton, controlerMcp, navigationHumaine, reecrireMetadonnees } from './frontal.js';
 import { gestionnaireConnexion, configuration, pageErreur } from './connexion.js';
 import { gestionnaireMcp } from './serveur.js';
 import { PORTEE_LECTURE, PORTEE_ECRITURE } from './portees.js';
@@ -138,6 +138,9 @@ export default {
       if (r.reponse) { journaliser('jeton_refuse', { motif: r.motif || 'methode' }); return r.reponse; }
       requete = r.requete;
     } else if (chemin === '/mcp') {
+      if (navigationHumaine(request)) {
+        return new Response(null, { status: 303, headers: { Location: conf.origine + '/', 'Cache-Control': 'no-store', Vary: 'Accept, Sec-Fetch-Mode, Sec-Fetch-Dest' } });
+      }
       const r = await controlerMcp(request);
       if (r.reponse) { journaliser('mcp_refuse', { motif: r.motif }); return r.reponse; }
       requete = r.requete;

@@ -26,9 +26,9 @@
 
 import { nouvellesCassees } from './relations.js';
 
-/* Les champs derives que `Store.save()` recalcule : ils ne disent aucune
-   decision, ils ne s'annulent pas et ne s'affichent pas. */
-const DERIVES = new Set(['meta.savedAt', 'meta.aVerifier']);
+/* Les champs que `Store.save()` recalcule ou retire lui-meme : ils ne disent
+   aucune decision, ils ne s'annulent pas et ne s'affichent pas. */
+const DERIVES = new Set(['meta.savedAt', 'meta.aVerifier', 'meta.creePar']);
 
 /* Les tableaux dont l'identite n'est pas `id`. */
 const CLE_PAR_CHEMIN = { monthly: 'date', 'budget.expenses': 'month' };

@@ -456,6 +456,13 @@ def local_ip() -> str:
         s.close()
 
 
+class Serveur(ThreadingHTTPServer):
+    # La page demande une cinquantaine de fichiers d'un coup. Avec la file
+    # d'attente par defaut, cinq places, Windows refuse les connexions en trop
+    # et la page perd un fichier au hasard.
+    request_queue_size = 128
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
@@ -616,7 +623,7 @@ def main():
         return 0
 
     try:
-        server = ThreadingHTTPServer((host, args.port), Handler)
+        server = Serveur((host, args.port), Handler)
     except OSError as e:
         print(f"Impossible d'ouvrir le port {args.port} : {e}")
         print("Un autre programme l'utilise, et ce n'est pas Longward.")

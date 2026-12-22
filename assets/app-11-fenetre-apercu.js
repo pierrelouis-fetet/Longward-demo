@@ -1849,6 +1849,7 @@ partieChargee('assets/app-11-fenetre-apercu.js');
   CloudSync.setOnConflit(async d => {
     try {
       const lu = CloudSync.versionJointe(d) || await CloudSync.pull();
+      if (CloudSync.passerDevant(lu)) { await CloudSync.push(); return; }
       if (lu) {
         await prendreVersionEnLigne(lu.donnees,
           lu.donnees?.meta?.savedAt || d.remoteSavedAt,

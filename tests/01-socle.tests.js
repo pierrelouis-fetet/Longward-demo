@@ -551,6 +551,39 @@ suite('Comptes séparés et authentification', () => {
     }
   });
 
+  test('le guide pour brancher son IA se lit sans session, dans les deux langues', () => {
+    const worker = lireSource('_worker.js');
+    const publics = worker.slice(worker.indexOf('const PUBLIC = ['), worker.indexOf('];', worker.indexOf('const PUBLIC = [')));
+    for (const chemin of ['/brancher-une-ia.html', '/brancher-une-ia', '/connect-an-ai.html', '/connect-an-ai']) {
+      vrai(publics.includes(`'${chemin}'`), `${chemin} doit être lisible sans session`);
+    }
+    const motif = new RegExp((/const captureDuGuide = \/(.+)\/\.test\(path\)/.exec(worker) || [])[1]);
+    for (const [chemin, permis] of [['/guide/fr-accord.webp', true], ['/guide/..%2findex.html', false],
+      ['/guide/a/b.webp', false], ['/guide/', false], ['/guidex/fr-accord.webp', false],
+      ['/Guide/fr-accord.webp', false], ['/guide/FR-accord.webp', false], ['/guide/fr-accord.WEBP', false],
+      ['//guide/fr-accord.webp', false], ['/guide//fr-accord.webp', false], ['/guide/%66r-accord.webp', false]]) {
+      eq(motif.test(chemin), permis, `${chemin} : ${permis ? 'servi' : 'refusé'} sans session`);
+    }
+    vrai(/const authorised = PUBLIC\.includes\(path\) \|\| captureDuGuide\s/.test(worker), 'et c’est ce motif qui ouvre les captures');
+    const fr = lireSource('brancher-une-ia.html'), en = lireSource('connect-an-ai.html');
+    vrai(/<html lang="fr"/.test(fr) && /<html lang="en"/.test(en), 'chacune déclare sa langue');
+    vrai(/href="\/connect-an-ai">English<\/a>/.test(fr) && /href="\/brancher-une-ia">Français<\/a>/.test(en), 'et mène à l’autre');
+    for (const [page, langue] of [[fr, 'fr'], [en, 'en']]) {
+      const images = [...page.matchAll(/<img src="([^"]+)"/g)].map(x => x[1]);
+      eq(images.length, 3, 'trois captures');
+      for (const x of images) vrai(motif.test(x) && x.startsWith(`/guide/${langue}-`), `${x} est servie, et dans la langue de la page`);
+      /* Un sommaire ou un renvoi ne mene jamais nulle part. */
+      for (const [, ancre] of page.matchAll(/href="#([^"]+)"/g)) vrai(page.includes(`id="${ancre}"`), `#${ancre} existe`);
+    }
+    for (const balise of ['h2', 'h3', 'li', 'p', 'tr', 'td', 'code', 'figure']) {
+      const compter = page => page.split(new RegExp(`<${balise}[ >]`)).length;
+      eq(compter(fr), compter(en), `autant de <${balise}> dans les deux versions`);
+    }
+    const i18n = lireSource('assets/i18n.js');
+    vrai(/href="\/connect-an-ai" data-i18n="account.ai"/.test(lireSource('index.html')) && /'\/brancher-une-ia' : '\/connect-an-ai'/.test(i18n),
+      'l’application y mène, dans la langue affichée');
+  });
+
   test('la politique de confidentialité se lit avant de donner son adresse', () => {
     /* L'hebergeur redirige `/confidentialite.html` vers `/confidentialite` par
        un 308, avant le worker : les deux ecritures doivent etre publiques, sinon

@@ -26,14 +26,15 @@
    d'ici, au nom du compte identifie. */
 
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { controlerAutorisation, lireCorpsBorne } from './frontal.js';
+import { controlerAutorisation, lireCorpsBorne, nomClient } from './frontal.js';
+import { STYLE, habiller } from './habillage.js';
 import { PORTEE_LECTURE, PORTEE_ECRITURE } from './portees.js';
 import { langueDe, texteDe } from './textes.js';
 import { journaliser } from './journal.js';
 import { pagesProprietaire } from './validation.js';
 import { compteValide, generationValide } from './comptes.js';
 import {
-  configurationComptes, demanderAdresse, recevoirAdresse, recevoirCode, preuveConsentement, lirePreuve,
+  configurationComptes, demanderAdresse, recevoirAdresse, recevoirCode, renvoyerCode, preuveConsentement, lirePreuve,
 } from './connexion-comptes.js';
 
 export const UTILISATEUR = 'proprietaire';
@@ -177,14 +178,6 @@ function entetesPage(formAction = "'self'", turnstile = false) {
   };
 }
 
-const STYLE = 'body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#1d2433}'
-  + 'h1{font-size:1.3rem}.prudence{background:#fff6e0;padding:.75rem 1rem;border-radius:.5rem}'
-  + 'form{display:flex;gap:.75rem;margin-top:1.5rem}button{font:inherit;padding:.6rem 1rem;border-radius:.5rem;border:1px solid #8a93a6;background:#fff;cursor:pointer}'
-  + 'button.oui,a.bouton.oui{background:#1d4ed8;border-color:#1d4ed8;color:#fff}a.bouton{display:inline-block;padding:.5rem 1rem;border-radius:6px;text-decoration:none}form.choix{flex-wrap:wrap}'
-  + 'table{border-collapse:collapse;width:100%;font-size:.9rem;margin:1rem 0}td,th{border-bottom:1px solid #e3e6ee;padding:.35rem .4rem;text-align:left;vertical-align:top}'
-  + '.renforce{background:#fde8e8;padding:.75rem 1rem;border-radius:.5rem}.ok{background:#e6f6ea;padding:.75rem 1rem;border-radius:.5rem}'
-  + 'code{font-size:.85rem;word-break:break-all}input[type=text]{font:inherit;padding:.5rem;border:1px solid #8a93a6;border-radius:.5rem}body.large{max-width:56rem}';
-
 export { echapper, egal, aleatoire, lireCorpsBorne };
 
 export function page(langue, titre, corps, { statut = 200, entetes = {}, formAction, large = false, style = '', turnstile = false } = {}) {
@@ -200,14 +193,16 @@ export function page(langue, titre, corps, { statut = 200, entetes = {}, formAct
   const cookies = entetes instanceof Headers ? entetes.getSetCookie() : [].concat(entetes['Set-Cookie'] || []);
   for (const c of cookies) h.append('Set-Cookie', c);
   const html = `<!DOCTYPE html><html lang="${langue}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`
-    + `<meta name="robots" content="noindex"><title>${echapper(titre)}</title><style>${STYLE}${style}</style></head><body${large ? ' class="large"' : ''}>${corps}</body></html>`;
+    + `<meta name="robots" content="noindex"><title>${echapper(titre)}</title><style>${STYLE}${style}</style></head><body${large ? ' class="large"' : ''}>${habiller(corps)}</body></html>`;
   return new Response(html, { status: statut, headers: h });
 }
 
 export function pageErreur(request, cle, statut = 400, entetes = {}) {
   const l = langueDe(request);
   return page(l, texteDe(l, 'erreur_titre'),
-    `<h1>${echapper(texteDe(l, 'erreur_titre'))}</h1><p>${echapper(texteDe(l, cle))}</p>`, { statut, entetes });
+    `<h1>${echapper(texteDe(l, 'erreur_titre'))}</h1><p>${echapper(texteDe(l, cle))}</p>`
+    /* Le mode d'emploi, sauf quand c'est le connecteur qui est en panne. */
+    + (statut < 500 ? `<p class="petit"><a href="/">${echapper(texteDe(l, 'erreur_aide'))}</a></p>` : ''), { statut, entetes });
 }
 
 /* --- la session du proprietaire ----------------------------------------- */
@@ -403,8 +398,8 @@ async function revenir(request, env, conf) {
 
 /* La demande d'origine, revalidee depuis zero (client, adresse de retour,
    PKCE), puis la page de consentement. `identite` : le compte identifie, en
-   mode comptes. */
-export async function presenterConsentement(request, env, conf, q, effacer, identite = null) {
+   mode comptes ; `neuf` : son espace vient d'etre cree. */
+export async function presenterConsentement(request, env, conf, q, effacer, identite = null, neuf = false) {
   const demande = new URL(conf.origine + '/authorize' + q);
   let req;
   try {
@@ -424,33 +419,42 @@ export async function presenterConsentement(request, env, conf, q, effacer, iden
   const info = await env.OAUTH_PROVIDER.describeConsent(req);
   headers.append('Set-Cookie', effacer['Set-Cookie']);
   journaliser('consentement_affiche', {});
-  return pageConsentement(request, conf, info, handle, headers, identite);
+  return pageConsentement(request, conf, info, handle, headers, identite, neuf);
 }
 
 const texteNonVide = x => typeof x === 'string' && x.length > 0;
 
-async function pageConsentement(request, conf, info, handle, headers, identite) {
+/* Ce que l'accord ouvre se lit sans rien deplier : qui demande, quel compte,
+   ce que chaque choix permet (suppression et restauration comprises), qui
+   heberge, la duree, le retrait et la destination. Le volet ne porte que des
+   precisions. L'ecriture vient d'abord et porte la recommandation : c'est elle
+   qui remplit l'espace a partir des fichiers de la personne. */
+async function pageConsentement(request, conf, info, handle, headers, identite, neuf) {
   const l = langueDe(request);
-  const nomClient = info.clientName || info.clientDomain || info.clientId;
-  const client = info.clientDomain && info.clientDomain !== nomClient ? `${nomClient} (${info.clientDomain})` : nomClient;
+  const t = (cle, v) => echapper(texteDe(l, cle, v));
+  const nom = nomClient(info.clientId) || info.clientDomain || info.clientId;
   const retour = new URL(info.redirectUri);
-  const corps = `<h1>${echapper(texteDe(l, 'consentement_titre'))}</h1>`
-    + `<p>${echapper(texteDe(l, 'consentement_demande', { client }))}</p>`
-    + (identite ? `<p>${echapper(texteDe(l, 'consentement_compte', { adresse: identite.email }))}</p>` : '')
-    + `<p>${echapper(texteDe(l, 'consentement_portee'))}</p>`
-    + `<p>${echapper(texteDe(l, 'consentement_portee_ecriture'))}</p>`
-    + (identite ? `<p>${echapper(texteDe(l, 'consentement_hebergeur'))}</p>` : '')
-    + `<p class="prudence">${echapper(texteDe(l, 'consentement_prudence'))}</p>`
-    + `<p>${echapper(texteDe(l, 'consentement_retour', { hote: info.redirectHost || retour.host }))}</p>`
+  const hote = info.redirectHost || retour.host;
+  const choix = (decision, titre, texte, note = '') => `<button class="droit" name="decision" value="${decision}"><b>${t(titre)}${note}</b><span>${t(texte)}</span></button>`;
+  const titre = texteDe(l, 'consentement_titre', { client: nom });
+  const corps = `<h1>${echapper(titre)}</h1>`
+    + `<p class="petit">${t('consentement_demande', { client: info.clientDomain && info.clientDomain !== nom ? `${nom} (${info.clientDomain})` : nom })}`
+    + ` ${t('consentement_compte', { adresse: identite ? identite.email : conf.email })}</p>`
+    + (neuf ? `<p>${t('consentement_neuf')}</p>` : '')
+    + `<p class="prudence">${t('consentement_prudence')}</p>`
     + `<form method="post" action="/consentement" class="choix"><input type="hidden" name="handle" value="${echapper(handle)}">`
     + (identite ? `<input type="hidden" name="preuve" value="${echapper(await preuveConsentement(conf, handle, identite))}">` : '')
-    + `<button class="oui" name="decision" value="autoriser">${echapper(texteDe(l, 'bouton_autoriser'))}</button>`
-    + `<button name="decision" value="autoriser_ecriture">${echapper(texteDe(l, 'bouton_autoriser_ecriture'))}</button>`
-    + `<button name="decision" value="refuser">${echapper(texteDe(l, 'bouton_refuser'))}</button></form>`;
+    + choix('autoriser_ecriture', 'choix_ecriture', 'choix_ecriture_texte', ` <em>${t('choix_recommande')}</em>`)
+    + choix('autoriser', 'choix_lecture', 'choix_lecture_texte')
+    + `<button name="decision" value="refuser">${t('bouton_refuser')}</button></form>`
+    + (identite ? `<p class="petit">${t('consentement_hebergeur')}</p>` : '')
+    + `<p class="petit">${t('consentement_duree')} <a href="/autorisations" target="_blank" rel="noopener">${t('consentement_duree_lien')}</a>. `
+    + `${t('consentement_retour', { hote: retour.protocol === 'http:' ? texteDe(l, 'consentement_local', { hote }) : hote })}</p>`
+    + `<details><summary>${t('consentement_detail')}</summary><p>${t('consentement_portee')}</p><p>${t('consentement_portee_ecriture')}</p></details>`;
   /* La reponse au formulaire redirige vers le client : certains navigateurs
      appliquent `form-action` a cette redirection. */
   const formAction = `'self' ${retour.protocol === 'http:' ? `http://${retour.hostname}:*` : retour.origin}`;
-  return page(l, texteDe(l, 'consentement_titre'), corps, { entetes: headers, formAction });
+  return page(l, titre, corps, { entetes: headers, formAction });
 }
 
 /* Un formulaire vient d'une page du connecteur, donc de cette origine.
@@ -521,14 +525,30 @@ async function consentir(request, env, conf) {
   }
 }
 
+/* La page d'aide : l'adresse a coller, le geste pour chaque IA, et ou
+   retrouver ses acces. C'est aussi la que mene l'adresse du connecteur
+   ouverte dans un navigateur. */
 function accueil(request, conf) {
   const l = langueDe(request);
-  return page(l, texteDe(l, 'titre_connecteur'),
-    `<h1>${echapper(texteDe(l, 'titre_connecteur'))}</h1><p>${echapper(texteDe(l, conf.comptes ? 'accueil_comptes' : 'accueil'))}</p>`);
+  /* Le guide vit dans l'application : une instance historique ne le sert pas
+     forcement, et sa page d'aide n'y renvoie donc pas. */
+  const guide = conf.comptes ? new URL(l === 'en' ? 'connect-an-ai' : 'brancher-une-ia', conf.urlApp).href : null;
+  const t = (cle, v) => echapper(texteDe(l, cle, v));
+  const adresse = conf.origine + '/mcp';
+  const commandes = (...c) => `<p>${t('accueil_commandes')}</p>` + c.map(x => `<p><code class="adresse">${echapper(x)}</code></p>`).join('');
+  const volet = (nom, corps) => `<details><summary>${nom}</summary>${corps}</details>`;
+  return page(l, texteDe(l, 'titre_connecteur'), `<h1>${t('accueil_titre')}</h1><p>${t('accueil_adresse')}</p>`
+    + `<p><code class="adresse">${echapper(adresse)}</code></p><p>${t('accueil_suite')}</p>`
+    + (guide ? `<p><a href="${echapper(guide)}">${t('accueil_guide')}</a></p>` : '')
+    + volet('Claude', `<p>${t('accueil_claude')}</p><p><a href="https://claude.ai/customize/connectors" rel="noopener">claude.ai/customize/connectors</a></p>`)
+    + volet('ChatGPT', `<p>${t('accueil_chatgpt')}</p>`)
+    + volet('Claude Code', commandes(`claude mcp add --transport http longward ${adresse}`, 'claude mcp login longward'))
+    + volet('Codex', commandes(`codex mcp add longward --url ${adresse}`))
+    + `<p><a href="/autorisations">${t('accueil_gerer')}</a></p><p class="petit">${t(conf.comptes ? 'accueil_comptes' : 'accueil')}</p>`);
 }
 
 const ROUTES = ['/authorize', '/callback', '/consentement', '/connexion'];
-const ROUTES_COMPTES = ['/authorize', '/connexion/adresse', '/connexion/code', '/consentement', '/connexion', '/deconnexion'];
+const ROUTES_COMPTES = ['/authorize', '/connexion/adresse', '/connexion/code', '/connexion/renvoyer', '/consentement', '/connexion', '/deconnexion'];
 
 /* Le gestionnaire des routes hors API, que la bibliotheque OAuth appelle
    avec `env.OAUTH_PROVIDER`. En mode comptes, index.js a deja lu la
@@ -551,6 +571,7 @@ export const gestionnaireConnexion = {
     if (chemin === '/connexion') return connexionProprietaire(request, conf);
     if (chemin === '/connexion/adresse') return recevoirAdresse(request, env, conf);
     if (chemin === '/connexion/code') return recevoirCode(request, env, conf, ctx);
+    if (chemin === '/connexion/renvoyer') return renvoyerCode(request, env, conf);
     if (proprietaire || chemin === '/deconnexion') return pagesProprietaire(request, env, conf);
     return consentir(request, env, conf);
   },

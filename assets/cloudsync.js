@@ -55,8 +55,21 @@ const CloudSync = (() => {
      dans l'arbitrage du demarrage, qui raisonne sur les dates. */
   const SYNCED_REV_KEY = 'wealth-dashboard:synced-rev';
   const syncedRevKey = () => userId ? `${SYNCED_REV_KEY}:user:${userId}` : SYNCED_REV_KEY;
-  const lastSyncedRev = () => { try { return localStorage.getItem(syncedRevKey()) || ''; } catch (e) { return ''; } };
-  const markSyncedRev = rev => { try { localStorage.setItem(syncedRevKey(), rev || ''); } catch (e) {} };
+  /* La revision que cette page garde en memoire, devant celle du stockage :
+     quand il est plein ou refuse, sans quoi chaque envoi repartirait sans base ;
+     et quand une saisie passe devant un espace vide (`retenirRev`), parce que
+     le stockage est partage : un autre onglet peut y poser la revision de ce
+     qu'il vient d'ecrire, et cet envoi-ci l'ecraserait sans refus. */
+  let revEnMemoire = null;
+  const retenirRev = rev => { markSyncedRev(rev); revEnMemoire = { cle: syncedRevKey(), rev }; };
+  const lastSyncedRev = () => {
+    if (revEnMemoire && revEnMemoire.cle === syncedRevKey()) return revEnMemoire.rev;
+    try { return localStorage.getItem(syncedRevKey()) || ''; } catch (e) { return ''; }
+  };
+  const markSyncedRev = rev => {
+    try { localStorage.setItem(syncedRevKey(), rev || ''); revEnMemoire = null; }
+    catch (e) { revEnMemoire = { cle: syncedRevKey(), rev: rev || '' }; }
+  };
   const PROTO = 2;
   const parametresEcriture = (force, extra = '') => {
     const base = lastSyncedRev();
@@ -108,6 +121,32 @@ const CloudSync = (() => {
   const noterVersionLue = (at, corps, revision) => {
     markSynced(at); markSyncedBody(corps ?? corpsLocal()); markSyncedRev(revision || ''); status.conflict = null;
   };
+
+  /* L'ESPACE EN LIGNE N'A JAMAIS SERVI : LA SAISIE D'ICI PASSE DEVANT.
+
+     Une personne peut brancher son IA avant d'ouvrir l'application : le
+     connecteur cree alors son espace, vide, et le marque (`meta.creePar`). La
+     premiere decision enregistree retire la marque (`Store.save()`, et le
+     connecteur de son cote). Face a cet espace, une saisie locale jamais
+     envoyee n'a rien a ecraser, et la regle du detenteur la remplacerait par
+     du vide.
+
+     Ne passent pas devant : un etat deja synchronise tel quel (ce qui etait en
+     ligne a ete efface depuis, et c'etait une decision), un etat qui porte
+     encore la marque (rien n'y est decide non plus), un etat suspendu, qui ne
+     porte que la graine, et un exemple, qui n'est pas une saisie. */
+  const saisieAGarder = enLigne => {
+    const ici = Store.state?.meta;
+    return enLigne?.meta?.creePar === 'connecteur' && !!ici?.savedAt && !ici.creePar && ici.savedAt !== lastSyncedAt()
+      && !Store.envoiSuspendu && !modeDemo() && !issuDeLaGraine(Store.state);
+  };
+  let passeDevant = false;
+  function passerDevant(lu) {
+    if (passeDevant || !lu || !lu.revision || lu.revision === lastSyncedRev() || !saisieAGarder(lu.donnees)) return false;
+    passeDevant = true;
+    retenirRev(lu.revision);
+    return true;
+  }
 
   const aJour = () => {
     const local = Store.state?.meta?.savedAt;
@@ -380,6 +419,11 @@ const CloudSync = (() => {
 
     lastPayload = JSON.stringify(remote);
 
+    if (saisieAGarder(remote)) {
+      retenirRev(revisionLue);
+      return { available: true, ready: true, user, aEnvoyer: true };
+    }
+
     const remoteAt = remote?.meta?.savedAt;
     const localAt = Store.state?.meta?.savedAt;
     const verdict = arbitrer({ localAt, remoteAt, syncedAt: lastSyncedAt(),
@@ -511,7 +555,7 @@ const CloudSync = (() => {
 
   return {
     init, pull, push, schedulePush, probe, flushOnUnload, reprendre, relireAuRetour, setOnChange,
-    setOnConflit, noterVersionLue, arbitrer, versionJointe,
+    setOnConflit, noterVersionLue, arbitrer, versionJointe, passerDevant,
     isAvailable: () => available,
     enBascule: () => enBascule,
     aJour,

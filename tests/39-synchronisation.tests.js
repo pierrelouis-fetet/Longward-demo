@@ -680,6 +680,36 @@ suite('Un état local illisible n’est plus écrasé', () => {
     });
   });
 
+  test('toute décision retire la marque de l’espace créé vide, un cours rafraîchi la garde', () => {
+    avecStockagePreserve(() => {
+      const sauvegardes = [cleSauvegardes(), localStorage.getItem(cleSauvegardes())];
+      const pile = [Store._undo, Store._prev, Store._lastPush];
+      try {
+        setModeDemo(false);
+        Store.illisible = null; Store._undo = []; Store._prev = null; Store._lastPush = 0;
+        const vierge = Fixture.etat();
+        vierge.meta.creePar = 'connecteur';
+        Store.state = vierge;
+        Store.save({ derive: true });
+        eq(Store.state.meta.creePar, 'connecteur', 'une écriture dérivée ne décide rien');
+        Store.save();
+        eq('creePar' in Store.state.meta, false, 'un enregistrement la retire');
+        eq('creePar' in JSON.parse(localStorage.getItem(cleStockage())).meta, false, 'du stockage aussi');
+        vrai(Store.undo(), 'l’état d’avant, marqué, revient par « Annuler »');
+        eq('creePar' in Store.state.meta, false, 'sans sa marque');
+        const marque = Fixture.etat();
+        marque.meta.creePar = 'connecteur';
+        Store.addBackup('essai', marque);
+        vrai(Store.restoreBackup(0), 'une sauvegarde marquée se restaure');
+        eq('creePar' in Store.state.meta, false, 'sans sa marque non plus');
+      } finally {
+        [Store._undo, Store._prev, Store._lastPush] = pile;
+        if (sauvegardes[1] === null) localStorage.removeItem(sauvegardes[0]);
+        else localStorage.setItem(sauvegardes[0], sauvegardes[1]);
+      }
+    });
+  });
+
   test('aucune écriture de la clef principale hors de ecrireLocal()', () => {
     for (const f of ['assets/app.js', 'assets/store.js']) {
       const src = lireSource(f).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -954,6 +984,151 @@ suite('Le relais du connecteur, côté application', () => {
     eq(cs.versionJointe({ error: 'conflit', remoteRevision: 'r1-autre' }), null, 'un refus ordinaire ne joint rien');
     eq(cs.versionJointe({ suite: { texte: '{pas du json', revision: 'r1-x' } }), null, 'une pièce illisible est ignorée');
     eq(cs.versionJointe({ suite: { texte } }), null, 'une pièce sans révision aussi');
+  });
+});
+
+/* --- L'espace que le connecteur a cree vide ---------------------------------
+   Une personne qui branche son IA avant d'ouvrir l'application trouve un espace
+   vide en ligne, marque `meta.creePar`. Les tests jouent sa rencontre avec ce
+   que l'appareil porte deja. */
+suite('L’espace créé vide par le connecteur ne remplace pas une saisie', () => {
+  const vide = (at = T2) => ({ positions: [], monthly: [], meta: { savedAt: at, creePar: 'connecteur' } });
+  const saisie = at => etatSync(at, { positions: [{ id: 'ici' }] });
+  const appareil = (srv, etat, reperes = {}, st = BacASable.stockage()) => {
+    for (const [k, v] of Object.entries(reperes)) st.setItem('wealth-dashboard:' + k, v);
+    const store = { state: etat };
+    const cs = BacASable.charger({ srv, st, store });
+    /* Le geste de l'application sur un envoi refuse. */
+    const repris = [];
+    cs.setOnConflit(async () => {
+      const lu = await cs.pull();
+      if (cs.passerDevant(lu)) { await cs.push(); return; }
+      repris.push(lu);
+    });
+    return { cs, store, st, repris };
+  };
+  const enLigne = srv => JSON.parse(srv.corps);
+
+  test('un navigateur neuf le prend, sans question', async () => {
+    const srv = BacASable.serveur(vide());
+    const { cs } = appareil(srv, { positions: [], monthly: [], meta: {} });
+    const r = await cs.init();
+    vrai(r.adopted && !r.newer, 'rien à perdre ici');
+    eq(srv.puts, 0, 'rien n’est écrit');
+  });
+
+  test('une saisie jamais envoyée part, sur la révision exacte de cet espace', async () => {
+    for (const at of [T1, T2, T3]) {
+      const srv = BacASable.serveur();
+      srv.poser(vide());
+      const { cs } = appareil(srv, saisie(at));
+      const r = await cs.init();
+      vrai(r.aEnvoyer && !r.newer && !r.adopted, `saisie du ${at} : à envoyer`);
+      vrai((await cs.push()).ok, 'acceptée sans « Imposer »');
+      eq(enLigne(srv).positions[0].id, 'ici', 'la saisie est en ligne');
+      eq(srv.refus, 0, 'au premier essai');
+      vrai(cs.aJour(), 'et l’appareil est à jour');
+    }
+  });
+
+  test('créé pendant le premier envoi : le refus se règle par un second envoi', async () => {
+    const srv = BacASable.serveur();
+    const { cs, repris } = appareil(srv, saisie(T1));
+    vrai((await cs.init()).empty, 'rien en ligne à l’ouverture');
+    srv.poser(vide());
+    vrai((await cs.push()).conflict, 'l’espace est arrivé entre-temps');
+    for (let n = 0; n < 5; n++) await calme();
+    eq(enLigne(srv).positions[0].id, 'ici', 'la saisie est en ligne');
+    eq(srv.refus, 1, 'un seul refus');
+    eq(repris.length, 0, 'et rien n’a été repris par-dessus');
+    eq(cs.status().conflict, null, 'le conflit est clos');
+  });
+
+  test('rempli par l’IA entre la lecture et l’envoi : l’arbitrage ordinaire reprend', async () => {
+    const srv = BacASable.serveur();
+    srv.poser(vide());
+    const { cs, repris } = appareil(srv, saisie(T1));
+    vrai((await cs.init()).aEnvoyer, 'vide à la lecture');
+    srv.poser(etatSync(T3, { positions: [{ id: 'par-l-ia' }] }));
+    vrai((await cs.push()).conflict, 'refusé');
+    for (let n = 0; n < 5; n++) await calme();
+    eq(enLigne(srv).positions[0].id, 'par-l-ia', 'ce que l’IA a écrit reste');
+    eq(repris.length, 1, 'et l’application le prend, avec sa sauvegarde');
+    eq(srv.puts, 0, 'rien n’a forcé le passage');
+  });
+
+  test('déjà rempli par l’IA : la version en ligne, comme avant', async () => {
+    const srv = BacASable.serveur(etatSync(T2, { positions: [{ id: 'par-l-ia' }] }));
+    const { cs } = appareil(srv, saisie(T3));
+    vrai((await cs.init()).newer, 'sans marque, la règle du détenteur');
+  });
+
+  test('ni un état déjà synchronisé, ni un état suspendu, ni un exemple ne passe devant', async () => {
+    const srv = BacASable.serveur();
+    srv.poser(vide());
+    const synchro = appareil(srv, saisie(T1), { 'synced-at': T1, 'synced-rev': 'r-ancienne' });
+    vrai((await synchro.cs.init()).adopted, 'ce qui était en ligne a été effacé : c’était une décision');
+    const suspendu = appareil(srv, saisie(T1));
+    suspendu.store.envoiSuspendu = true;
+    vrai((await suspendu.cs.init()).adopted, 'un état suspendu ne porte que la graine');
+    vrai(!suspendu.cs.passerDevant(await suspendu.cs.pull()), 'à l’envoi non plus');
+    const vierge = appareil(srv, vide(T1));
+    vrai((await vierge.cs.init()).newer, 'un espace vide ne passe pas devant un autre');
+    if (exempleDisponible()) {
+      const exemple = appareil(srv, { ...saisie(T1), seedVersion: SEED_VERSION });
+      vrai((await exemple.cs.init()).newer, 'un exemple n’est pas une saisie');
+    }
+    eq(srv.puts, 0, 'rien n’est écrit');
+  });
+
+  test('deux onglets sur le même espace vide : le second n’écrase pas le premier', async () => {
+    const srv = BacASable.serveur();
+    srv.poser(vide());
+    const st = BacASable.stockage();
+    const a = appareil(srv, saisie(T1), {}, st);
+    const b = appareil(srv, etatSync(T1, { positions: [{ id: 'autre-onglet' }] }), {}, st);
+    vrai((await a.cs.init()).aEnvoyer && (await b.cs.init()).aEnvoyer, 'les deux ont lu l’espace vide');
+    vrai((await b.cs.push()).ok, 'le premier envoi passe');
+    vrai((await a.cs.push()).conflict, 'l’autre est refusé');
+    for (let n = 0; n < 5; n++) await calme();
+    eq(enLigne(srv).positions[0].id, 'autre-onglet', 'le premier envoi reste en ligne');
+    eq(a.repris.length, 1, 'et l’autre onglet reprend la version en ligne');
+  });
+
+  test('une lecture en retard ne fait pas boucler les envois', async () => {
+    /* La lecture rend toujours l'espace vide, l'ecriture trouve toujours une
+       autre revision : un second envoi, puis l'arbitrage ordinaire. */
+    const srv = BacASable.serveur();
+    const { cs, repris } = appareil(srv, saisie(T1));
+    vrai((await cs.init()).empty, 'rien en ligne à l’ouverture');
+    srv.poser(vide());
+    const ecrire = srv.ecrire;
+    srv.ecrire = (url, corps) => { srv.poser(vide()); return ecrire(url, corps); };
+    vrai((await cs.push()).conflict, 'refusé');
+    for (let n = 0; n < 30; n++) await calme();
+    eq(srv.refus, 2, 'le premier envoi et un seul autre');
+    eq(repris.length, 1, 'puis la version en ligne, avec sa sauvegarde');
+  });
+
+  test('un stockage local plein ne fait ni boucler, ni perdre la saisie', async () => {
+    const srv = BacASable.serveur();
+    const plein = { getItem: () => null, setItem() { throw new Error('plein'); }, removeItem() {} };
+    const { cs, repris } = appareil(srv, saisie(T1), {}, plein);
+    vrai((await cs.init()).empty, 'rien en ligne à l’ouverture');
+    srv.poser(vide());
+    vrai((await cs.push()).conflict, 'refusé');
+    for (let n = 0; n < 30; n++) await calme();
+    eq(srv.refus, 1, 'un seul refus');
+    eq(enLigne(srv).positions[0].id, 'ici', 'la saisie est en ligne');
+    eq(repris.length, 0, 'et rien n’a été repris par-dessus');
+  });
+
+  test('l’application essaie de passer devant avant de prendre la version en ligne', () => {
+    const app = lireSource('assets/app.js');
+    const i = app.indexOf('CloudSync.setOnConflit(');
+    const bloc = app.slice(i, app.indexOf('\n  });', i));
+    const devant = bloc.indexOf('CloudSync.passerDevant(lu)'), prendre = bloc.indexOf('prendreVersionEnLigne(');
+    vrai(devant > 0 && devant < prendre, 'passerDevant() vient d’abord');
   });
 });
 

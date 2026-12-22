@@ -1918,6 +1918,7 @@ const FR = {
   'nav.settings': 'Préférences',
   'nav.notifications': 'Notifications',
   'nav.networth': 'Patrimoine net',
+  'account.ai': 'Brancher une IA',
   'account.privacy': 'Confidentialité',
   'account.licence': 'AGPL-3.0',
   'account.signout': 'Se déconnecter',
@@ -2005,5 +2006,7 @@ function translateStatic() {
   if (lienConf) {
     lienConf.setAttribute('href', currentLang() === 'fr' ? '/confidentialite' : '/privacy');
   }
+  const lienIA = document.querySelector('a[data-i18n="account.ai"]');
+  if (lienIA) lienIA.setAttribute('href', currentLang() === 'fr' ? '/brancher-une-ia' : '/connect-an-ai');
 }
 partieChargee('assets/i18n-3-anglais-fin.js');

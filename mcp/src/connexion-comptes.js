@@ -15,7 +15,9 @@ import {
   origineValide, ouvrir, page, pageErreur, presenterConsentement, retourPermis, sceller,
 } from './connexion.js';
 import { compteValide, generationValide } from './comptes.js';
+import { texteEtatVierge } from './etat-vierge.js';
 import { clePublique } from './cle-supabase.js';
+import { nomClient } from './frontal.js';
 import { langueDe, texteDe } from './textes.js';
 import { journaliser } from './journal.js';
 
@@ -104,37 +106,50 @@ export async function demanderAdresse(request, conf, { q = null, r = null }) {
     return pageErreur(request, 'erreur_requete', 400);
   }
   journaliser(q !== null ? 'autorisation_debut' : 'session_debut', {});
-  return pageAdresse(request, conf, id, { cookie });
+  return pageAdresse(request, conf, id, q !== null ? { q } : { r }, { cookie });
 }
 
-const STYLE_CHAMP = 'form.colonne{flex-direction:column;align-items:flex-start}input.champ{font:inherit;padding:.5rem;width:100%;max-width:22rem;box-sizing:border-box;border:1px solid #8a93a6;border-radius:.5rem}';
+/* Pourquoi cette page s'ouvre : une IA demande l'acces (nommee d'apres
+   l'adresse de son document, que le frontal a deja controlee), ou la
+   personne vient gerer ses acces. */
+function pourquoi(l, charge) {
+  if (charge.q === undefined) return t(l, 'c_pour_pages');
+  return t(l, 'c_pour_ia', { client: nomClient(new URLSearchParams(charge.q).get('client_id')) || 'IA' });
+}
 
-function pageAdresse(request, conf, id, { erreur = null, statut = 200, cookie = null } = {}) {
+function pageAdresse(request, conf, id, charge, { erreur = null, statut = 200, cookie = null, saisie = '' } = {}) {
   const l = langueDe(request);
   const titre = texteDe(l, 'c_adresse_titre');
-  const corps = `<h1>${echapper(titre)}</h1><p>${t(l, 'c_adresse_texte')}</p>`
+  const corps = `<h1>${echapper(titre)}</h1><p>${pourquoi(l, charge)}</p><p>${t(l, 'c_adresse_texte')}</p>`
     + (erreur ? `<p class="prudence" role="alert">${t(l, erreur)}</p>` : '')
     + `<form method="post" action="/connexion/adresse" class="colonne"><input type="hidden" name="parcours" value="${echapper(id)}">`
     + `<label for="adresse">${t(l, 'c_adresse_champ')}</label>`
-    + '<input class="champ" id="adresse" name="adresse" type="email" autocomplete="email" maxlength="254" required autofocus>'
+    + `<input class="champ" id="adresse" name="adresse" type="email" autocomplete="email" maxlength="254" value="${echapper(saisie)}" required autofocus>`
     + (conf.turnstileSite ? `<div class="cf-turnstile" data-sitekey="${echapper(conf.turnstileSite)}"></div>` : '')
     + `<button class="oui">${t(l, 'c_adresse_bouton')}</button></form>`
+    + `<p class="petit"><a href="${echapper(new URL(l === 'en' ? 'privacy' : 'confidentialite', conf.urlApp).href)}" target="_blank" rel="noopener">${t(l, 'c_confidentialite')}</a></p>`
     + (conf.turnstileSite ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' : '');
-  return page(l, titre, corps, { statut, style: STYLE_CHAMP, turnstile: !!conf.turnstileSite, entetes: cookie ? { 'Set-Cookie': cookie } : {} });
+  return page(l, titre, corps, { statut, turnstile: !!conf.turnstileSite, entetes: cookie ? { 'Set-Cookie': cookie } : {} });
 }
 
-function pageCode(request, conf, id, charge, { erreur = null, statut = 200, cookie = null } = {}) {
+/* `renvoi` : la page vient de redemander un code. Avec Turnstile, un nouveau
+   code repasse par la page de l'adresse, la seule qui porte le controle. */
+function pageCode(request, conf, id, charge, { erreur = null, statut = 200, cookie = null, renvoi = false } = {}) {
   const l = langueDe(request);
   const titre = texteDe(l, 'c_code_titre');
   const debut = charge.q !== undefined ? '/authorize' + charge.q : '/connexion?retour=' + encodeURIComponent(charge.r);
+  const parcours = `<input type="hidden" name="parcours" value="${echapper(id)}">`;
   const corps = `<h1>${echapper(titre)}</h1><p>${t(l, 'c_code_texte', { adresse: charge.m })}</p>`
+    + (renvoi ? `<p class="ok" role="status">${t(l, 'c_renvoye')}</p>` : '')
     + (erreur ? `<p class="prudence" role="alert">${t(l, erreur)}</p>` : '')
-    + `<form method="post" action="/connexion/code" class="colonne"><input type="hidden" name="parcours" value="${echapper(id)}">`
+    + `<form method="post" action="/connexion/code" class="colonne">${parcours}`
     + `<label for="code">${t(l, 'c_code_champ')}</label>`
-    + '<input class="champ" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required autofocus>'
+    + '<input class="champ" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus>'
     + `<button class="oui">${t(l, 'c_code_bouton')}</button></form>`
-    + `<p><a href="${echapper(debut)}">${t(l, 'c_recommencer')}</a></p>`;
-  return page(l, titre, corps, { statut, style: STYLE_CHAMP, entetes: cookie ? { 'Set-Cookie': cookie } : {} });
+    + `<details><summary>${t(l, 'c_code_aide')}</summary><p>${t(l, 'c_code_aide_texte')}</p>`
+    + (conf.turnstileSite ? '' : `<form method="post" action="/connexion/renvoyer" class="colonne">${parcours}<button>${t(l, 'c_renvoyer')}</button></form>`)
+    + `</details><p class="petit"><a href="${echapper(debut)}">${t(l, 'c_recommencer')}</a></p>`;
+  return page(l, titre, corps, { statut, entetes: cookie ? { 'Set-Cookie': cookie } : {} });
 }
 
 /* Un formulaire de ces pages : de cette origine, borne, sans champ double. */
@@ -180,6 +195,28 @@ const adresseIp = request => request.headers.get('CF-Connecting-IP') || 'ip-inco
 
 /* --- les deux etapes ----------------------------------------------------------- */
 
+/* Envoie un code a `adresse`. Rend null, ou le refus { motif, erreur,
+   statut }. Les memes freins et les memes controles pour un premier envoi et
+   pour un renvoi. UN REFUS DU FOURNISSEUR NE SE DIT PAS : une adresse sans compte
+   en recoit un (422), une adresse connue qui redemande trop vite en recoit un
+   autre (429), et les distinguer dirait qui a un compte. La page est la meme ;
+   le journal garde la nature du refus. Seuls les freins du connecteur, poses
+   avant de savoir si l'adresse existe, et une panne du fournisseur se voient. */
+async function envoyerCode(request, env, conf, p, adresse) {
+  const refus = (motif, erreur, statut) => ({ motif, erreur, statut });
+  try {
+    if (!await env.COMPTES.freiner(`otp:ip:${adresseIp(request)}`, ABUS.mailParIp)) return refus('frein_ip', 'c_trop', 429);
+    const humain = await controlerTurnstile(request, conf, p.get('cf-turnstile-response'));
+    if (humain === 'panne') return refus('turnstile_injoignable', 'erreur_fournisseur', 503);
+    if (humain !== 'ok') return refus('turnstile', 'c_robot', 400);
+    if (!await env.COMPTES.freiner(`otp:mail:${adresse}`, ABUS.mailParAdresse)) return refus('frein_adresse', 'c_trop', 429);
+    const envoi = await supabase(conf, '/auth/v1/otp', { email: adresse, create_user: false });
+    if (envoi.statut === 429) journaliser('connexion_refusee', { motif: 'fournisseur_frein' });
+    if (!envoi.ok && !(envoi.statut >= 400 && envoi.statut < 500)) return refus('fournisseur', 'erreur_fournisseur', 502);
+    return null;
+  } catch { return refus('indisponible', 'erreur_fournisseur', 503); }
+}
+
 /* POST /connexion/adresse : envoie le code. */
 export async function recevoirAdresse(request, env, conf) {
   const { p, refus } = await lireFormulaire(request, conf);
@@ -187,29 +224,39 @@ export async function recevoirAdresse(request, env, conf) {
   const id = p.get('parcours');
   const charge = await lireParcours(request, conf, id, 'adresse');
   if (!charge) return pageErreur(request, 'erreur_expire', 400);
-  const refuser = (motif, erreur, statut) => {
-    journaliser('connexion_refusee', { motif });
-    return pageAdresse(request, conf, id, { erreur, statut });
-  };
   const adresse = (p.get('adresse') || '').trim().toLowerCase();
-  if (adresse.length > 254 || !/^\S+@\S+\.\S+$/.test(adresse)) return refuser('adresse_invalide', 'c_adresse_invalide', 400);
-  try {
-    if (!await env.COMPTES.freiner(`otp:ip:${adresseIp(request)}`, ABUS.mailParIp)) return refuser('frein_ip', 'c_trop', 429);
-    const humain = await controlerTurnstile(request, conf, p.get('cf-turnstile-response'));
-    if (humain === 'panne') return refuser('turnstile_injoignable', 'erreur_fournisseur', 503);
-    if (humain !== 'ok') return refuser('turnstile', 'c_robot', 400);
-    if (!await env.COMPTES.freiner(`otp:mail:${adresse}`, ABUS.mailParAdresse)) return refuser('frein_adresse', 'c_trop', 429);
-    /* Le statut seul decide : une adresse sans compte est refusee par
-       Supabase, et la page n'en dit rien. */
-    const envoi = await supabase(conf, '/auth/v1/otp', { email: adresse, create_user: false });
-    if (envoi.statut === 429) return refuser('fournisseur_frein', 'c_trop', 429);
-    if (!envoi.ok && !(envoi.statut >= 400 && envoi.statut < 500)) return refuser('fournisseur', 'erreur_fournisseur', 502);
-  } catch { return refuser('indisponible', 'erreur_fournisseur', 503); }
+  const refuser = ({ motif, erreur, statut }) => {
+    journaliser('connexion_refusee', { motif });
+    return pageAdresse(request, conf, id, charge, { erreur, statut, saisie: adresse.slice(0, 254) });
+  };
+  if (adresse.length > 254 || !/^\S+@\S+\.\S+$/.test(adresse)) return refuser({ motif: 'adresse_invalide', erreur: 'c_adresse_invalide', statut: 400 });
+  const echec = await envoyerCode(request, env, conf, p, adresse);
+  if (echec) return refuser(echec);
   const suite = { t: 'code', m: adresse, ...(charge.q !== undefined ? { q: charge.q } : { r: charge.r }) };
   const cookie = await poserParcours(conf, id, suite);
-  if (!cookie) return refuser('cookie_trop_grand', 'c_adresse_invalide', 400);
+  if (!cookie) return refuser({ motif: 'cookie_trop_grand', erreur: 'c_adresse_invalide', statut: 400 });
   journaliser('code_demande', {});
   return pageCode(request, conf, id, suite, { cookie });
+}
+
+/* POST /connexion/renvoyer : un nouveau code, a l'adresse que porte deja le
+   parcours. Le formulaire n'en transmet aucune. */
+export async function renvoyerCode(request, env, conf) {
+  const { p, refus } = await lireFormulaire(request, conf);
+  if (refus) return refus;
+  const id = p.get('parcours');
+  const charge = await lireParcours(request, conf, id, 'code');
+  if (!charge || typeof charge.m !== 'string') return pageErreur(request, 'erreur_expire', 400);
+  const echec = await envoyerCode(request, env, conf, p, charge.m);
+  if (echec) {
+    journaliser('connexion_refusee', { motif: echec.motif });
+    return pageCode(request, conf, id, charge, echec);
+  }
+  const { v, e, ...suite } = charge;
+  const cookie = await poserParcours(conf, id, suite);
+  if (!cookie) return pageErreur(request, 'erreur_expire', 400);
+  journaliser('code_demande', {});
+  return pageCode(request, conf, id, suite, { cookie, renvoi: true });
 }
 
 /* POST /connexion/code : verifie le code, puis reprend le parcours. */
@@ -246,23 +293,37 @@ export async function recevoirCode(request, env, conf, ctx) {
     journaliser('connexion_refusee', { motif: 'identite_incoherente' });
     return pageErreur(request, 'erreur_identite', 403, effacer);
   }
-  let acces;
+  /* Une IA qu'on branche avant d'avoir ouvert l'app : l'espace se cree ici,
+     vide, comme l'app l'aurait fait. Les pages du connecteur, elles, n'ont
+     rien a montrer d'un compte sans espace. */
+  let acces, espace = null, statut;
   try {
+    if (charge.q !== undefined) espace = await env.COMPTES.creerEspace(compte, charge.m, () => texteEtatVierge({ langue: langueDe(request) }));
     acces = await env.COMPTES.acces(compte);
-    if (acces.statut === 'non_inscrit') {
-      await env.COMPTES.inscrire(compte);
+    statut = acces.statut;
+    if (espace === 'vide' && ['actif', 'non_inscrit'].includes(statut)) statut = 'vide';
+    else if (espace === 'absent' && ['actif', 'non_inscrit'].includes(statut)) statut = 'non_initialise';
+    else if (espace === 'bloque' && statut === 'non_initialise') statut = 'purge';
+    /* L'adresse a change depuis la derniere ouverture de l'app : c'est elle
+       qui met la fiche du compte a jour, et les pages montreraient l'ancienne. */
+    const autreAdresse = () => String(acces.email).trim().toLowerCase() !== charge.m;
+    if (['actif', 'non_inscrit'].includes(statut) && autreAdresse()) statut = 'non_initialise';
+    if (statut === 'non_inscrit') {
+      await env.COMPTES.inscrire(compte, charge.m);
       acces = await env.COMPTES.acces(compte);
+      statut = ['actif', 'non_inscrit'].includes(acces.statut) && autreAdresse() ? 'non_initialise' : acces.statut;
     }
   } catch {
     journaliser('connexion_refusee', { motif: 'indisponible' });
     return pageErreur(request, 'erreur_fournisseur', 503, effacer);
   }
-  if (acces.statut !== 'actif') {
-    journaliser('connexion_refusee', { motif: 'acces_' + acces.statut });
-    return pageSansAcces(request, conf, acces.statut, effacer);
+  if (espace === 'cree') journaliser('espace_cree', {});
+  if (statut !== 'actif') {
+    journaliser('connexion_refusee', { motif: 'acces_' + statut });
+    return pageSansAcces(request, conf, statut, effacer);
   }
   const identite = { id: compte, g: acces.generation, email: acces.email };
-  if (charge.q !== undefined) return presenterConsentement(request, env, conf, charge.q, effacer, identite);
+  if (charge.q !== undefined) return presenterConsentement(request, env, conf, charge.q, effacer, identite, espace === 'cree');
   if (!retourPermis(charge.r)) return pageErreur(request, 'erreur_requete', 400, effacer);
   const h = new Headers({ Location: conf.origine + charge.r, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
   h.append('Set-Cookie', effacer['Set-Cookie']);
@@ -273,10 +334,11 @@ export async function recevoirCode(request, env, conf, ctx) {
 
 /* Une identite verifiee, mais pas d'acces : ce qu'il y a a faire. */
 function pageSansAcces(request, conf, statut, entetes) {
-  if (statut !== 'non_initialise') return pageErreur(request, statut === 'coupe' ? 'erreur_coupe' : 'erreur_purge', 403, entetes);
+  const cle = { non_initialise: 'c_ouvrir', vide: 'c_vide' }[statut];
+  if (!cle) return pageErreur(request, statut === 'coupe' ? 'erreur_coupe' : 'erreur_purge', 403, entetes);
   const l = langueDe(request);
-  const titre = texteDe(l, 'c_ouvrir_titre');
-  return page(l, titre, `<h1>${echapper(titre)}</h1><p>${t(l, 'c_ouvrir_texte')}</p>`
+  const titre = texteDe(l, cle + '_titre');
+  return page(l, titre, `<h1>${echapper(titre)}</h1><p>${t(l, cle + '_texte')}</p>`
     + `<p><a class="bouton oui" href="${echapper(conf.urlApp)}">${t(l, 'c_ouvrir_lien')}</a></p>`, { statut: 403, entetes });
 }
 

@@ -1220,6 +1220,14 @@ suite('Une instance sans graine fictive n’a pas de démonstration', () => {
       'le lien de profil et la sortie suivent le même compte');
   });
 
+  test('le serveur local accepte tous les fichiers de la page à la fois', () => {
+    const py = lireSource('serve.py');
+    const places = Number((/class Serveur\(ThreadingHTTPServer\):\s+(?:#.*\s+)*request_queue_size = (\d+)/.exec(py) || [])[1]);
+    const fichiers = (lireSource('index.html').match(/assets\/[^"']+\?v=/g) || []).length;
+    vrai(fichiers > 0 && places > fichiers, `${places} places pour ${fichiers} fichiers`);
+    vrai(/server = Serveur\(/.test(py), 'et c’est ce serveur qui démarre');
+  });
+
   test('le serveur local se dit sans comptes', () => {
     const py = lireSource('serve.py');
     const sante = py.slice(py.indexOf('if parsed.path == "/api/health":'), py.indexOf('if parsed.path == "/api/quotes":'));

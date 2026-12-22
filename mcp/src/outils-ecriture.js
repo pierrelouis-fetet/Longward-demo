@@ -22,7 +22,7 @@
    opaque (ecriture/masque.js). */
 
 import * as z from 'zod';
-import { ErreurEtat, lireEtat } from './etat.js';
+import { ErreurEtat, lireEtat, estDemonstration, AVERTISSEMENT_DEMONSTRATION } from './etat.js';
 import { noyauPour } from './calculs.js';
 import { OPERATIONS_PUBLIQUES, REGISTRE } from './ecriture/registre.js';
 import {
@@ -69,6 +69,7 @@ const SortieChangement = z.object({
   }).strict(),
   revision_base: z.string(),
   migration_app: z.object({ n: z.number().int(), chemins: z.array(z.string()), explication: z.string() }).strict().optional(),
+  avertissement_demonstration: z.string().optional().describe('présent si l’espace vient du jeu de démonstration, ou si ce changement l’y ramène : à dire à l’utilisateur'),
   consigne: z.string().optional(), lien_proprietaire: z.string().optional().describe('page où l’utilisateur voit ce changement en détail'),
   application: z.enum(RESULTATS_APPLICATION).optional().describe('issue de l’application demandée par cet appel : applique, deja_applique, ou refus (conflit, perime : prépare de nouveau ; suspendu : écritures suspendues par l’utilisateur ; incertain : vérifie avec get_change_status)'),
   applique_le: z.string().optional(), revision_apres: z.string().optional(),
@@ -237,12 +238,15 @@ OUTILS.push({
   description: 'Les identifiants et rangs à passer aux outils prepare_* : comptes (parts de cash par usage, lignes), établissements et crédits, titres, ventes, achats, catégories, revenus et charges fixes (rang + libellé), personnes du partage, flux exceptionnels, relevés, mois de dépenses, cibles, sociétés et rapprochements proposés, types de compte, comptes clos, alertes masquées, cartes des pages. Les montants se lisent avec les outils get_*.',
   lecture: true,
   entree: z.object({}).strict(),
-  sortie: z.object({ revision: z.string(), objets: z.record(z.string(), z.unknown()) }).strict(),
+  sortie: z.object({ revision: z.string(), avertissement_demonstration: z.string().optional(), objets: z.record(z.string(), z.unknown()) }).strict(),
   async executer(env) {
     const lu = await lireEtat(env);
     const N = noyauPour(lu.etat);
     const { versAlias } = await cartePersonnes(env, N.contributors().map(g => g.id));
-    return { revision: lu.revision, objets: objetsModifiables(N, versAlias) };
+    return {
+      revision: lu.revision, ...(estDemonstration(lu.etat) ? { avertissement_demonstration: AVERTISSEMENT_DEMONSTRATION } : {}),
+      objets: objetsModifiables(N, versAlias),
+    };
   },
 });
 

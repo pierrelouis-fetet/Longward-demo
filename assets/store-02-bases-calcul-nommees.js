@@ -2138,6 +2138,10 @@ const Store = {
        `derive` marque ces ecritures-la : la donnee est enregistree et envoyee
        comme les autres, mais elle ne pretend pas dater l'etat. */
     if (!opts.derive) this.state.meta.savedAt = horodatageApres(opts.apres, this.state.meta.savedAt);
+    /* La marque de l'espace que le connecteur a cree vide : elle dit que
+       personne n'y a rien decide, et ce n'est plus vrai (`saisieAGarder()`,
+       cloudsync.js). */
+    if (!opts.derive) delete this.state.meta.creePar;
     this._prev = structuredClone(this.state);
     /* UN ECHEC D'ECRITURE NE PEUT PAS RESTER SILENCIEUX.
 

@@ -104,7 +104,7 @@ export const OPERATIONS_COMPTES = [
       type_perso: z.object({ libelle: Texte(40), poche: Poche }).strict().optional().describe('à la place de `type` : un type personnalisé (créé s’il n’existe pas)'),
       libelle: Texte(NOM_MAX).optional(),
       etablissement_id: Id.optional(),
-      nouvel_etablissement: Texte(60).optional().describe('nom d’un établissement à créer'),
+      nouvel_etablissement: Texte(60).optional().describe('nom d’un établissement à créer ; répété dans un même changement, il ne se crée qu’une fois'),
       ouvert_le: DateOuVide.optional(),
       debloque_le: DateOuVide.optional(),
       cash: z.array(z.object({ montant: Nombre, affectation: Affectation }).strict()).max(4).optional()
@@ -179,7 +179,16 @@ export const OPERATIONS_COMPTES = [
           }
         } else exiger(!a.cash || !a.cash.length, 'Ce contrat ne porte pas de cash : l’argent versé est sur un support.', 'valeur');
       }
-      if (a.nouvel_etablissement) etabId = nouvelEtab(N, a.nouvel_etablissement);
+      if (a.nouvel_etablissement) {
+        /* Un bien detenu en direct a son propre contenant, jamais partage. */
+        const partage = !N.estDetenuEnDirect(t);
+        const nom = a.nouvel_etablissement.trim().toLowerCase();
+        etabId = (partage && ctx.etabsNeufs.find(e => e.nom === nom && N.etablissementAccepte(e.id, t.id))?.id) || null;
+        if (!etabId) {
+          etabId = nouvelEtab(N, a.nouvel_etablissement);
+          if (partage) ctx.etabsNeufs.push({ nom, id: etabId });
+        }
+      }
       const id = ctx.nouvelId('c_');
       const libelle = String(a.libelle ?? (bien ? li.libelle : '') ?? '').trim();
       exiger(libelle.length <= NOM_MAX, `Nom du compte : ${NOM_MAX} caractères au plus.`, 'valeur');

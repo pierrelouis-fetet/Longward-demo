@@ -71,12 +71,28 @@ export const SQL_ETAT_APP = {
 const actif = (p, g) => `EXISTS (SELECT 1 FROM users u JOIN mcp_comptes m ON m.id = u.id
     WHERE u.id = ${p} AND m.generation = ${g} AND m.coupe_le IS NULL AND m.a_purger_le IS NULL)`;
 
+/* Une coupure ou une purge en attente : rien ne se cree pour ce compte. */
+const BLOQUE = `EXISTS (SELECT 1 FROM mcp_comptes WHERE id = ?1 AND (coupe_le IS NOT NULL OR a_purger_le IS NOT NULL))`;
+
 const SQL = {
+  /* L'espace d'une identite verifiee (?1 l'identifiant, ?2 l'adresse) :
+     `vide` (qui ne lit que ?1) est nul sans patrimoine, vrai si l'app l'a efface. */
+  espace: `SELECT (SELECT body = '' FROM portfolios WHERE owner_id = ?1) AS vide, ${BLOQUE} AS bloque`,
+  /* Le compte puis son patrimoine, dans un meme lot. Rien n'est reaffecte ni
+     remplace : un identifiant ou une adresse deja connus n'inserent pas de
+     compte, et le patrimoine exige la ligne de ce couple exact. */
+  creerCompte: `INSERT INTO users (id, email, created_at, updated_at)
+    SELECT ?1, ?2, unixepoch(), unixepoch()
+     WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = ?1 OR email = ?2) AND NOT ${BLOQUE}`,
+  creerPatrimoine: `INSERT INTO portfolios (owner_id, body, revision, updated_at)
+    SELECT ?1, ?3, ?4, unixepoch()
+     WHERE NOT EXISTS (SELECT 1 FROM portfolios WHERE owner_id = ?1)
+       AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND email = ?2) AND NOT ${BLOQUE}`,
   acces: `SELECT u.id AS compte, u.email AS email, m.generation AS generation, m.coupe_le AS coupe, m.a_purger_le AS a_purger
     FROM (SELECT ?1 AS id) q LEFT JOIN users u ON u.id = q.id LEFT JOIN mcp_comptes m ON m.id = q.id`,
   actif: `SELECT ${actif('?1', '?2')} AS actif`,
   inscrire: `INSERT INTO mcp_comptes (id, generation, inscrit_le)
-    SELECT id, lower(hex(randomblob(16))), unixepoch() FROM users WHERE id = ?1
+    SELECT id, lower(hex(randomblob(16))), unixepoch() FROM users WHERE id = ?1 AND lower(trim(email)) = ?2
     ON CONFLICT(id) DO NOTHING`,
   lire: `${SQL_ETAT_APP.lire} AND ${actif('?', '?')}`,
   ecrireSurBase: `${SQL_ETAT_APP.ecrireSurBase} AND ${actif('?', '?')}`,
@@ -312,9 +328,31 @@ export function ouvrirComptes({ kv, db }, reglages) {
         : r.a_purger !== null ? 'purge' : generation !== undefined && generation !== r.generation ? 'ancienne' : 'actif';
       return { statut, email: r.email, generation: r.generation };
     },
+    /* L'espace d'une personne dont l'adresse vient d'etre verifiee, cree s'il
+       n'existe pas. `fabriquer` rend son texte vierge ; il n'est appele que
+       s'il en faut un. Rend `present`, `cree`, `vide` (l'app l'a efface : il
+       ne se recree pas dans son dos), `bloque` (coupure ou purge) ou `absent`
+       (cette adresse ou cet identifiant sont deja ceux d'un autre compte :
+       l'app seule sait les reaffecter). Deux connexions simultanees, ou
+       l'app qui s'ouvre au meme moment : une seule insertion passe. */
+    async creerEspace(id, email, fabriquer) {
+      const lire = r => {
+        if (!r || (r.bloque !== 0 && r.bloque !== 1) || ![null, 0, 1].includes(r.vide)) throw new Error('reponse D1 incoherente');
+        return r.bloque ? 'bloque' : r.vide === null ? 'absent' : r.vide ? 'vide' : 'present';
+      };
+      const avant = lire(await db.prepare(SQL.espace).bind(exiger(id)).first());
+      if (avant !== 'absent') return avant;
+      const r = await db.batch([
+        db.prepare(SQL.creerCompte).bind(id, email),
+        db.prepare(SQL.creerPatrimoine).bind(id, email, fabriquer(), 'r1-' + crypto.randomUUID()),
+        db.prepare(SQL.espace).bind(id),
+      ]);
+      const apres = lire(r?.[2]?.results?.[0]);
+      return apres === 'present' && r[1]?.meta?.changes === 1 ? 'cree' : apres;
+    },
     /* La ligne du connecteur, avant toute cle KV et toute autorisation du
        compte : la purge ne connait que les comptes inscrits. */
-    async inscrire(id) { await db.prepare(SQL.inscrire).bind(exiger(id)).run(); },
+    async inscrire(id, email) { await db.prepare(SQL.inscrire).bind(exiger(id), email).run(); },
     /* Vrai si le seau n'est pas plein. */
     async freiner(seau, { plafond, fenetre }) {
       const r = await db.prepare(SQL.freiner).bind(seau, fenetre).first();

@@ -27,6 +27,7 @@ import { langueDe, texteDe } from './textes.js';
 import { journaliser } from './journal.js';
 import { statut, reparer, journal, ecrituresSuspendues, suspendreEcritures, versionSuspension } from './ecriture/changements.js';
 import { PORTEE_ECRITURE } from './portees.js';
+import { nomClient } from './frontal.js';
 import { remplacerJetons } from './ecriture/masque.js';
 
 const DEC = new TextDecoder();
@@ -174,6 +175,13 @@ async function formulaire(conf, session, cible, champs, bouton, action = '/autor
     + bouton + '</form>';
 }
 
+/* Un instant OAuth (en secondes) en date lisible, au jour de Paris ; vide
+   s'il manque : une autorisation sans fin connue ne s'en invente pas une. */
+function jourLong(l, secondes) {
+  if (!Number.isFinite(secondes)) return '';
+  return new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(secondes * 1000));
+}
+
 async function pageAutorisations(request, env, conf, session, message = null) {
   const l = langueDe(request);
   const titre = texteDe(l, 'a_titre');
@@ -187,12 +195,13 @@ async function pageAutorisations(request, env, conf, session, message = null) {
   if (grants.length) {
     const lignes = [];
     for (const g of grants) {
-      lignes.push(`<tr><td>${echapper(g.metadata?.client || g.clientId)}</td>`
-        + `<td>${t(l, (g.scope || []).includes(PORTEE_ECRITURE) ? 'a_ecriture' : 'a_lecture')}</td>`
-        + `<td>${echapper(new Date(g.createdAt * 1000).toISOString().slice(0, 10))}</td>`
-        + `<td>${await formulaire(conf, session, `revoquer:${g.id}`, { action: 'revoquer', grant: g.id }, `<button>${t(l, 'a_revoquer')}</button>`)}</td></tr>`);
+      const droit = texteDe(l, (g.scope || []).includes(PORTEE_ECRITURE) ? 'a_ecriture' : 'a_lecture');
+      const dates = { droit, debut: jourLong(l, g.createdAt), fin: jourLong(l, g.expiresAt) };
+      lignes.push(`<div class="acces"><div><b>${echapper(nomClient(g.clientId) || g.metadata?.client || g.clientId)}</b><br>`
+        + `<span class="petit">${t(l, dates.fin ? 'a_dates' : 'a_date', dates)}</span></div>`
+        + `${await formulaire(conf, session, `revoquer:${g.id}`, { action: 'revoquer', grant: g.id }, `<button>${t(l, 'a_revoquer')}</button>`)}</div>`);
     }
-    corps += `<table>${lignes.join('')}</table>`;
+    corps += lignes.join('') + `<p class="petit">${t(l, 'a_changer')}</p>`;
   } else corps += `<p>${t(l, 'a_aucun')}</p>`;
   const action = suspendu ? 'reprendre' : 'suspendre';
   corps += `<h2>${t(l, 'a_ecritures')}</h2><p class="${suspendu ? 'renforce' : 'ok'}">${t(l, suspendu ? 'a_suspension_on' : 'a_suspension_off')}</p>`

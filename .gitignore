@@ -22,6 +22,7 @@ _validate_palette.mjs
 # Connecteur MCP : dependances, etat local de wrangler, secrets locaux, noyau genere
 mcp/node_modules/
 mcp/.wrangler/
+mcp/wrangler.local.jsonc*
 mcp/.dev.vars*
 mcp/.env*
 mcp/src/noyau.genere.js

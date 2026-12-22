@@ -1516,7 +1516,10 @@ export default {
          connexion. Le formulaire d'inscription y renvoie pourtant, et
          quelqu'un doit pouvoir la lire AVANT de donner son adresse. */
       '/confidentialite.html', '/confidentialite',
-      '/privacy.html', '/privacy'];
+      '/privacy.html', '/privacy',
+      '/brancher-une-ia.html', '/brancher-une-ia',
+      '/connect-an-ai.html', '/connect-an-ai'];
+    const captureDuGuide = /^\/guide\/[a-z-]+\.webp$/.test(path);
 
     const email = await accessEmail(request, env);
     const appIdentity = await sessionIdentity(request, env);
@@ -1533,7 +1536,7 @@ export default {
     const motDePasseAdmis = !!pwd && !emailAuthReady;
     const identifie = !!appIdentity || !!email
       || (motDePasseAdmis && await tokenIsValid(cookieValue(request, 'wd_session'), pwd));
-    const authorised = PUBLIC.includes(path)
+    const authorised = PUBLIC.includes(path) || captureDuGuide
       || (DEMO_PUBLIQUE && !pwd && !emailAuthReady)
       || (env.ALLOW_PUBLIC === '1' && !emailAuthReady)
       || identifie;

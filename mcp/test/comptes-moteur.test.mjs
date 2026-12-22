@@ -36,7 +36,7 @@ const REGLAGES = { hote: 'longward-beta-mcp.exemple.workers.dev', cleCookie: 'cl
 async function moteur(quotas = {}, options) {
   const i = instance(options);
   const comptes = ouvrirComptes({ kv: i.kv, db: i.d1 }, { ...REGLAGES, ...quotas });
-  for (const c of [A, B]) await comptes.inscrire(c.id);
+  for (const c of [A, B]) await comptes.inscrire(c.id, c.email);
   const g = Object.fromEntries(await Promise.all([A, B].map(async c => [c.id, (await comptes.acces(c.id)).generation])));
   let n = 0;
   return {
@@ -324,7 +324,7 @@ test('apres une purge, une ancienne place ne sert plus, mais compte encore', asy
   const demande = { montant: 777, idempotency_key: 'ancienne-0001' };
   await m.solde(A, demande);
   m.sql('DELETE FROM mcp_comptes WHERE id = ?', A.id);
-  await m.comptes.inscrire(A.id);
+  await m.comptes.inscrire(A.id, A.email);
   const g = (await m.comptes.acces(A.id)).generation;
   assert.notEqual(g, m.g[A.id]);
   const neuf = x => executerEcriture('prepare_set_cash_balance', { compte_id: 'c_courant', affectation: 'courant', ...x }, m.comptes.envEcriture(A.id, g), 'client-test');
@@ -335,7 +335,7 @@ test('apres une purge, une ancienne place ne sert plus, mais compte encore', asy
   const n = await moteur({ quotaCompte: 1 });
   await n.solde(A, demande);
   n.sql('DELETE FROM mcp_comptes WHERE id = ?', A.id);
-  await n.comptes.inscrire(A.id);
+  await n.comptes.inscrire(A.id, A.email);
   const h = (await n.comptes.acces(A.id)).generation;
   await assert.rejects(executerEcriture('prepare_set_cash_balance', { compte_id: 'c_courant', affectation: 'courant', ...demande }, n.comptes.envEcriture(A.id, h), 'client-test'), code('quota'));
 });

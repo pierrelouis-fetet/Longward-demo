@@ -205,14 +205,14 @@ the connector before resuming them.
 | Owner only | Cloudflare Access proves the identity; the Worker checks the OIDC ID token (RS256 signature against the Access JWKS, issuer, audience, `azp`, nonce, age, `exp`, `nbf`, subject, exact e-mail, `email_verified` when present) and, when present, the `iss` parameter of the redirect (RFC 9207) before any authorization |
 | Strict OAuth | `@cloudflare/workers-oauth-provider`: PKCE S256 required, public clients only, `iss` on every redirect, one-hour access tokens, refresh for 30 days from sign-in, revocation; no dynamic client registration (`/register` answers 404) |
 | Known clients only | CIMD client documents from `claude.ai` and `chatgpt.com`, on a closed list of paths, each with a closed list of redirect addresses (Anthropic, OpenAI or loopback); any other `client_id` is refused without being fetched |
-| Explicit consent | a page served after Access, naming the client and its redirect address, with a CSP, `frame-ancestors 'none'`, `Origin` and `Sec-Fetch-Site` checks, bound to the browser that signed in, consumed on first use (a read then a delete in KV: see the limits below) |
-| Separate read and write | scopes `longward.lecture` and `longward.ecriture`; you choose at consent: "Allow read-only" grants read, "Allow read and write" both, whatever the client asked; a request naming no scope is announced as read access; an explicit list with none of the connector's scopes is refused (`invalid_scope`); a read token has no write tool |
+| Explicit consent | a page served after the sign-in, naming the client (from the address of its document, never from a text it sends) and where it returns to, and saying up front what each choice allows, with a CSP, `frame-ancestors 'none'`, `Origin` and `Sec-Fetch-Site` checks, bound to the browser that signed in, consumed on first use (a read then a delete in KV: see the limits below) |
+| Separate read and write | scopes `longward.lecture` and `longward.ecriture`; you choose at consent: "Read only" grants read, "Read and edit" both, whatever the client asked; a request naming no scope is announced as read access; an explicit list with none of the connector's scopes is refused (`invalid_scope`); a read token has no write tool |
 | Writes to your state with the write scope only | the KV binding is wrapped per route and per tool: read tools only get a view that reads the state and writes the stored previews and the daily counter; only write tools (token carrying `longward.ecriture`) get the view that writes the state, its backups, attempts, markers and log; `/autorisations` writes the kill switch; the change page `/changement/<id>` only completes the metadata of an interrupted change (log, markers), never the state; every other route only reads. The OAuth keys (`grant:`, `token:`, `transaction:`) stay with the library |
 | Nothing before sign-in | no public route writes to KV (tested on about fifty requests, valid and hostile) |
 | Logs without data | one JSON line per event: tool name, duration, status, categories from closed lists; no amount, address, token or free text (tested) |
 | No secret in the repository | the allowed e-mail and the cookie key are Wrangler secrets; the tests use fictional values only |
 | No bank credentials, no trading, no SQL | no such tool exists; tools are a closed, typed list of store calculations and operations, and an unknown tool name is refused; the account number is neither read nor writable; buying or selling a position records it in Longward, without any order; no tool accepts a state supplied by the client: a restore brings back one of the connector's own backups |
-| Not exposed | without a token, `/mcp` answers 401; the app does not serve the `mcp/` folder |
+| Not exposed | without a token, `/mcp` answers 401; only a document opened in a browser (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, HTML expected, no MCP header) is taken to the help page `/`; the app does not serve the `mcp/` folder |
 
 Anthropic does not publish the CIMD address of claude.ai (only Claude
 Code's, and the redirect `https://claude.ai/api/mcp/auth_callback`). On
@@ -221,11 +221,54 @@ Code's, and the redirect `https://claude.ai/api/mcp/auth_callback`). On
 
 ## Set it up
 
+You need a terminal, a Cloudflare account, and your Longward app already online
+(Pages and KV, single person). From `mcp/`:
+
+```sh
+npm ci
+npm run installer
+npm run verifier
+```
+
+The installer shows what it understood and asks before writing anything. It
+reads your app's production configuration (the KV namespace bound as `WEALTH`,
+and no other), makes a first, closed upload (404 everywhere) to learn the
+Worker's address, walks you through the Access application (a single address to
+copy back, checked at once), sets the secrets, uploads, then checks the help
+page, the metadata, the 401 and the way to Access.
+
+- **Run it again** to update the connector, or to pick up after an interruption:
+  what is done is read back, and the secrets stay.
+- **Its marker**, the KV key `mcp:installation`, ties together the account, the
+  Worker, the namespace and a fingerprint of the state key, and carries an
+  identifier the Worker carries too (the `INSTALLATION` variable). A Worker of
+  the same name without that identifier, a marker that differs, or another
+  connector's data stop everything, with nothing written.
+- **Settings** go to `wrangler.local.jsonc` (ignored by git, no secret). Where
+  this README says `--config wrangler.jsonc`, use `--config
+  wrangler.local.jsonc`.
+- **Options**: `node scripts/installer.mjs --reprendre` (from another folder or
+  computer), `--nom` (another Worker name), `--access` (redo the Access
+  settings), `--langue fr`.
+- **To cut everything**: `npm run couper` closes the Worker (404 everywhere,
+  without deleting it), removes the allowed address, clears the grants, tokens
+  and sign-ins in progress, and waits until that is effective. Your app and its
+  data do not change. "Revoke access" below is the procedure by hand, for a
+  connector set up in `wrangler.jsonc`.
+- **To change the allowed address**: `npm run couper`, the new address in the
+  Allow policy of the Access application, then `npm run installer`, which asks
+  for it. Access granted under the old one would stay valid otherwise.
+- **Cloudflare asks for a payment method** when you sign up for Zero Trust, even
+  on the free plan, without charging it.
+- What it cannot check: the Access policy and the client secret. The first
+  sign-in from an AI tests them; if it fails, use `--access`.
+
+### By hand
+
 1. **A Cloudflare Access for SaaS application**, in Cloudflare Zero Trust
    (free up to 50 users): protocol OIDC, redirect URL
-   `https://longward-mcp.<your-subdomain>.workers.dev/callback`, PKCE on and
-   allowed without a client secret, scopes `openid email`, an Allow policy
-   limited to your own e-mail address.
+   `https://longward-mcp.<your-subdomain>.workers.dev/callback`, PKCE on,
+   scopes `openid email`, an Allow policy limited to your own e-mail address.
 2. **`wrangler.jsonc`**: replace every `<...>` value: your KV namespace ID
    (the one bound as `WEALTH` to your app), your workers.dev subdomain, your
    Access team domain and the client ID of the application above. Replace
@@ -253,24 +296,31 @@ Code's, and the redirect `https://claude.ai/api/mcp/auth_callback`). On
    npx wrangler secret put CLE_COOKIE --config wrangler.jsonc
    ```
 
-   `ACCESS_CLIENT_SECRET` is optional, for an Access application that
-   requires one.
+   A third one, `ACCESS_CLIENT_SECRET`, holds the client secret of the Access
+   application, unless it allows PKCE without one.
 
 ## Connect a client
 
 The address is `https://longward-mcp.<your-subdomain>.workers.dev/mcp`. On
-the first call, the client opens the sign-in: Access, then the consent page,
-where "Allow read and write" grants both scopes and "Allow read-only" the
-first one.
+the first call, the client opens the sign-in: Access, then the consent page.
+"Read and edit" is the recommended choice: you can then send your statements,
+screenshots or spreadsheets to your AI, and it fills in Longward for you. "Read
+only" grants reading alone.
 
-- **Claude.ai** (web, desktop, mobile): Settings, Connectors, add a custom
-  connector, paste the address, connect.
-- **ChatGPT**: Settings, Apps and connectors, developer mode on, create,
-  paste the address, OAuth.
+- **Claude** (web, desktop, then mobile): [Connectors
+  page](https://claude.ai/customize/connectors), "+ Add", "Add custom
+  connector", paste the address, "Continue", "Add", then "Connect". A free
+  account accepts a single custom connector.
+- **ChatGPT** (website; Business, Enterprise and Edu accounts according to
+  OpenAI's help): "Plugins", "+", "Add custom MCP server", the address under
+  "Connection", OAuth, "Create as a plugin", then install it.
 - **Claude Code**: `claude mcp add --transport http longward <address>`, then
   `/mcp` in a session.
-- **Codex**: `codex mcp add longward --url <address>`, then
-  `codex mcp login longward`.
+- **Codex**: `codex mcp add longward --url <address>`; if the sign-in does not
+  open, `codex mcp login longward`.
+
+The guide for the people you invite, with screenshots, is served by the app:
+`connect-an-ai.html`, and `brancher-une-ia.html` in French.
 
 ## Revoke access
 
@@ -357,11 +407,24 @@ a tool call, a tool error.
 The client opens the connector's sign-in page: address, code received by
 e-mail, then consent. The consent page shows the address of the signed-in
 account and says that the host can technically read the data. The connector
-never creates an account: an unknown address gets the same page as a known
-one, and someone with no Longward space yet is sent to the app. The limits are
-the app's, on the same counters (`auth_throttle`): 3 codes per address and 10
-attempts per quarter of an hour, 12 requests per IP address and per hour. The
-Turnstile anti-bot check is optional: both of its keys, or neither.
+never creates a Supabase account: an unknown address gets the same page as a
+known one.
+
+An invited person who connects their AI before ever opening the app finds their
+space created for them, empty, when their code is accepted
+(`src/etat-vierge.js`, `creerEspace` in `src/comptes.js`). It is only created
+from an AI's sign-in, never from `/autorisations`, and never touches an existing
+portfolio, an address already taken, an account cut off or being erased, or a
+space emptied on purpose. It carries `meta.creePar`, which the first recorded
+decision removes, in the app as in the connector: as long as the mark is there,
+something typed in the app and not sent yet goes first.
+
+The limits are the app's, on the same counters (`auth_throttle`): 3 codes per
+address and 10 attempts per quarter of an hour, 12 requests per IP address and
+per hour. "Send a new code" (`/connexion/renvoyer`) goes through the same
+limits, to the address the sign-in already carries. The Turnstile anti-bot
+check is optional: both of its keys, or neither; when it is on, a new code goes
+back through the address page, the only one that carries the check.
 
 ### Configuration
 
@@ -522,7 +585,7 @@ played a sign-in, a change, its undo, the caps, a deletion and an erasure.
 
 ```sh
 npm ci
-npm test         # builds the core, then 363 tests: time zone, calculations, tools, state, generator, OAuth, writes, accounts mode, comparisons with the app's handlers, matrix, texts
+npm test         # builds the core, then 426 tests: time zone, calculations, tools, state, generator, OAuth, writes, accounts mode, guided setup, comparisons with the app's handlers, matrix, texts
 npm run matrice  # rewrites MATRICE.md after a change to the operations or to the app's actions
 ```
 

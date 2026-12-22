@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Brancher ton IA · Longward</title>
+<style>
+body{font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;background:#0e1116;color:#eceadf;margin:0}
+main{width:min(760px,calc(100% - 40px));margin:48px auto 80px}h1,h2,h3{line-height:1.2}h2{margin-top:52px;padding-top:4px}h3{margin:0 0 10px}
+a{color:#b98cff}.langues{display:flex;gap:14px;font-size:14px}.petit{font-size:15px;color:#a8a6b0}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid #24242c;vertical-align:top}
+th{color:#a8a6b0;font-weight:600}td:first-child{width:42%}
+.ia{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0;padding:0;list-style:none}
+.ia a{display:block;padding:12px 14px;border:1px solid #3b3650;border-radius:12px;text-decoration:none;color:#eceadf;font-weight:600}
+.ia a:hover,.ia a:focus-visible{border-color:#b98cff}.ia small{display:block;font-weight:400;color:#a8a6b0}
+.carte{border:1px solid #24242c;border-radius:14px;padding:18px 20px;margin:16px 0;background:#13161d}.carte ol{margin:0;padding-left:22px}.carte li{margin:7px 0}
+.fort{border-color:#7c4dff}.dire{margin:12px 0;padding:14px 16px;border-left:3px solid #b98cff;background:#171a22;border-radius:0 10px 10px 0;user-select:all}
+code{font:14px/1.5 ui-monospace,Consolas,monospace;background:#1b1f28;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;user-select:all}pre{margin:10px 0;overflow-x:auto}pre code{display:block;padding:12px 14px;white-space:pre-wrap}
+.vues{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:18px 0;align-items:start}figure{margin:0}figure img{display:block;width:100%;height:auto;border:1px solid #24242c;border-radius:14px}
+figcaption{font-size:14px;color:#a8a6b0;margin-top:8px}.seule{max-width:380px}
+</style>
+</head>
+<body><main>
+<p class="langues"><a href="/">← Longward</a> <a href="/connect-an-ai">English</a></p>
+<h1>Brancher ton IA à Longward</h1>
+<p>Envoie tes relevés à ton IA : elle remplit Longward, le tient à jour, et répond à tes questions sur ton patrimoine. Tu n’as rien à recopier.</p>
+
+<h2 id="avant">1. Avant de commencer</h2>
+<p>Il te faut deux choses, toutes les deux dans ton invitation :</p>
+<ul>
+<li><strong>L’adresse du connecteur.</strong> Elle finit par <code>/mcp</code>. Ouvre-la dans ton navigateur : la page te la redonne, prête à copier.</li>
+<li><strong>L’adresse e-mail invitée.</strong> C’est là que ton code de connexion arrivera.</li>
+</ul>
+<p>Tu n’as jamais ouvert Longward ? Ce n’est pas un problème : ton espace se crée tout seul à la connexion, vide.</p>
+<p class="petit">Tu héberges Longward toi-même ? Installe d’abord <a href="https://github.com/pierrelouis-fetet/Longward-demo/blob/main/mcp/README.md">ton propre connecteur</a>. La suite est la même, sauf la page de connexion, qui est la tienne.</p>
+
+<h2 id="ajouter">2. Ajoute Longward à ton IA</h2>
+<p>Tu hésites ? Prends Claude : il accepte Longward même avec un compte gratuit.</p>
+<ul class="ia">
+<li><a href="#claude">Claude<small>web, bureau, mobile</small></a></li>
+<li><a href="#chatgpt">ChatGPT<small>Business, Enterprise, Edu</small></a></li>
+<li><a href="#claude-code">Claude Code<small>terminal</small></a></li>
+<li><a href="#codex">Codex<small>terminal, application</small></a></li>
+</ul>
+
+<p class="petit">Ton IA propose plusieurs façons de s’identifier ? Choisis « CIMD », et laisse vides l’identifiant client et le secret.</p>
+
+<div class="carte" id="claude">
+<h3>Claude</h3>
+<ol>
+<li>Depuis un ordinateur, ouvre <a href="https://claude.ai/customize/connectors" rel="noopener">la page Connecteurs de Claude</a>.</li>
+<li>Clique sur « + Ajouter », puis « Ajouter un connecteur personnalisé ».</li>
+<li>Colle l’adresse du connecteur, puis « Continuer ». Garde la connexion « OAuth », puis clique sur « Ajouter ».</li>
+<li>Clique sur « Connecter » : la page Longward s’ouvre. Passe à l’<a href="#connexion">étape 3</a>.</li>
+<li>Dans une conversation, clique sur « + », « Connecteurs », et active Longward.</li>
+</ol>
+<p class="petit">Compte gratuit : un seul connecteur personnalisé à la fois. Compte Team ou Enterprise : ton administrateur ajoute l’adresse, il te reste à cliquer sur « Connecter ». Sur ton téléphone, branche d’abord depuis un ordinateur : le connecteur suit ton compte dans l’application Claude.</p>
+</div>
+
+<div class="carte" id="chatgpt">
+<h3>ChatGPT</h3>
+<p>OpenAI prévoit cette option sur le site, pour les comptes Business (propriétaires et administrateurs seulement), Enterprise et Edu (avec l’autorisation de ton organisation). Sinon, demande à ton administrateur de l’ajouter, ou branche Claude.</p>
+<ol>
+<li>Sur <a href="https://chatgpt.com/plugins" rel="noopener">chatgpt.com</a>, ouvre « Plugins ».</li>
+<li>Clique sur « + », puis « Ajouter un serveur MCP personnalisé ».</li>
+<li>Nomme-le « Longward » et colle l’adresse du connecteur sous « Connexion ». Garde « OAuth ».</li>
+<li>Coche <strong>Je comprends et souhaite continuer</strong>, puis « Créer en tant que plugin », et installe-le. La page Longward s’ouvre : passe à l’<a href="#connexion">étape 3</a>.</li>
+<li>Ouvre une nouvelle conversation, tape « @ » et choisis Longward.</li>
+</ol>
+</div>
+
+<div class="carte" id="claude-code">
+<h3>Claude Code</h3>
+<p>Dans un terminal, en remplaçant l’adresse d’exemple par la tienne :</p>
+<pre><code>claude mcp add --transport http --scope user longward https://connecteur.exemple/mcp</code></pre>
+<p>Ouvre Claude Code, tape <code>/mcp</code>, choisis « longward », puis connecte-toi : la page Longward s’ouvre dans ton navigateur.</p>
+</div>
+
+<div class="carte" id="codex">
+<h3>Codex</h3>
+<p>Dans un terminal, en remplaçant l’adresse d’exemple par la tienne :</p>
+<pre><code>codex mcp add longward --url https://connecteur.exemple/mcp</code></pre>
+<p>La page Longward s’ouvre dans ton navigateur. Sinon, lance <code>codex mcp login longward</code>.</p>
+<p class="petit">Dans l’application Codex : Settings, « MCP servers », « Add server », « Streamable HTTP ». Nomme-le « longward », colle l’adresse, enregistre, redémarre, puis clique sur « Authenticate ».</p>
+</div>
+
+<h2 id="connexion">3. Connecte-toi et donne ton accord</h2>
+<p>La page Longward te demande ton adresse e-mail, puis le code reçu. Elle te laisse ensuite choisir ce que ton IA peut faire.</p>
+<div class="vues">
+<figure><img src="/guide/fr-code.webp" width="840" height="932" loading="lazy" alt="La page « Entre ton code », avec le champ du code reçu par e-mail et le bouton Continuer"><figcaption>Le code arrive par e-mail. Regarde aussi les indésirables.</figcaption></figure>
+<figure><img src="/guide/fr-accord.webp" width="840" height="1854" loading="lazy" alt="La page d’accord : « Lire et modifier », recommandé, puis « Lire seulement » et « Refuser »"><figcaption>Choisis « Lire et modifier » pour que ton IA remplisse Longward.</figcaption></figure>
+</div>
+<table>
+<tr><th>Avec ton IA, tu peux</th><th>Lire et modifier</th><th>Lire seulement</th></tr>
+<tr><td>Poser des questions sur ton patrimoine</td><td>oui</td><td>oui</td></tr>
+<tr><td>Tout remplir en envoyant tes fichiers</td><td>oui</td><td>non, tu saisis tout dans l’application</td></tr>
+<tr><td>Mettre à jour tes soldes et tes dépenses</td><td>oui</td><td>non</td></tr>
+</table>
+<p><strong>« Lire et modifier » est bien plus puissant</strong>, et c’est le choix recommandé. Ton IA enregistre alors directement ce que tu lui demandes. Une sauvegarde est prise avant chaque changement : dis « annule ce que tu viens de faire », ou reviens à une sauvegarde. Longward ne donne accès à aucune banque : ton IA ne peut ni faire un virement, ni passer un ordre de bourse.</p>
+<p><strong>Une fois connecté, vérifie avec cette question :</strong></p>
+<p class="dire">Quel est mon patrimoine net dans Longward, et de quand datent mes données ?</p>
+<p>Si ton Longward est tout neuf, ton IA te dit qu’il est vide. C’est normal : passe à la suite.</p>
+
+<h2 id="remplir">4. Remplis tout en envoyant tes fichiers</h2>
+<div class="carte fort">
+<p>Dans une conversation où Longward est actif, joins tes fichiers et envoie ce message :</p>
+<p class="dire">Voici mes relevés et mes captures. Remplis mon Longward : mes comptes d’abord, puis mes placements, mes crédits, mes revenus et mes charges fixes. Demande-moi ce qui manque. À la fin, donne-moi la liste de ce que tu as rempli et de ce que je dois vérifier.</p>
+</div>
+<p><strong>Ce que tu peux envoyer :</strong></p>
+<ul>
+<li>un relevé de compte ou de placements, en PDF ;</li>
+<li>une capture d’écran de l’application de ta banque ou de ton courtier ;</li>
+<li>un tableau Excel ou CSV, si tu suivais déjà ton patrimoine ;</li>
+<li>le tableau d’amortissement d’un crédit.</li>
+</ul>
+<p>Avance banque par banque : c’est plus facile à relire. Une IA peut mal lire un chiffre, alors compare sa liste avec tes documents.</p>
+<p class="petit">Tes fichiers vont à l’éditeur de ton IA, pas à Longward. Longward reçoit les données que ton IA lui transmet, y compris les changements préparés que tu n’appliques pas. Masque les IBAN et les numéros de carte : Longward n’en a pas besoin. Dans Claude, un fichier Excel demande le réglage « Exécution de code et création de fichiers », aussi nommé « Créer et modifier des fichiers » ; sans lui, envoie un CSV.</p>
+<p><strong>Ensuite, chaque mois :</strong></p>
+<p class="dire">Voici mes relevés du mois. Mets à jour mes soldes et mes dépenses, puis dis-moi ce qui a changé.</p>
+
+<h2 id="questions">5. Pose tes questions</h2>
+<p>Par exemple :</p>
+<ul>
+<li>Où est mon argent, par type de placement ?</li>
+<li>Combien ai-je dépensé ce mois-ci, et sur quoi ?</li>
+<li>Combien de mois puis-je tenir avec mes liquidités ?</li>
+<li>Quand mon crédit sera-t-il remboursé ?</li>
+<li>Qu’est-ce qui a changé depuis janvier ?</li>
+</ul>
+
+<h2 id="retirer">6. Suspends ou retire l’accès</h2>
+<div class="vues">
+<figure class="seule"><img src="/guide/fr-acces.webp" width="840" height="1440" loading="lazy" alt="La page des accès : une IA autorisée avec son bouton Révoquer, et le bouton Suspendre les écritures"><figcaption>La page de tes accès, avec un compte d’exemple.</figcaption></figure>
+<div>
+<p>Ouvre l’adresse du connecteur dans ton navigateur, puis <strong>Voir ou retirer les accès de mes IA</strong>.</p>
+<ul>
+<li><strong>Suspendre les écritures</strong> : tes IA lisent encore, mais ne changent plus rien.</li>
+<li><strong>Révoquer</strong> : cet accès s’arrête. Si la même IA apparaît sur plusieurs lignes, révoque-les toutes.</li>
+</ul>
+<p>Sans rien faire, un accès s’arrête seul au bout de 30 jours, et ton IA te redemande de te connecter.</p>
+</div>
+</div>
+<p>Pour retirer aussi Longward de ton IA :</p>
+<ul>
+<li>Claude : <a href="https://claude.ai/customize/connectors" rel="noopener">page Connecteurs</a>, Longward, menu à trois points, « Supprimer ».</li>
+<li>ChatGPT : « Paramètres », « Plugins », Longward.</li>
+<li>Claude Code : <code>claude mcp remove longward</code></li>
+<li>Codex : <code>codex mcp remove longward</code></li>
+</ul>
+
+<h2 id="aide">7. Si ça bloque</h2>
+<table>
+<tr><th>Ce que tu vois</th><th>Quoi faire</th></tr>
+<tr><td>Aucun code n’arrive</td><td>Attends une minute, regarde dans les indésirables, vérifie que c’est l’adresse de ton invitation, puis « Renvoyer un code ». Si ce bouton n’apparaît pas, clique sur « Utiliser une autre adresse » et ressaisis la même.</td></tr>
+<tr><td>« Ouvre d’abord Longward »</td><td>Ouvre l’application, connecte-toi avec la même adresse, puis recommence depuis ton IA.</td></tr>
+<tr><td>« La connexion a expiré »</td><td>Le lien ne sert qu’une fois. Relance la connexion depuis ton IA, dans le même navigateur.</td></tr>
+<tr><td>Claude refuse d’ajouter le connecteur</td><td>Avec un compte gratuit, retire d’abord l’autre connecteur personnalisé.</td></tr>
+<tr><td>ChatGPT n’a pas « Ajouter un serveur MCP personnalisé »</td><td>Ton abonnement ne l’a pas, ou ton administrateur le réserve. Branche Claude.</td></tr>
+<tr><td>Ton IA répond sans lire Longward</td><td>Active Longward dans la conversation, puis écris « regarde dans Longward ».</td></tr>
+<tr><td>Ton IA dit qu’elle ne peut que lire</td><td>Déconnecte Longward dans ton IA, reconnecte-le, et choisis « Lire et modifier ».</td></tr>
+<tr><td>Un montant est faux</td><td>Donne le bon montant à ton IA, ou dis « annule le dernier changement ».</td></tr>
+<tr><td>Ton IA parle d’une limite du jour</td><td>Réessaie demain. Demande à ton IA de regrouper ses saisies en un seul changement.</td></tr>
+</table>
+<p>Toujours bloqué ? Écris à la personne qui t’a invité, avec une capture de la page.</p>
+<p class="petit"><a href="/confidentialite">Politique de confidentialité</a></p>
+</main></body>
+</html>

@@ -102,13 +102,19 @@ is `https://longward-mcp.<your-subdomain>.workers.dev/mcp`:
 
 | Client | How |
 |---|---|
-| **ChatGPT** | Settings, Apps and connectors, developer mode on, create, paste the address |
-| **Claude.ai** (web, desktop, mobile) | Settings, Connectors, add a custom connector, paste the address |
+| **Claude** (web, desktop, then mobile) | [Connectors page](https://claude.ai/customize/connectors), “+ Add”, “Add custom connector”, paste the address |
+| **ChatGPT** (Business, Enterprise, Edu) | Plugins, “+”, “Add custom MCP server”, paste the address |
 | **Claude Code** | `claude mcp add --transport http longward <address>`, then `/mcp` |
-| **Codex** | `codex mcp add longward --url <address>`, then `codex mcp login longward` |
+| **Codex** | `codex mcp add longward --url <address>` |
 
-The first call opens the sign-in: Cloudflare Access, then a consent page
-where you choose read only, or read and write.
+The sign-in opens, then a consent page. Choose **Read and edit**: you can then
+send your statements, screenshots or spreadsheets to your AI, and it fills in
+Longward for you, with a backup before every change.
+
+The [step-by-step guide](https://longward-demo.pages.dev/connect-an-ai)
+([in French](https://longward-demo.pages.dev/brancher-une-ia)) has screenshots,
+the first questions to ask, how to remove access, and what to do when something
+is stuck.
 
 ## Your dashboard comes alive in four steps
 
