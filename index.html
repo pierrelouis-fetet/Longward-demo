@@ -38,7 +38,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- `default` et non `black-translucent` : la page passerait sous l'heure, et
+     iOS 27 peut y poser un flou qui deborde sur la barre du haut et voile ses
+     boutons, meme quand elle est pleine. Une icone deja posee garde le reglage lu a son
+     ajout : `env(safe-area-inset-top)` lui sert encore. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Longward">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f8">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0c">
