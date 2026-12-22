@@ -600,18 +600,30 @@ suite('Comptes séparés et authentification', () => {
         'l’étape 4 dit d’activer Longward avant d’envoyer, dans chaque IA');
       for (const id of ['avecLien', 'sansLien', 'adresse']) vrai(page.includes(`id="${id}"`), `#${id} attendu par guide.js`);
     }
-    /* Une seule IA s'affiche a la fois. La page se pose sans son script dans une
-       racine isolee, ou son style s'applique : le choix se clique, puis se lit
-       tel qu'il s'affiche. */
+    /* Une seule IA s'affiche a la fois. La page se pose sans son script dans un
+       cadre large comme un telephone : le choix se clique, puis se lit tel qu'il
+       s'affiche. */
     for (const [page, langue, copie] of [[fr, 'fr', 'Texte sélectionné'], [en, 'en', 'Text selected']]) {
-      const hote = document.createElement('div');
-      hote.style.cssText = 'position:absolute;left:0;top:0;width:283px';
+      const hote = document.createElement('iframe');
+      hote.style.cssText = 'position:absolute;left:0;top:0;width:375px;height:800px;border:0';
       document.body.append(hote);
       try {
-        const vue = hote.attachShadow({ mode: 'open' });
-        vue.innerHTML = /<style>[\s\S]*?<\/style>/.exec(page)[0] + page.slice(page.indexOf('<main>'), page.indexOf('</main>') + 7);
+        const vue = hote.contentDocument;
+        vue.open(); vue.write(page.replace(/<script[^>]*><\/script>/, '')); vue.close();
+        const large = vue.documentElement.clientWidth;
+        vrai(large > 340 && large <= 375, `la page se pose sur ${large} px`);
         const vu = (x, y) => [...vue.querySelectorAll(x)].filter(e => e.getClientRects().length && e.innerText.includes(y)).length;
         const etat = {};
+        /* Un numero en marge ne pousse pas le contenu d'un cote : chaque bloc
+           affiche garde le meme vide a gauche et a droite. */
+        const centrer = quand => {
+          for (const bloc of vue.querySelectorAll('.choix, .etape, .etape > div, .copie, .vide, .envoi, details')) {
+            if (!bloc.getClientRects().length) continue;
+            const r = bloc.getBoundingClientRect(), droite = large - r.right;
+            vrai(Math.abs(r.left - droite) < 1, `${langue}, ${quand} : ${bloc.id || bloc.className || bloc.tagName} centré, ${r.left} px à gauche et ${droite} à droite`);
+          }
+          vrai(vue.documentElement.scrollWidth <= large, `${langue}, ${quand} : rien ne dépasse`);
+        };
         for (const [ia, autre] of [['claude', 'chatgpt'], ['chatgpt', 'claude']]) {
           if (ia === 'chatgpt') vue.querySelector('label[for="ia-chatgpt"]').click();
           eq(vu(`section .${autre}`, ''), 0, `${langue} : ${ia} choisi, rien de ${autre}`);
@@ -620,6 +632,7 @@ suite('Comptes séparés et authentification', () => {
           /* Le guide se suit d'un coup d'oeil : le detail vit dans les volets. */
           const mots = vue.querySelector('main').innerText.match(/[\p{L}\p{N}]+/gu).length;
           vrai(mots > 80 && mots < 180, `${langue}, ${ia} : ${mots} mots affichés, moins de 180 attendus`);
+          centrer(ia);
         }
         eq(etat.claude, 3, 'le titre, les gestes et l’activation');
         eq(etat.chatgpt, etat.claude, 'Claude et ChatGPT à égalité');
@@ -628,14 +641,13 @@ suite('Comptes séparés et authentification', () => {
         eq(vu('section .chatgpt', ''), 0, 'et cache ceux de ChatGPT');
         /* Une copie refusee selectionne le texte et le dit dans le bouton : les
            deux tiennent dans la colonne d'un telephone de 375 px. */
-        vue.querySelector('main').style.display = 'block';
-        vue.querySelector('main').style.padding = '0';
         const cadre = vue.querySelector('#avecLien'), bouton = cadre.querySelector('button'), lien = cadre.querySelector('code');
         for (const e of [cadre, bouton]) e.hidden = false;
+        vue.querySelector('#sansLien').hidden = true;
         lien.textContent = 'https://connecteur.exemple/mcp';
-        cadre.style.width = '283px';
         bouton.textContent = bouton.dataset.secours;
         vrai(bouton.textContent.startsWith(copie), 'le bouton dit que le texte est sélectionné');
+        centrer('copie refusée');
         const [c, b, l] = [cadre, bouton, lien].map(e => e.getBoundingClientRect());
         vrai(b.right <= c.right && b.left >= c.left, `${langue} : le bouton reste dans son cadre`);
         vrai(l.width >= 120, `${langue} : le lien sélectionné reste lisible (${Math.round(l.width)} px)`);
