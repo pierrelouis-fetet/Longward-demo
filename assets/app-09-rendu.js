@@ -293,6 +293,22 @@ function askForm({ titre, sous = '', champs, ok = 'Ajouter', lie = null, encore 
           <input type="checkbox" id="${id}" ${c.valeur ? 'checked' : ''}>
           <span>${esc(trad(c.label))}${c.aide ? `<span class="sub">${esc(trad(c.aide))}</span>` : ''}</span>
         </label>`;
+      /* Une icone se choisit en la voyant : des radios natives, donc les fleches et
+         le lecteur d'ecran y marchent sans rien ecrire. La grille est repliee,
+         l'icone n'est pas ce qu'on vient regler ; le resume dit le choix en
+         cours, et `majCalculs` le tient a jour. */
+      if (c.type === 'icone') return `<div class="field champ-icone">
+        <label id="${id}_titre">${esc(trad(c.label))}</label>
+        <details class="pli-reglages" id="${id}">
+          <summary aria-labelledby="${id}_titre ${id}_resume"><span id="${id}_apercu"></span>
+            <span class="pli-valeurs" id="${id}_resume"></span><span class="pli-action">${trad('Changer')}</span></summary>
+          <div class="icones-choix" role="radiogroup" aria-labelledby="${id}_titre">${c.options.map(([v, nom]) => `
+            <label class="icone-choix${v ? '' : ' icone-auto'}" title="${esc(trad(nom))}">
+              <input type="radio" name="${id}" value="${esc(v)}" aria-label="${esc(trad(nom))}" ${v === c.valeur ? 'checked' : ''}>
+              <span class="icone-case">${v ? c.dessin({ icone: v }) : esc(trad(nom))}</span>
+            </label>`).join('')}</div>
+        </details>
+      </div>`;
       /* `suggestions` : ce qui a deja ete tape dans ce champ, propose sans etre
          impose. Un `datalist` et non une liste deroulante -- le choix ferme
          conviendrait a un type de compte, pas a un organisme : il y en a une
@@ -551,6 +567,8 @@ function askForm({ titre, sous = '', champs, ok = 'Ajouter', lie = null, encore 
     const fermer = v => {
       masquerModal(m);      $('#modalClose').onclick = null;
       m.onkeydown = null;
+      $('#modalBody').removeEventListener('input', majDerives);
+      $('#modalBody').removeEventListener('change', majDerives);
       resolve(v);
     };
     const valeurs = () => {
@@ -570,6 +588,7 @@ function askForm({ titre, sous = '', champs, ok = 'Ajouter', lie = null, encore 
            compte la chaine vide comme vide. Seul `estDeclare` voit la
            difference. */
         out[c.cle] = c.type === 'case' ? el.checked
+          : c.type === 'icone' ? (el.querySelector('input:checked')?.value ?? '')
           : c.type === 'nombre' ? (el.value === '' ? '' : num(el.value))
           : el.value.trim();
       }
@@ -646,9 +665,16 @@ function askForm({ titre, sous = '', champs, ok = 'Ajouter', lie = null, encore 
        doit deja tenir compte de ce qui est cache, sans quoi la fenetre se
        croirait sale des son ouverture. */
     const calcules = champs.filter(c => typeof c.calcul === 'function');
+    const icones = champs.filter(c => c.type === 'icone');
     const majCalculs = () => {
-      if (!calcules.length) return;
+      if (!calcules.length && !icones.length) return;
       const out = valeurs();
+      for (const c of icones) {
+        const apercu = $(`#f_${c.cle}_apercu`);
+        if (!apercu) continue;
+        apercu.innerHTML = c.dessin(out);
+        $(`#f_${c.cle}_resume`).textContent = c.resume(out);
+      }
       for (const c of calcules) {
         const el = $(`#c_${c.cle}`);
         if (el) el.textContent = c.calcul(out);
@@ -678,7 +704,7 @@ function askForm({ titre, sous = '', champs, ok = 'Ajouter', lie = null, encore 
     };
 
     m.onkeydown = e => {
-      if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); lire(); }
+      if (e.key === 'Enter' && !['SELECT', 'SUMMARY'].includes(e.target.tagName)) { e.preventDefault(); lire(); }
       if (e.key === 'Escape') { e.stopPropagation(); annulerOuDemander(); }
     };
     $('#frmCancel').onclick = annulerOuDemander;

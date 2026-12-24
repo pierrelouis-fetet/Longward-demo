@@ -1170,22 +1170,24 @@ function briqueDepensesVide(f) {
 }
 
 const GENRES_CHARGE = [
-  ['bouclier', 9, /\b(ass|assurances?|insurances?|mutuelles?|prevoyance|garantie)\b/],
-  ['wifi', 4, /\b(internet|fibre|fiber|broadband|wifi|adsl|box)\b/],
-  ['telephone', 4, /\b(mobiles?|telephones?|phones?|forfait|sim)\b/],
-  ['maison', 1, /\b(loyers?|rent|mortgage|immo|immobiliers?|immobiliere|appart|appartement|maison|logement|home|house|housing|copro|copropriete|syndic|fonciere|property)\b/],
-  ['eclair', 6, /\b(electricite|electricity|gaz|gas|eau|water|energies?|energy|chauffage|heating|power)\b/],
-  ['voiture', 2, /\b(voitures?|auto|automobile|cars?|moto|scooter|velo|bike|lld|loa|leasing|navigo|metro|bus|trains?|sncf|tram|tramway|transports?|transit|peages?|essence|carburant|fuel|parking|garage)\b/],
-  ['haltere', 8, /\b(sports?|gym|fitness|piscine|yoga|musculation|crossfit|tennis|danse)\b/],
-  ['coeur', 8, /\b(sante|health|medecin|pharmacie|dentiste|therapie|psy)\b/],
-  ['etincelle', 3, /\b(chatgpt|gpt|claude|openai|anthropic|gemini|copilot|mistral|perplexity|midjourney|ia|ai)\b/],
-  ['musique', 3, /\b(music|musique|spotify|deezer|audible|podcasts?)\b/],
-  ['nuage', 3, /\b(icloud|cloud|backup|sauvegarde|stockage|storage|dropbox|hosting|hebergement|domaine|domain)\b/],
-  ['ecran', 3, /\b(netflix|youtube|disney|canal|hbo|tv|television|video|streaming|cinema|nintendo|playstation|xbox|jeux|games?|gaming|twitch|crunchyroll)\b/],
-  ['panier', 3, /\b(amazon|prime|shopping)\b/],
-  ['carte', 10, /\b(credits?|prets?|loans?|banque|bank|carte|cards?|impots?|taxes?|tax|cotisations?|mensualites?)\b/],
+  ['bouclier', 9, /\b(ass|assurances?|insurances?|mutuelles?|prevoyance|garantie)\b/, 'Assurance'],
+  ['wifi', 4, /\b(internet|fibre|fiber|broadband|wifi|adsl|box)\b/, 'Internet'],
+  ['telephone', 4, /\b(mobiles?|telephones?|phones?|forfait|sim)\b/, 'Téléphone'],
+  ['maison', 1, /\b(loyers?|rent|mortgage|immo|immobiliers?|immobiliere|appart|appartement|maison|logement|home|house|housing|copro|copropriete|syndic|fonciere|property)\b/, 'Logement'],
+  ['eclair', 6, /\b(electricite|electricity|gaz|gas|eau|water|energies?|energy|chauffage|heating|power)\b/, 'Énergie'],
+  ['voiture', 2, /\b(voitures?|auto|automobile|cars?|moto|scooter|velo|bike|lld|loa|leasing|navigo|metro|bus|trains?|sncf|tram|tramway|transports?|transit|peages?|essence|carburant|fuel|parking|garage)\b/, 'Transport'],
+  ['haltere', 8, /\b(sports?|gym|fitness|piscine|yoga|musculation|crossfit|tennis|danse)\b/, 'Sport'],
+  ['coeur', 8, /\b(sante|health|medecin|pharmacie|dentiste|therapie|psy)\b/, 'Santé'],
+  ['etincelle', 3, /\b(chatgpt|gpt|claude|openai|anthropic|gemini|copilot|mistral|perplexity|midjourney|ia|ai)\b/, 'Intelligence artificielle'],
+  ['musique', 3, /\b(music|musique|spotify|deezer|audible|podcasts?)\b/, 'Musique'],
+  ['nuage', 3, /\b(icloud|cloud|backup|sauvegarde|stockage|storage|dropbox|hosting|hebergement|domaine|domain)\b/, 'Stockage en ligne'],
+  ['ecran', 3, /\b(netflix|youtube|disney|canal|hbo|tv|television|video|streaming|cinema|nintendo|playstation|xbox|jeux|games?|gaming|twitch|crunchyroll)\b/, 'Écrans et jeux'],
+  ['panier', 3, /\b(amazon|prime|shopping)\b/, 'Achats'],
+  ['carte', 10, /\b(credits?|prets?|loans?|banque|bank|carte|cards?|impots?|taxes?|tax|cotisations?|mensualites?)\b/, 'Banque et impôts'],
 ];
-const GENRE_CHARGE_INCONNU = { trace: 'recu', couleur: 'var(--series-12)' };
+const GENRE_CHARGE_INCONNU = { trace: 'recu', couleur: 'var(--series-12)', nom: 'Autre' };
+const enGenreCharge = ([trace, serie, , nom]) => ({ trace, couleur: `var(--series-${serie})`, nom });
+const ICONES_CHARGE = [...GENRES_CHARGE.map(enGenreCharge), GENRE_CHARGE_INCONNU];
 const TRACES_CHARGE = {
   bouclier: '<path d="M12 3.5 5 6v5.4c0 4.4 2.9 7.5 7 9.1 4.1-1.6 7-4.7 7-9.1V6Z"/><path d="m9 11.8 2.2 2.2 3.9-4.2"/>',
   wifi: '<path d="M3.5 9.6a12.4 12.4 0 0 1 17 0"/><path d="M6.6 13.1a7.9 7.9 0 0 1 10.8 0"/><path d="M9.6 16.4a3.6 3.6 0 0 1 4.8 0"/><path d="M12 19.4h.01"/>',
@@ -1203,19 +1205,29 @@ const TRACES_CHARGE = {
   carte: '<rect x="3.4" y="5.6" width="17.2" height="12.8" rx="2.4"/><path d="M3.4 10h17.2"/><path d="M7 14.8h3"/>',
   recu: '<path d="M6 3.6h12v16.8l-3-1.9-3 1.9-3-1.9-3 1.9Z"/><path d="M9.4 8.4h5.2M9.4 12h5.2"/>',
 };
+const iconeChoisie = c => ICONES_CHARGE.find(g => g.trace === (c && c.icone));
 function genreCharge(c) {
+  const choisie = iconeChoisie(c);
+  if (choisie) return choisie;
   const lire = t => {
     const mots = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     return mots && GENRES_CHARGE.find(([, , re]) => re.test(mots));
   };
   const g = c && (lire(c.label) || lire(c.provider));
-  return g ? { trace: g[0], couleur: `var(--series-${g[1]})` } : GENRE_CHARGE_INCONNU;
+  return g ? enGenreCharge(g) : GENRE_CHARGE_INCONNU;
 }
 const pastilleCharge = c => {
   const g = genreCharge(c);
   return `<span class="ic-charge" style="--c:${g.couleur}" aria-hidden="true"><svg viewBox="0 0 24 24"
     focusable="false">${TRACES_CHARGE[g.trace]}</svg></span>`;
 };
+const champIconeCharge = c => ({
+  cle: 'icone', label: 'Icône', type: 'icone', valeur: (iconeChoisie(c) || { trace: '' }).trace,
+  options: [['', 'Automatique, d’après le poste ou l’organisme'], ...ICONES_CHARGE.map(g => [g.trace, g.nom])],
+  dessin: pastilleCharge,
+  resume: v => (v.icone ? '' : `${trad('Automatique')} · `) + trad(genreCharge(v).nom),
+});
+const poserIconeCharge = (c, icone) => { if (icone) c.icone = icone; else delete c.icone; };
 function barreCharges(charges) {
   const poids = new Map();
   for (const c of charges) {

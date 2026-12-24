@@ -295,6 +295,7 @@ Object.assign(ACTIONS, {
         encore: 'Enregistrer et en ajouter une autre',
         champs: [
           { cle: 'label', label: 'Poste', type: 'texte', requis: true, exemple: 'ex. Assurance habitation' },
+          champIconeCharge(null),
           { cle: 'amount', label: 'Montant', type: 'nombre', exemple: '0' },
           { cle: 'period', label: 'Facturé', type: 'liste', options: CHARGE_PERIODES, valeur: 'mois' },
           { cle: 'echeanceLe', label: trad('Prochaine échéance'), type: 'date',
@@ -318,6 +319,7 @@ Object.assign(ACTIONS, {
         echeanceLe: v.echeanceLe || '',
         creditId: v.creditId || null, bienId: v.bienId || null,
       };
+      poserIconeCharge(posee, v.icone);
       ecrirePartsSaisies(posee, v, contributors().map(g => g.id));
       Store.state.budget.fixedCharges.push(posee);
       Store.save(); render();
@@ -341,6 +343,7 @@ Object.assign(ACTIONS, {
       ok: 'Enregistrer',
       champs: [
         { cle: 'label', label: 'Poste', type: 'texte', requis: true, max: NOM_LIGNE_MAX, valeur: c.label },
+        champIconeCharge(c),
         { cle: 'amount', label: 'Montant', type: 'nombre', valeur: num(c.amount) },
         { cle: 'period', label: 'Facturé', type: 'liste', options: CHARGE_PERIODES, valeur: chargePeriode(c) },
         { cle: 'echeanceLe', label: trad('Prochaine échéance'), type: 'date',
@@ -375,6 +378,7 @@ Object.assign(ACTIONS, {
     }
     c.label = v.label; c.amount = v.amount; c.period = v.period; c.provider = v.provider;
     c.echeanceLe = v.echeanceLe || '';
+    poserIconeCharge(c, v.icone);
     ecrirePartsSaisies(c, v, contributors().map(g => g.id));
     if (v.creditId !== undefined) c.creditId = v.creditId || null;
     if (v.bienId !== undefined) c.bienId = v.bienId || null;

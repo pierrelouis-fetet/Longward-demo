@@ -1122,6 +1122,103 @@ PARCOURS = [
         """,
     ),
     (
+        "Charges fixes : l’icône se choisit, se retire, et suit le nom tant qu’elle est automatique",
+        "#/budget-cadre", "budget", 375,
+        [r"""
+        Store.save = () => {};
+        const etat = structuredClone(Store.state);
+        /* Un espace vierge demande sa devise avant toute saisie : elle est posee. */
+        etat.meta.deviseChoisie = true;
+        etat.budget.contributors = [];
+        etat.budget.fixedCharges = [
+          { label: 'Loyer', provider: '', amount: 1000, period: 'mois', shares: {} },
+          { label: 'Contrat', provider: '', amount: 50, period: 'mois', shares: {}, icone: 'constructor' },
+          { label: 'Contrat', provider: 'Netflix', amount: 10, period: 'mois', shares: {}, icone: '__proto__' },
+        ];
+        Store.state = etat;
+        montantsMasques = false;
+        render();
+        await pause(200);
+        const [, b, c] = Store.state.budget.fixedCharges;
+        if (genreCharge(b).trace !== 'recu' || genreCharge(c).trace !== 'ecran') return 'une icône inconnue ne revient pas à la déduction';
+        const ouvrir = i => cliquerVisible(`#chargesListe [data-action="edit-charge"][data-i="${i}"]`);
+        const el = s => document.querySelector(s), dit = () => el('#f_icone_resume').textContent;
+        const auto = nom => `${trad('Automatique')} · ${trad(nom)}`;
+        if (!ouvrir(0) || !await attendre(() => el('#f_icone_resume'))) return 'la fenêtre n’offre pas l’icône';
+        if (dit() !== auto('Logement') || el('#f_icone').open) return `fermé, le choix dit « ${dit()} »`;
+        el('#frmCancel').click();
+        if (!await attendre(() => el('#modal').hidden) || confirmeOuverte()) return 'une fenêtre intacte pose une question';
+        ouvrir(0);
+        const poste = el('#f_label'), dessin = el('#f_icone_apercu').innerHTML;
+        poste.value = 'Assurance'; poste.dispatchEvent(new Event('input', { bubbles: true }));
+        if (dit() !== auto('Assurance') || el('#f_icone_apercu').innerHTML === dessin) return 'l’aperçu ne suit pas la frappe';
+        poste.value = 'Loyer'; poste.dispatchEvent(new Event('input', { bubbles: true }));
+        el('#f_icone > summary').focus();
+        return document.activeElement === el('#f_icone > summary') || 'le résumé ne prend pas le focus';
+        """,
+        "TOUCHE:Enter",
+        r"""
+        const el = s => document.querySelector(s), dit = () => el('#f_icone_resume').textContent;
+        const auto = nom => `${trad('Automatique')} · ${trad(nom)}`;
+        const ouvrir = i => cliquerVisible(`#chargesListe [data-action="edit-charge"][data-i="${i}"]`);
+        const radio = v => el(`#f_icone input[value="${v}"]`);
+        const charge = i => Store.state.budget.fixedCharges[i];
+        const valider = async id => { el(id).click(); await pause(120); };
+        if (!await attendre(() => el('#f_icone').open) || el('#modal').hidden) return 'Entrée sur le résumé n’ouvre pas la grille';
+        await pause(400);
+        const cases = [...document.querySelectorAll('#f_icone .icone-choix')];
+        if (cases.length !== ICONES_CHARGE.length + 1) return `${cases.length} cases`;
+        const corps = el('#modalBody').getBoundingClientRect();
+        for (const x of [...cases, el('#f_icone > summary')]) {
+          const r = x.getBoundingClientRect();
+          if (r.width < 44 || r.height < 44) return `une cible fait ${Math.round(r.width)} × ${Math.round(r.height)} px`;
+          if (r.left < corps.left - 0.5 || r.right > corps.right + 0.5) return 'une case sort de la fenêtre';
+        }
+        if (cases.some(x => !x.querySelector('input').getAttribute('aria-label'))) return 'une case n’a pas de nom';
+        const recu = radio('recu');
+        recu.focus(); recu.click();
+        if (dit() !== trad('Autre') || radio('recu') !== recu || document.activeElement !== recu) return 'choisir refait la grille';
+        /* L'icone seule suffit a salir la fenetre, et l'abandon ne l'ecrit pas. */
+        el('#frmCancel').click();
+        if (!await attendre(confirmeOuverte)) return 'fermer après un choix ne demande rien';
+        el('#confirmNo').click();
+        if (!await attendre(() => el('#modal').hidden) || 'icone' in charge(0)) return 'un choix abandonné s’est écrit';
+        ouvrir(0);
+        radio('recu').click();
+        await valider('#frmOk');
+        if (charge(0).icone !== 'recu' || genreCharge(charge(0)).trace !== 'recu') return 'le reçu ne s’impose pas à un loyer';
+        ouvrir(0);
+        radio('musique').click();
+        el('#f_label').value = 'Assurance du studio';
+        el('#f_label').dispatchEvent(new Event('input', { bubbles: true }));
+        if (dit() !== trad('Musique')) return 'un choix à la main suit encore le nom';
+        await valider('#frmOk');
+        if (charge(0).icone !== 'musique' || charge(0).label !== 'Assurance du studio') return 'le choix ne s’enregistre pas';
+        const teinte = genreCharge(charge(0)).couleur;
+        if (el('#chargesListe .mlist .ic-charge').style.getPropertyValue('--c') !== teinte) return 'la liste garde l’ancienne couleur';
+        if (el('.charges-barre > i').style.background !== teinte) return 'la barre garde l’ancienne couleur';
+        const panneau = document.createElement('div');
+        panneau.innerHTML = APERCUS.chargesFixes().html;
+        if (panneau.querySelector('.flow-bar > div').style.background !== teinte) return 'le détail garde l’ancienne couleur';
+        ouvrir(0);
+        if (dit() !== trad('Musique') || !radio('musique').checked) return 'la fenêtre ne relit pas le choix';
+        radio('').click();
+        await valider('#frmOk');
+        if ('icone' in charge(0) || genreCharge(charge(0)).trace !== 'bouclier') return 'revenir en automatique laisse une trace';
+        /* A la creation : le choix s'ecrit, et la fenetre suivante repart de zero. */
+        document.querySelector('#view [data-action="add-charge"]').click();
+        if (!await attendre(() => !el('#modal').hidden && el('#frmEncore'))) return 'la création ne s’ouvre pas';
+        el('#f_label').value = 'Contrat neuf'; el('#f_amount').value = '5';
+        radio('nuage').click();
+        el('#frmEncore').click();
+        if (!await attendre(() => Store.state.budget.fixedCharges.length === 4 && el('#f_label').value === '')) return 'la charge ne s’ajoute pas';
+        if (charge(3).icone !== 'nuage') return 'la création perd l’icône';
+        if (!radio('').checked || dit() !== auto('Autre')) return 'la fenêtre suivante garde l’icône d’avant';
+        el('#frmCancel').click();
+        return await attendre(() => el('#modal').hidden) || 'la fenêtre ne se referme pas';
+        """],
+    ),
+    (
         "Charges fixes : la pastille suit le libellé, l’unité reste, le masque tient",
         "#/budget-cadre", "budget", 375,
         r"""
