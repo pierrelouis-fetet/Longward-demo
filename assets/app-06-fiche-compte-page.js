@@ -1169,6 +1169,67 @@ function briqueDepensesVide(f) {
     </div>`;
 }
 
+const GENRES_CHARGE = [
+  ['bouclier', 9, /\b(ass|assurances?|insurances?|mutuelles?|prevoyance|garantie)\b/],
+  ['wifi', 4, /\b(internet|fibre|fiber|broadband|wifi|adsl|box)\b/],
+  ['telephone', 4, /\b(mobiles?|telephones?|phones?|forfait|sim)\b/],
+  ['maison', 1, /\b(loyers?|rent|mortgage|immo|immobiliers?|immobiliere|appart|appartement|maison|logement|home|house|housing|copro|copropriete|syndic|fonciere|property)\b/],
+  ['eclair', 6, /\b(electricite|electricity|gaz|gas|eau|water|energies?|energy|chauffage|heating|power)\b/],
+  ['voiture', 2, /\b(voitures?|auto|automobile|cars?|moto|scooter|velo|bike|lld|loa|leasing|navigo|metro|bus|trains?|sncf|tram|tramway|transports?|transit|peages?|essence|carburant|fuel|parking|garage)\b/],
+  ['haltere', 8, /\b(sports?|gym|fitness|piscine|yoga|musculation|crossfit|tennis|danse)\b/],
+  ['coeur', 8, /\b(sante|health|medecin|pharmacie|dentiste|therapie|psy)\b/],
+  ['etincelle', 3, /\b(chatgpt|gpt|claude|openai|anthropic|gemini|copilot|mistral|perplexity|midjourney|ia|ai)\b/],
+  ['musique', 3, /\b(music|musique|spotify|deezer|audible|podcasts?)\b/],
+  ['nuage', 3, /\b(icloud|cloud|backup|sauvegarde|stockage|storage|dropbox|hosting|hebergement|domaine|domain)\b/],
+  ['ecran', 3, /\b(netflix|youtube|disney|canal|hbo|tv|television|video|streaming|cinema|nintendo|playstation|xbox|jeux|games?|gaming|twitch|crunchyroll)\b/],
+  ['panier', 3, /\b(amazon|prime|shopping)\b/],
+  ['carte', 10, /\b(credits?|prets?|loans?|banque|bank|carte|cards?|impots?|taxes?|tax|cotisations?|mensualites?)\b/],
+];
+const GENRE_CHARGE_INCONNU = { trace: 'recu', couleur: 'var(--series-12)' };
+const TRACES_CHARGE = {
+  bouclier: '<path d="M12 3.5 5 6v5.4c0 4.4 2.9 7.5 7 9.1 4.1-1.6 7-4.7 7-9.1V6Z"/><path d="m9 11.8 2.2 2.2 3.9-4.2"/>',
+  wifi: '<path d="M3.5 9.6a12.4 12.4 0 0 1 17 0"/><path d="M6.6 13.1a7.9 7.9 0 0 1 10.8 0"/><path d="M9.6 16.4a3.6 3.6 0 0 1 4.8 0"/><path d="M12 19.4h.01"/>',
+  telephone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.8h2"/>',
+  maison: '<path d="m3.8 11.2 8.2-7 8.2 7"/><path d="M6 9.6V20h12V9.6"/><path d="M10 20v-5.2h4V20"/>',
+  eclair: '<path d="M13.2 3 5.6 13.4h5.6L10.6 21l7.8-10.6h-5.6Z"/>',
+  voiture: '<path d="M4 17v-4.3l1.9-5a1.8 1.8 0 0 1 1.7-1.2h8.8a1.8 1.8 0 0 1 1.7 1.2l1.9 5V17Z"/><path d="M4.4 12.2h15.2"/><path d="M6.7 17v2M17.3 17v2"/><path d="M7.4 14.7h.01M16.6 14.7h.01"/>',
+  haltere: '<path d="M8.8 12h6.4"/><path d="M6.6 7v10M17.4 7v10"/><path d="M3.6 9.6v4.8M20.4 9.6v4.8"/>',
+  coeur: '<path d="M12 20S4.4 15.4 4.4 9.6A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.6 2.4C19.6 15.4 12 20 12 20Z"/>',
+  etincelle: '<path d="M12 3.6c.9 5 3.4 7.5 8.4 8.4-5 .9-7.5 3.4-8.4 8.4-.9-5-3.4-7.5-8.4-8.4 5-.9 7.5-3.4 8.4-8.4Z"/>',
+  musique: '<path d="M9 17.4V6l10-2.2v11.4"/><circle cx="6.6" cy="17.4" r="2.4"/><circle cx="16.6" cy="15.2" r="2.4"/>',
+  nuage: '<path d="M7.4 18.6a4.3 4.3 0 0 1-.5-8.6 5.6 5.6 0 0 1 10.8 1.2 3.7 3.7 0 0 1-.5 7.4Z"/>',
+  ecran: '<rect x="3.4" y="4.8" width="17.2" height="12.6" rx="2.4"/><path d="m10.4 8.6 4.2 2.5-4.2 2.5Z"/><path d="M9 20.4h6"/>',
+  panier: '<path d="M4.2 8.2h15.6L18.6 20H5.4Z"/><path d="M8.6 8.2a3.4 3.4 0 0 1 6.8 0"/>',
+  carte: '<rect x="3.4" y="5.6" width="17.2" height="12.8" rx="2.4"/><path d="M3.4 10h17.2"/><path d="M7 14.8h3"/>',
+  recu: '<path d="M6 3.6h12v16.8l-3-1.9-3 1.9-3-1.9-3 1.9Z"/><path d="M9.4 8.4h5.2M9.4 12h5.2"/>',
+};
+function genreCharge(c) {
+  const lire = t => {
+    const mots = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return mots && GENRES_CHARGE.find(([, , re]) => re.test(mots));
+  };
+  const g = c && (lire(c.label) || lire(c.provider));
+  return g ? { trace: g[0], couleur: `var(--series-${g[1]})` } : GENRE_CHARGE_INCONNU;
+}
+const pastilleCharge = c => {
+  const g = genreCharge(c);
+  return `<span class="ic-charge" style="--c:${g.couleur}" aria-hidden="true"><svg viewBox="0 0 24 24"
+    focusable="false">${TRACES_CHARGE[g.trace]}</svg></span>`;
+};
+function barreCharges(charges) {
+  const poids = new Map();
+  for (const c of charges) {
+    const v = chargeMensuelle(c), { couleur } = genreCharge(c);
+    if (v > 0) poids.set(couleur, (poids.get(couleur) || 0) + v);
+  }
+  const total = [...poids.values()].reduce((s, v) => s + v, 0);
+  if (!total) return '';
+  return `<span class="charges-barre" aria-hidden="true">${[...poids].sort((a, x) => x[1] - a[1])
+    .map(([couleur, v]) => `<i style="flex-grow:${(v / total).toFixed(5)};background:${couleur}"></i>`).join('')}</span>`;
+}
+const fmtEURDoux = v => montantsMasques ? fmtEUR(v)
+  : fmtEUR(v).replace(/[.,]\d{2}(?=\D*$)/, m => `<span class="en-retrait">${m}</span>`);
+
 function viewBudget(section = 'depenses') {
   const cadre = section === 'cadre';
   const f = budgetFrame();
@@ -1569,7 +1630,7 @@ function viewBudget(section = 'depenses') {
       return `
       <div class="charges-tete">
         <div class="ct-chiffre">
-          <b>${fmtEUR(f.fixed)}</b>
+          <b class="hero-value">${fmtEURDoux(f.fixed)}</b>
           <span class="muted">${trad('par mois,')}${f.fixedPct == null ? '' : ` ${fmtPct(f.fixedPct, 1)} ${trad('de tes revenus')}`}</span>
         </div>
         <div class="ct-cote">
@@ -1582,6 +1643,7 @@ function viewBudget(section = 'depenses') {
       <button type="button" class="flow-lien" style="margin-top:12px"
               data-action="apercu" data-apercu="chargesFixes"
               title="${trad('Voir les')} ${postes.length} ${trad('postes avec leur part')}">
+        ${barreCharges(b.fixedCharges)}
         <p class="small muted" style="margin:0">${trad('Voir la part de chaque poste ›')}</p>
       </button>`;
     })()}
@@ -1606,6 +1668,7 @@ function viewBudget(section = 'depenses') {
         ${chargesOrdonnees().map(({ c, i }) => `${ligneListe({
           action: 'edit-charge', index: i,
           titre: c.label || 'Sans nom',
+          icone: pastilleCharge(c),
           sous: [c.provider || '', chargePeriode(c) === 'mois' ? ''
             : trad(CHARGE_PERIODE_LABEL[chargePeriode(c)]),
             prochaineEcheance(c)
@@ -1618,7 +1681,7 @@ function viewBudget(section = 'depenses') {
                 ? `${trad('rembourse')} ${guill(cr.libelle)}, ${trad('dont')} ${fmtEUR0(cr.capital)} ${trad('de capital')}`
                 : `${trad('rembourse')} ${guill(cr.libelle)}`;
             })()].filter(Boolean).join(' · '),
-          valeur: `${fmtEUR(chargeMensuelle(c))} ${trad('/ mois')}`,
+          valeur: `${fmtEURDoux(chargeMensuelle(c))} <span class="en-retrait">${trad('/ mois')}</span>`,
           /* L'equivalent annuel, sous le mensuel et plus discret : c'est a cette
              echelle qu'on decide de garder un abonnement, et le calculer de tete
              sur treize lignes n'arrive jamais. Douze fois le mensuel, et non une
@@ -1641,7 +1704,7 @@ function viewBudget(section = 'depenses') {
           <tbody id="chargesTable">${chargesOrdonnees().map(({ c, i }) => `<tr class="ligne-ouvre"
               data-action="edit-charge" data-i="${i}"
               title="Modifier ${guill(esc(c.label || 'Sans nom'))}">
-            <td class="name sticky-col"><span class="mois-lien">${esc(c.label || 'Sans nom')}</span></td>
+            <td class="name sticky-col">${pastilleCharge(c)}<span class="mois-lien">${esc(c.label || 'Sans nom')}</span></td>
             <td>${fmtEUR(num(c.amount))}</td>
             <td>${esc(trad(CHARGE_PERIODE_LABEL[chargePeriode(c)]))}${prochaineEcheance(c)
               ? `<span class="sub">${trad('prochaine le')} ${fmtJourMois(prochaineEcheance(c))}</span>` : ''}</td>

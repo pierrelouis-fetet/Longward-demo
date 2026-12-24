@@ -1122,6 +1122,97 @@ PARCOURS = [
         """,
     ),
     (
+        "Charges fixes : la pastille suit le libellé, l’unité reste, le masque tient",
+        "#/budget-cadre", "budget", 375,
+        r"""
+        const precedent = Store.state, sauver = Store.save, masqueAvant = montantsMasques;
+        const theme = document.documentElement.dataset.theme;
+        const genre = (label, provider) => genreCharge({ label, provider });
+        const attendus = [
+          ['Assurance voiture', '', 'bouclier'], ['Voiture', 'Organisme de crédit', 'voiture'],
+          ['Loyer (eau comprise)', '', 'maison'], ['Électricité et gaz', '', 'eclair'],
+          ['Contrat 12', 'Netflix', 'ecran'], ['Home insurance', '', 'bouclier'],
+          ['Training', '', 'recu'], ['Cotillons', '', 'recu'], ['', '', 'recu'],
+        ];
+        for (const [l, p, t] of attendus)
+          if (genre(l, p).trace !== t) return `« ${l} » chez « ${p} » se dessine ${genre(l, p).trace}, pas ${t}`;
+        if (GENRES_CHARGE.some(([t]) => !TRACES_CHARGE[t])) return 'un genre n’a pas de dessin';
+        try {
+          Store.save = () => {};
+          const etat = structuredClone(precedent);
+          etat.budget.contributors = [];
+          etat.budget.fixedCharges = [
+            { label: 'Loyer', amount: 1000, period: 'mois' },
+            { label: 'Assurance habitation, corporelle et prévoyance', provider: 'Organisme au nom assez long',
+              amount: 1200, period: 'an', echeanceLe: '2026-01-15' },
+            { label: 'Assurance vélo', amount: 100, period: 'mois' },
+            { label: 'Placement en pause', amount: 0, period: 'mois' },
+            { label: 'Mensualité', provider: 'Unlibelléquinecomporteaucunespace', amount: 12345.67, period: 'mois' },
+            { label: 'Assurancehabitationresponsabilitécivileetprévoyance', amount: 0, period: 'mois' },
+          ];
+          Store.state = etat;
+          montantsMasques = false;
+          render();
+          await pause(900);
+          const lignes = [...document.querySelectorAll('#chargesListe .mlist')];
+          if (lignes.length !== 6 || lignes.some(l => !l.querySelector('.ic-charge svg path')))
+            return 'chaque charge garde sa ligne et sa pastille';
+          for (const l of lignes) {
+            const unite = [...l.querySelectorAll('.ml-chiffres b .en-retrait')].pop();
+            if (!unite || !unite.textContent.includes(trad('/ mois')) || !visible(unite)) return 'le montant a perdu son unité';
+            const r = l.getBoundingClientRect(), c = l.querySelector('.ml-chev').getBoundingClientRect();
+            const n = l.querySelector('.ml-nom').getBoundingClientRect(), m = l.querySelector('.ml-chiffres').getBoundingClientRect();
+            if (c.right > r.right + 1 || n.right > m.left + 1 || m.right > c.left + 1) return 'une ligne se chevauche à 375 px';
+            const nom = l.querySelector('.ml-nom');
+            if (nom.scrollWidth > nom.clientWidth + 1) return `« ${nom.textContent} » déborde de sa colonne`;
+          }
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'la page déborde';
+          /* Trois couleurs : le loyer, les deux assurances ensemble, la mensualite.
+             Une charge a zero n'a pas de segment. */
+          const seg = [...document.querySelectorAll('.charges-barre > i')].map(e => parseFloat(e.style.flexGrow));
+          const total = 1000 + 100 + 100 + 12345.67;
+          const parts = [12345.67, 1000, 200].map(v => v / total);
+          if (seg.length !== 3 || seg.some((v, i) => !Number.isFinite(v) || Math.abs(v - parts[i]) > 0.0001)) return `la barre ne suit pas les parts (${seg})`;
+          const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+          const peindre = (...cs) => {
+            cv.clearRect(0, 0, 1, 1);
+            for (const c of cs) { cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); }
+            return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3);
+          };
+          const lum = p => {
+            const [r, g, b] = p.map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+          const pastille = document.querySelector('#chargesListe .ic-charge');
+          for (const t of ['light', 'dark']) {
+            document.documentElement.dataset.theme = t;
+            const racine = getComputedStyle(document.documentElement);
+            for (const fond of ['--surface-1', '--surface-2'])
+              for (const n of new Set([...GENRES_CHARGE.map(g => g[1]), 12])) {
+                pastille.style.setProperty('--c', `var(--series-${n})`);
+                const s = getComputedStyle(pastille), f = racine.getPropertyValue(fond);
+                const k = contraste(peindre(s.color), peindre(f, s.backgroundColor));
+                if (k < 3) return `series-${n} sur ${fond}, thème ${t} : ${k.toFixed(2)}:1`;
+              }
+          }
+          document.documentElement.dataset.theme = theme;
+          montantsMasques = true;
+          render();
+          await pause(200);
+          const vue = document.querySelector('#view');
+          if (!vue.querySelector('#chargesListe .oeil-masque')) return 'le masque ne s’affiche plus dans la liste';
+          if (/12[^0-9]?345|1[^0-9]?000[,.]00/.test(vue.innerHTML)) return 'un montant masqué reste écrit dans la page';
+          return true;
+        } finally {
+          document.documentElement.dataset.theme = theme;
+          montantsMasques = masqueAvant;
+          Store.state = precedent; Store.save = sauver;
+          render();
+        }
+        """,
+    ),
+    (
         "Un état local illisible se montre, et sa copie se supprime",
         "#/data", "data", 1280,
         r"""

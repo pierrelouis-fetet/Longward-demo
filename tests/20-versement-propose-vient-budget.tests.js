@@ -392,7 +392,7 @@ suite('Modifier les parts ne change jamais le total des charges', () => {
     const carte = code.slice(code.indexOf('data-anchor="charges"'),
                              code.indexOf("trad('+ Personne')") + 20);
     vrai(carte.length > 200, 'la carte des charges doit se relire depuis sa source');
-    vrai(/valeur: `\$\{fmtEUR\(chargeMensuelle\(c\)\)\}/.test(carte),
+    vrai(/valeur: `\$\{fmtEURDoux\(chargeMensuelle\(c\)\)\}/.test(carte),
       'le montant de la ligne est le facturé ramené au mois');
     /* Et la ligne ne porte QUE ca : la mention grise a deja quatre choses a
        dire, et la part y arrivait tronquee sur un telephone. Elle se lit au
@@ -1015,7 +1015,7 @@ suite('Charges fixes : une carte pèse, l’autre gère', () => {
       'les six barres nommaient des postes que la carte du dessous liste déjà');
     vrai(!/x\.nom/.test(resume), 'et plus aucun libellé de charge n’y paraît');
     /* Ce qu'elle garde : les trois nombres du poids, le mensuel en tete. */
-    vrai(/fmtEUR\(f\.fixed\)/.test(resume), 'le total mensuel reste');
+    vrai(/fmtEURDoux\(f\.fixed\)/.test(resume), 'le total mensuel reste');
     vrai(/ct-chiffre/.test(resume), 'et il reste le chiffre dominant de la carte');
     vrai(/f\.fixedPct == null \? '' :/.test(resume),
       'sa part du revenu reste, gardée comme au jour où elle est devenue nulle');
@@ -1027,7 +1027,7 @@ suite('Charges fixes : une carte pèse, l’autre gère', () => {
 
   test('chaque ligne dit son mensuel et son annuel', () => {
     const { liste } = regions();
-    vrai(/valeur: `\$\{fmtEUR\(chargeMensuelle\(c\)\)\} \$\{trad\('\/ mois'\)\}`/.test(liste),
+    vrai(/valeur: `\$\{fmtEURDoux\(chargeMensuelle\(c\)\)\} <span class="en-retrait">\$\{trad\('\/ mois'\)\}<\/span>`/.test(liste),
       'le mensuel est l’information principale, à droite');
     vrai(/second: `\$\{fmtEUR0\(chargeMensuelle\(c\) \* 12\)\} \$\{trad\('\/ an'\)\}`/.test(liste),
       'et l’annuel la suit, en second et plus discret');

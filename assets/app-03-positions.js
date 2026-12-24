@@ -315,13 +315,13 @@ function champsPartage(charge) {
   ];
 }
 
-function ligneListe({ action, index, titre, sous, valeur, second, classeSecond, marque, ancre, classe, jauge, jaugeZero = 0.5 }) {
+function ligneListe({ action, index, icone = '', titre, sous, valeur, second, classeSecond, marque, ancre, classe, jauge, jaugeZero = 0.5 }) {
   const part = jauge == null ? null : Math.max(-1, Math.min(1, num(jauge)));
   const zero = Math.max(0, Math.min(1, num(jaugeZero))) * 100;
   return `
   <button type="button" class="mlist${part == null ? '' : ' avec-jauge'}${classe ? ` ${classe}` : ''}"
           data-action="${action}" data-i="${index}"${ancre ? ` data-anchor="${esc(ancre)}"` : ''}>
-    <span class="ml-nom">${esc(titre)}${marque || ''}${sous ? `<span class="sub">${esc(sous)}</span>` : ''}</span>
+    ${icone}<span class="ml-nom">${esc(titre)}${marque || ''}${sous ? `<span class="sub">${esc(sous)}</span>` : ''}</span>
     ${part == null ? '' : `<span class="ml-jauge" aria-hidden="true">${
       Math.abs(part) < 0.005
         ? `<i class="plat" style="left:clamp(3px, ${zero.toFixed(1)}%, calc(100% - 3px))"></i>`

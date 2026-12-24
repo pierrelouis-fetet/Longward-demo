@@ -1373,7 +1373,7 @@ const APERCUS = {
          panneau, et il doit valoir celui de la carte qui l'ouvre. `facture`
          reste le montant tel qu'il est facture : c'est lui qu'on relit sur
          l'avis. */
-      .map(c => ({ nom: c.label || 'Sans nom', v: chargeMensuelle(c),
+      .map(c => ({ nom: c.label || 'Sans nom', v: chargeMensuelle(c), couleur: genreCharge(c).couleur,
                    periode: chargePeriode(c), facture: num(c.amount) }))
       .filter(x => x.v > 0)
       .sort((a, x) => x.v - a.v);
@@ -1404,7 +1404,7 @@ const APERCUS = {
             : `, ${trad('facturée')} ${CHARGE_PERIODE_LABEL[x.periode]} ${fmtEUR0(x.facture)}`}`)}">
           <span class="flow-label">${esc(x.nom)}</span>
           <div class="flow-bar"><div style="width:${Math.max(1.5, total ? x.v / total * 100 : 0).toFixed(1)}%;
-            background:var(--degrade-budget)"></div></div>
+            background:${x.couleur}"></div></div>
           <b class="flow-val">${fmtEUR0(x.v)}</b>
           <span class="flow-pct">${fmtPct(total ? x.v / total * 100 : 0, 1)}</span>
         </div>`).join('')}</div>
