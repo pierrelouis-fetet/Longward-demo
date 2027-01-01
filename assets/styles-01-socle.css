@@ -53,7 +53,17 @@
   color-scheme: light;
   --surface-1: #ffffff;
   --surface-2: #f0f0f4;
-  --page: #f6f6f8;
+  /* La page a le fond des sections : une section n'est pas une boite posee
+     sur un fond, c'est un morceau de la page. `--surface-1` reste le fond de
+     ce qui flotte (fenetres, menus, champs). En hexadecimal et non en
+     `var()` : le controle des contrastes lit la valeur du jeton. */
+  --page: #ffffff;
+  /* Le fond sur lequel un element est pose : la page, ou la surface de ce qui
+     flotte quand il vit dans une fenetre. Ce qui doit se fondre dans son
+     support (entete colle d'un tableau, ligne qui couvre ses actions, anneau
+     d'un curseur) se peint de ce jeton, jamais de `--surface-1` en dur : en
+     sombre, la page est noire et la surface ne l'est pas. */
+  --fond-local: var(--page);
   --sidebar: #ffffff;
   --sidebar-ink: #15151d;
   --sidebar-muted: #4f505c;
@@ -160,8 +170,15 @@
      du theme actif. */
   --degrade-budget: linear-gradient(90deg, var(--series-1), var(--series-3));
 
+  /* L'ecart entre deux blocs d'une page, la respiration d'une section, et
+     l'ecart entre deux sections voisines. Un jeton chacun : le raccord du
+     heros et de "A retenir" se calcule sur le premier. Le deuxieme n'a pas de
+     composante laterale : c'est `.view` qui porte la marge de la page, donc
+     toutes les sections partagent le meme bord de lecture. Le troisieme
+     separe deux colonnes sans filet : il doit se lire comme un vide voulu. */
   --ecart-vue: 20px;
-  --marge-carte: 22px 24px;
+  --marge-carte: 22px 0;
+  --ecart-colonnes: 56px;
   /* La pilule choisie d'un controle segmente : plus claire que sa piste dans
      les deux themes. Peinte de `--surface-1`, elle se lirait en sombre comme un
      trou dans la piste. */
@@ -218,10 +235,16 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  /* Noir pur pour la page et le menu, et des gris neutres, sans dominante
+     bleue : le gris bleute des themes sombres de gabarit tirerait toute
+     l'application vers le meme air de famille. Un fond qui ne raconte rien
+     laisse la couleur aux seuls chiffres, comme chez les applications de
+     courtage. `--surface-1` reste un cran au-dessus du noir : c'est ce qui
+     detache une fenetre, un champ ou la barre du bas de la page. */
   --surface-1: #131316;
   --surface-2: #1d1d21;
-  --page: #0a0a0c;
-  --sidebar: #0a0a0c;
+  --page: #000000;
+  --sidebar: #000000;
   --sidebar-ink: #f4f4f6;
   --sidebar-muted: #b4b5bd;
   --sidebar-faible: #92949e;
@@ -230,10 +253,12 @@
   --sidebar-border: rgba(255, 255, 255, .06);
   --text-primary: #f4f4f6;
   --text-secondary: #b4b5bd;
-  /* Meme regle qu'en clair : un gris comme #6a6c74 ne rend que 3,61:1 sur une
-     carte et 3,32 sur `--surface-2`, aux tailles ou les caracteres sont les plus
-     fins. #92949e rend 6,14, 5,56 et 6,55, et reste sous `--text-secondary`
-     (9,08) : la hierarchie des trois gris tient. */
+  /* Meme regle qu'en clair : un gris comme #6a6c74 ne rend que 4,01:1 sur le
+     noir de la page, 3,54 sur `--surface-1` et 3,21 sur `--surface-2`, aux
+     tailles ou les caracteres sont les plus fins. #92949e rend 6,95 sur la
+     page, 6,14 sur `--surface-1` et 5,56 sur `--surface-2`, et reste sous
+     `--text-secondary` (10,29 sur la page, 9,08 sur `--surface-1`) : la
+     hierarchie des trois gris tient. */
   --muted: #92949e;
   --grid: #232327;
   --axis: #2c2f36;
@@ -254,7 +279,7 @@
   --series-10: #6b859b;
   --series-11: #8fb668;
   --series-12: #9c9aa6;   /* et la teinte des classes sans attribution */
-  --series-13: #847a6b;   /* creances : neutre chaud, plus sombre que la douzieme */
+  --series-13: #c4b8a0;
 
   --good: #26a17b;
   --good-text: #3ec49b;
@@ -1122,17 +1147,11 @@ table .field :is(input, select) { max-width: none; }
    suivrait la saisie garde sa place au lieu d'etre pousse avec elle. */
 .grid > .field > label { margin-bottom: auto; }
 
-/* ---------------- Cartes ----------------
-   Un aplat, un filet, un rayon. En sombre, `--shadow` porte l'arete claire du
-   haut : c'est ainsi qu'une surface attrape la lumiere, et cela suffit a la
-   detacher sans cadre. */
 .card {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
+  background: none; border: 0;
   border-radius: var(--radius); padding: var(--marge-carte);
-  box-shadow: var(--shadow);
 }
-.card.tight { padding: 14px 16px; }
+.card.tight { padding: 14px 0; }
 .card-head {
   display: flex; align-items: baseline; justify-content: space-between;
   gap: 12px; margin-bottom: 14px;
@@ -1300,6 +1319,11 @@ table .field :is(input, select) { max-width: none; }
 .dest-auto { margin: 0; font-weight: 550; color: var(--text-primary); }
 
 .grid { display: grid; gap: var(--ecart-vue); }
+/* Deux sections cote a cote n'ont plus de cadre pour se distinguer : c'est
+   l'ecart qui le fait. Il ne vaut que pour les grilles de sections, filles
+   de la vue ; une grille de champs garde l'ecart court de `.grid`. */
+.view > .grid { column-gap: var(--ecart-colonnes); }
+.view > .grid.g-tuiles { column-gap: var(--ecart-vue); }
 /* Un enfant de grille refuse par defaut de descendre sous sa largeur
    min-content : une carte au contenu large (un libelle qui ne se coupe pas,
    un tableau) pousserait alors toute la page en debordement horizontal. Les
@@ -1344,7 +1368,7 @@ table .field :is(input, select) { max-width: none; }
   .budget-duo:has(.card.retenir) > .duo-col > * { flex: 1 1 auto; }
   .grid.budget-duo:not(:has(.card.retenir)) { display: contents; }
   .budget-duo:not(:has(.card.retenir)) > .duo-col:first-child {
-    display: grid; gap: var(--ecart-vue); align-items: start;
+    display: grid; gap: var(--ecart-vue) var(--ecart-colonnes); align-items: start;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   }
   .budget-duo:not(:has(.card.retenir)) > .duo-col:last-child { display: contents; }
@@ -1358,9 +1382,8 @@ table .field :is(input, select) { max-width: none; }
 }
 
 .hero {
-  background: var(--surface-1);
-  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: 24px 26px;
+  background: none; border: 0; border-radius: var(--radius);
+  padding: 24px 0;
   display: flex; flex-direction: column; gap: 16px;
 }
 /* Elle est fille de la carte, pas de la colonne de lecture : c'est ce qui lui
@@ -1534,10 +1557,10 @@ table .field :is(input, select) { max-width: none; }
 .dette { color: var(--text-secondary); }
 
 .tile {
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 15px 16px; display: flex; flex-direction: column; gap: 5px;
+  background: none; border: 0; border-radius: var(--radius);
+  padding: 15px 0; display: flex; flex-direction: column; gap: 5px;
   position: relative; overflow: hidden;
-  transition: border-color .15s ease, transform .15s ease, background .15s ease;
+  transition: transform .15s ease;
 }
 .tile .t-label {
   font-size: var(--font-sm); font-weight: 500;
@@ -1548,17 +1571,13 @@ table .field :is(input, select) { max-width: none; }
 .tile-link {
   font: inherit; text-align: left; cursor: pointer; color: var(--text-primary);
 }
-@media (hover: hover) { .tile-link:hover {
-  border-color: var(--border-strong);
-  background: color-mix(in oklab, var(--tile-color, var(--series-1)) 5%, var(--surface-1));
-  transform: translateY(-1px);
-} }
+@media (hover: hover) { .tile-link:hover { transform: translateY(-1px); } }
 .tile-link:active { transform: translateY(0); }
 .tile-link:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 .tile .t-go {
-  position: absolute; top: 11px; right: 12px; font-size: var(--font-lg); color: var(--muted);
+  position: absolute; top: 11px; right: 2px; font-size: var(--font-lg); color: var(--muted);
   opacity: 0; transition: opacity .15s ease, transform .15s ease;
 }
 @media (hover: hover) { .tile-link:hover .t-go { opacity: 1; transform: translateX(2px); } }
@@ -1672,8 +1691,22 @@ button.pf-total:focus-visible, button.pf-mesure:focus-visible {
 }
 
 @keyframes flash-target {
-  0%, 100% { box-shadow: var(--shadow); }
-  15%, 60% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 55%, transparent), var(--shadow); }
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  15%, 60% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 55%, transparent); }
+}
+@keyframes flash-section {
+  0%, 100% { outline-color: transparent; }
+  15%, 60% { outline-color: color-mix(in oklab, var(--accent) 55%, transparent); }
 }
 .flash-target { animation: flash-target 1.6s ease; border-radius: var(--radius); }
-@media (prefers-reduced-motion: reduce) { .flash-target { animation: none; outline: 2px solid var(--accent); } }
+.flash-target:is(.card, .hero, .tile, .rappels) {
+  animation-name: flash-section; outline: 3px solid transparent; outline-offset: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-target { animation: none; outline: 2px solid var(--accent); }
+  /* Repete en entier : ce selecteur l'emporte sur `.flash-target` seul, et
+     son contour transparent resterait sinon le dernier mot. */
+  .flash-target:is(.card, .hero, .tile, .rappels) {
+    animation: none; outline: 3px solid var(--accent); outline-offset: 8px;
+  }
+}

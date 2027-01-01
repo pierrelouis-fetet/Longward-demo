@@ -660,35 +660,210 @@ suite('Variation de l’année : la somme des écarts qu’on a sous les yeux', 
       'les deux années font le trajet entier');
   });
 
-  test('sans relevé dans l’année, rien ne s’affiche', () => {
-    /* Un "+0 EUR" sous une liste vide se lirait comme une mesure. */
-    const app = lireSource('assets/app.js');
-    /* Plus strict qu'"avec des lignes" : un seul releve, sans precedent,
-       afficherait "+0 EUR", une variation inventee. Il faut un releve qui ait
-       un avant. */
-    vrai(/\$\{lignes\.some\(x => x\.mois > 0\) \? \(\(\) => \{/.test(app),
-      'le bloc ne se rend qu’avec un relevé qui ait un précédent');
+  test('le modèle rend la somme des écarts, année par année', () => {
+    /* `variationDe` additionne les ecarts mensuels sans passer par le modele :
+       c'est la reference a laquelle il se compare. */
+    for (const paires of [
+      [['2025-12-31', 10000], ['2026-01-31', 10100], ['2026-02-28', 9800], ['2026-03-31', 12000]],
+      [['2026-01-31', 10000], ['2026-06-30', 12000]],
+      [['2025-06-30', 5000], ['2025-12-31', 10000], ['2026-06-30', 12000], ['2026-12-31', 15000]],
+      /* Une table dans le desordre : ce sont les dates qui decident. */
+      [['2026-03-31', 12000], ['2025-12-31', 10000], ['2026-01-31', 10100]],
+      /* Un seul releve dans l'annee, avec un precedent dans une autre. */
+      [['2024-05-31', 4000], ['2026-02-28', 9000]],
+    ]) {
+      poser(paires);
+      pres(variationAnnuelle('2026').totalChange, variationDe('2026'), paires.map(x => x[0]).join(', '));
+    }
+    poser([['2025-06-30', 5000], ['2025-12-31', 10000], ['2026-06-30', 12000]]);
+    pres(variationAnnuelle('2025').totalChange, variationDe('2025'), 'la première année part de son premier relevé');
   });
 
-  test('un seul calcul, lu deux fois', () => {
-    /* La couleur et le montant lisent un seul `reduce` : deux ecritures d'un
-       meme nombre finissent par diverger le jour ou l'une est modifiee seule. */
-    /* L'ancre porte sur la tete de la carte : c'est la que le chiffre se
-       tient, a hauteur du titre. */
+  test('sans deux relevés à comparer, il n’y a pas de variation', () => {
+    /* Un "+0 EUR" sans precedent serait une mesure inventee. */
+    poser([['2026-01-31', 10000]]);
+    eq(variationAnnuelle('2026'), null, 'un seul relevé, rien avant lui');
+    eq(variationAnnuelle('2025'), null, 'aucun relevé cette année-là');
+    poser([['2025-12-31', 10000]]);
+    eq(variationAnnuelle('2026'), null, 'une année vide ne se mesure pas sur la précédente');
+  });
+
+  /* Deux comptes de plus et des releves ecrits a la main : chaque cas dit ce que
+     chaque compte apporte, et que les comptes font le total. */
+  const poserReleves = (...releves) => {
+    Fixture.poser();
+    Store.state.monthly = releves.map(r => ({ comment: '', dettes: 0, ...r }));
+  };
+  const compte = (v, id) => v.changesByAccount.find(x => x.account === id);
+  const fontLeTotal = (v, quoi) => pres(
+    v.changesByAccount.reduce((s, x) => s + x.delta, 0) - v.debtChange + v.unassigned, v.totalChange, quoi);
+
+  test('les comptes et la dette font la variation, centimes compris', () => {
+    /* `partsDuReleve` lit les comptes en place : le decor se pose avant. */
+    Fixture.poser();
+    const avant = { c_courant: 1000.10, c_livret: 2000.20, c_pea: 3000.30 };
+    const apres = { c_courant: 1500.45, c_livret: 2000.20, c_pea: 2500.05 };
+    poserReleves({ date: '2025-12-01', v: avant, parts: partsDuReleve(avant), dettes: 40000 },
+                 { date: '2026-12-01', v: apres, parts: partsDuReleve(apres), dettes: 39000.5 });
+    const v = variationAnnuelle('2026');
+    pres(compte(v, 'c_courant').delta, 500.35);
+    eq(compte(v, 'c_livret').delta, 0, 'un compte identique reste dans la liste');
+    pres(compte(v, 'c_pea').delta, -500.25);
+    eq(v.unassigned, 0, 'rien ne reste à attribuer');
+    fontLeTotal(v, 'les parts font le total');
+    pres(v.totalChange, 999.6, 'la dette qui baisse fait monter le net');
+  });
+
+  test('deux mouvements opposés donnent zéro, et la variation existe', () => {
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000, c_livret: 500 } },
+                 { date: '2026-12-01', v: { c_courant: 700, c_livret: 800 } });
+    const v = variationAnnuelle('2026');
+    eq(v.totalChange, 0, 'zéro mesuré, pas une absence de mesure');
+    eq(v.changesByAccount.map(x => x.delta).sort((a, b) => a - b).join(' '), '-300 300');
+  });
+
+  test('un compte absent n’est pas un compte à zéro', () => {
+    /* `parts` saute les montants nuls : la presence se lit dans `v`. */
+    Fixture.poser();
+    const avant = { c_courant: 1000, c_livret: 500 };
+    const apres = { c_courant: 1000, c_livret: 0, c_pea: 300, c_cto: null, c_pe: '' };
+    poserReleves({ date: '2025-12-01', v: avant, parts: partsDuReleve(avant) },
+                 { date: '2026-12-01', v: apres, parts: partsDuReleve(apres) });
+    const v = variationAnnuelle('2026');
+    eq(compte(v, 'c_livret').currentValue, 0, 'vidé : un vrai zéro');
+    eq(compte(v, 'c_pea').previousValue, null, 'pas encore mentionné : absent');
+    eq(compte(v, 'c_cto'), undefined, 'jamais rempli : hors de la liste');
+    eq(compte(v, 'c_pe'), undefined, 'et la chaîne vide aussi');
+    fontLeTotal(v, 'l’absence compte pour zéro dans le total');
+    eq(v.unassigned, 0);
+  });
+
+  test('un compte retiré du modèle garde sa part dans le passé', () => {
+    /* `retirerComptesClos` fige `poches` sur les releves sans ventilation : le
+       montant reste dans le total, donc dans la liste. */
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000, disparu: 400 }, poches: { cash: 1400 } },
+                 { date: '2026-12-01', v: { c_courant: 1100 } });
+    const v = variationAnnuelle('2026');
+    eq(compte(v, 'disparu').delta, -400);
+    eq(v.unassigned, 0);
+    fontLeTotal(v, 'le compte retiré fait encore le total');
+  });
+
+  test('ce qu’aucun compte ne porte se dit, au lieu de se perdre', () => {
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 }, poches: { cash: 1000, bourse: 250 } },
+                 { date: '2026-12-01', v: { c_courant: 1100 } });
+    const v = variationAnnuelle('2026');
+    eq(v.unassigned, -250, 'la poche sans compte');
+    fontLeTotal(v, 'et le total tient avec elle');
+    /* Un montant que le total ignore ne s'attribue a personne. */
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000, inconnu: 90 } },
+                 { date: '2026-12-01', v: { c_courant: 1100 } });
+    const w = variationAnnuelle('2026');
+    eq(compte(w, 'inconnu'), undefined, 'hors du total, donc hors de la liste');
+    eq(w.unassigned, 0);
+  });
+
+  test('une poche inconnue de la ventilation ne s’ajoute pas à son compte', () => {
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 }, parts: { c_courant: { cash: 1000, autrefois: 77 } } },
+                 { date: '2026-12-01', v: { c_courant: 1100 } });
+    const v = variationAnnuelle('2026');
+    eq(compte(v, 'c_courant').previousValue, 1000, 'le périmètre du total');
+    eq(v.unassigned, 0);
+  });
+
+  test('une ventilation sans montant par compte reste à son compte', () => {
+    /* Le total lit `parts` : ce qu'elle nomme s'attribue, meme si `v` se tait. */
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 }, parts: { c_courant: { cash: 1000 }, c_pea: { bourse: 600 } } },
+                 { date: '2026-12-01', v: { c_courant: 1100, c_pea: 700 } });
+    const v = variationAnnuelle('2026');
+    eq(compte(v, 'c_pea').previousValue, 600);
+    eq(v.unassigned, 0, 'rien ne bascule dans le reste');
+  });
+
+  /* La fenetre de l'application, rendue pour de vrai : cette page ne charge pas
+     les ecrans, la fonction se prend donc dans la source. */
+  const fenetre = () => {
+    const src = lireSource('assets/app.js');
+    const debut = src.indexOf('  variationAnnee: (annee) => {');
+    const fin = src.indexOf('\n  },\n', debut);
+    vrai(debut > 0 && fin > debut, 'la fenêtre doit être trouvable');
+    const a = new Function('esc', `return ({${src.slice(debut, fin)}\n  }}).variationAnnee;`)(
+      s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'))('2026');
+    const boite = document.createElement('div');
+    boite.innerHTML = a.html;
+    return { ...a, texte: boite.textContent,
+             lignes: [...boite.querySelectorAll('dl.kv dd')].map(x => x.textContent),
+             sous: [...boite.querySelectorAll('dl.kv .sub')].map(x => x.textContent) };
+  };
+
+  test('les lignes à l’euro refont le total à l’euro', () => enLangue('fr', () => {
+    /* Deux fois 0,49 EUR font 0,98 EUR : arrondies chacune de leur cote, les
+       lignes diraient zero sous un total d'un euro. */
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000, c_livret: 500 } },
+                 { date: '2026-12-01', v: { c_courant: 1000.49, c_livret: 500.49 } });
+    const f = fenetre();
+    eq(f.totalTexte, fmtSigned(1));
+    eq(f.lignes.join(' '), `${fmtSigned(1)} ${fmtEUR0(0)}`, 'l’euro va à une ligne');
+    /* Comptes, credits et reste ensemble. */
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 }, dettes: 900.4 },
+                 { date: '2026-12-01', v: { c_courant: 1100.4 }, poches: { cash: 1100.4, bourse: 50.4 }, dettes: 800 });
+    const g = fenetre();
+    pres(g.total, 251.2);
+    eq(g.totalTexte, fmtSigned(251));
+    eq(g.lignes.length, 3, 'le compte, les crédits et le reste');
+    const entier = s => Number(s.replace('−', '-').replace(/[^\d-]/g, ''));
+    eq(g.lignes.reduce((s, x) => s + entier(x), 0), 251, 'la colonne fait le total affiché');
+    /* L'euro qui manque va aux credits : la ligne le dit deux fois pareil. */
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 }, dettes: 900.4 },
+                 { date: '2026-12-01', v: { c_courant: 1000.3 }, dettes: 800 });
+    const h = fenetre();
+    eq(h.lignes.join(' '), `${fmtEUR0(0)} ${fmtSigned(101)}`);
+    eq(h.sous[1], `encours en baisse de ${fmtEUR0(101)}`, 'un seul arrondi sur la ligne des crédits');
+  }));
+
+  test('montants masqués, la fenêtre ne laisse lire aucun montant', () => enLangue('fr', () => {
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 }, dettes: 900 },
+                 { date: '2026-12-01', v: { c_courant: 1300 }, dettes: 800 });
+    setMasque(true);
+    const f = fenetre();
+    eq(f.lignes.length, 2, 'les lignes restent');
+    vrai(![...f.lignes, ...f.sous].some(x => /\d/.test(x)), 'sans un chiffre, ni dans l’écart ni sous le nom');
+    vrai(!/<svg/.test(f.texte), 'et l’œil barré se dessine, il ne s’écrit pas');
+  }));
+
+  test('les comptes inchangés se nomment même quand seule la dette bouge', () => enLangue('fr', () => {
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 }, dettes: 900 },
+                 { date: '2026-12-01', v: { c_courant: 1000 }, dettes: 800 });
+    const f = fenetre();
+    eq(f.lignes.join(' '), fmtSigned(100), 'les crédits seuls');
+    vrai(f.texte.includes(trad('Inchangé')) && f.texte.includes(ACC.c_courant.label), 'et le compte resté le même');
+  }));
+
+  test('lire la variation n’écrit rien dans l’état', () => {
+    /* Le journal des apports se cree a la premiere lecture : dessiner une page
+       ne doit pas passer par lui. */
+    poserReleves({ date: '2025-12-01', v: { c_courant: 1000 } }, { date: '2026-12-01', v: { c_courant: 1100 } });
+    delete Store.state.budget.apports;
+    const avant = JSON.stringify(Store.state);
+    variationAnnuelle('2026'); fenetre();
+    eq(JSON.stringify(Store.state), avant);
+    eq('apports' in Store.state.budget, false, 'le journal absent le reste');
+  });
+
+  test('un seul calcul pour le chiffre et pour la fenêtre qu’il ouvre', () => {
+    /* Un montant qu'on touche doit retrouver le meme montant : la tete de la
+       carte et la fenetre lisent la meme fonction, et la carte n'additionne
+       plus rien de son cote. */
     const app = lireSource('assets/app.js');
     const i = app.indexOf('<div class="card-head tete-triple">');
     vrai(i > 0, 'la tête doit être trouvable');
     /* La borne de fin est du CODE : le depot public est servi sans
        commentaires, et une tranche bornee par l'un d'eux y serait vide. */
     const bloc = app.slice(i, app.indexOf("${pasAFaire('comptes')", i));
-    eq((bloc.match(/lignes\.reduce\(/g) || []).length, 1, 'un seul reduce');
-    vrai(/const variation = lignes\.reduce\(\(s, x\) => s \+ x\.dlt, 0\);/.test(bloc),
-      'et il se nomme');
-    vrai(/cls\(variation\)/.test(bloc) && /fmtSigned\(variation\)/.test(bloc),
-      'la couleur et le montant le lisent tous deux');
-    /* La somme porte sur `lignes`, celles-la memes que la liste rend : prendre
-       `tous` compterait les autres annees. */
-    vrai(!/tous\.reduce\(/.test(bloc), 'et sur les lignes de l’année affichée');
+    vrai(/variationAnnuelle\(annee\)/.test(bloc) && !/\.reduce\(/.test(bloc), 'la carte lit le modèle');
+    vrai(/data-apercu="variationAnnee"/.test(bloc), 'et ouvre son détail');
+    const j = app.indexOf('  variationAnnee: (annee) => {');
+    vrai(j > 0 && /variationAnnuelle\(annee\)/.test(app.slice(j, j + 200)), 'la fenêtre aussi');
   });
 
   test('elle se pose tout en haut à droite, à hauteur du titre', () => {

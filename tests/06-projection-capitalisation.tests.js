@@ -347,7 +347,7 @@ suite('Moyenne des dépenses', () => {
 
   const moisCourant = () => currentMonthKey();
 
-  test('le mois en cours ne tire pas la moyenne vers le bas', () => {
+  test('le mois en cours ne tire pas la moyenne vers le bas', () => auJour('2026-08-05', () => {
     /* Diviser par tous les mois saisis, celui en cours compris, ferait plonger
        la moyenne le 2 du mois, puis remonter jusqu'au 31 : huit mois dont un a
        250 EUR donneraient 1 300 EUR contre 1 450 EUR la veille, sans qu'aucune
@@ -363,9 +363,9 @@ suite('Moyenne des dépenses', () => {
     pres(st.average, 1500, 'moyenne des deux mois clos, pas des trois');
     eq(st.moisRetenus, 2, 'deux mois retenus');
     eq(st.moisEnCoursExclu, true, 'et l ecran doit pouvoir le dire');
-  });
+  }));
 
-  test('sous et au-dessus de l’objectif partagent les mois clos, sans reste', () => {
+  test('sous et au-dessus de l’objectif partagent les mois clos, sans reste', () => auJour('2026-08-05', () => {
     /* Les tuiles publient under/over et leurs fiches listent sousObjectif et
        surObjectif : les listes doivent etre exactement la partition des mois
        retenus. Deux filtres paralleles avaient deja diverge -- la fiche commune
@@ -388,9 +388,9 @@ suite('Moyenne des dépenses', () => {
       'partition exacte des mois retenus, le mois en cours dehors');
     vrai(!st.sousObjectif.some(r => r.month === moisCourant()),
       'le mois en cours ne peut pas etre « sous l objectif » : il n est pas fini');
-  });
+  }));
 
-  test('le total de l’année garde le mois en cours', () => {
+  test('le total de l’année garde le mois en cours', () => auJour('2026-08-05', () => {
     /* Une moyenne compare des mois entre eux, un total additionne ce qui a
        ete depense. Le second n a aucune raison d ecarter quoi que ce soit. */
     Fixture.poser(e => {
@@ -402,9 +402,9 @@ suite('Moyenne des dépenses', () => {
     const st = expenseYearStats(moisCourant().slice(0, 4));
     pres(st.total, 1100, 'le total additionne tout');
     eq(st.months, 2, 'et compte les deux mois saisis');
-  });
+  }));
 
-  test('le meilleur mois n’est pas un mois a peine commence', () => {
+  test('le meilleur mois n’est pas un mois a peine commence', () => auJour('2026-08-05', () => {
     Fixture.poser(e => {
       e.budget.expenses = [
         { month: '2026-01-01', v: { Courses: 900 }, note: '' },
@@ -415,7 +415,7 @@ suite('Moyenne des dépenses', () => {
     const st = expenseYearStats(moisCourant().slice(0, 4));
     pres(st.best.total, 900, 'le mois en cours ne remporte pas le titre');
     pres(st.worst.total, 1400);
-  });
+  }));
 
   test('un mois en cours seul reste compte, faute de mieux', () => {
     /* Zero serait pire qu approximatif : le premier mois d utilisation
@@ -718,9 +718,20 @@ suite('Fenêtre temporelle', () => {
   test('« depuis le 1er janvier » garde la variation de janvier', () => {
     /* Elle appartient a janvier, donc a l annee en cours, meme si elle mesure
        le passage de decembre a janvier. Pas de decalage ici. */
-    const attendu = new Date().getMonth() + 1;
-    eq(limitRange(ecarts(), 'ytd', { ecarts: true }).length, attendu);
-    eq(limitRange(ecarts(), 'ytd').length, attendu);
+    /* En janvier, un seul ecart ne fait pas une courbe : `limitRange` en
+       garde deux. */
+    const an = String(new Date().getFullYear());
+    const dates = points => points.map(p => p.date).join(' ');
+    const serie = ecarts(), annee = serie.filter(p => p.date.startsWith(an));
+    const attendu = dates(annee.length < 2 ? serie.slice(-2) : annee);
+    /* Trois ecarts dates de janvier, et le repli n'en rend que deux : un seuil
+       qui perdrait le premier janvier ne peut pas passer par lui. */
+    const janvier = [`${an - 1}-11-01`, `${an - 1}-12-31`, `${an}-01-01`, `${an}-01-15`, `${an}-01-31`]
+      .map(date => ({ date, label: 'm', delta: 100 }));
+    for (const options of [{ ecarts: true }, {}]) {
+      eq(dates(limitRange(serie, 'ytd', options)), attendu);
+      eq(dates(limitRange(janvier, 'ytd', options)), `${an}-01-01 ${an}-01-15 ${an}-01-31`);
+    }
   });
 
   test('« Tout » ne coupe rien', () => {
@@ -1403,12 +1414,14 @@ suite('Un cours dit de quand il date', () => {
        laisser aux appelants a donne "cours de hier a 22:00" a l'ecran des la
        premiere version : cinq endroits ecrivent cette phrase, il y avait cinq
        occasions d'oublier l'elision. */
-    auJour('2026-08-06', () => {
-      eq(fmtCoursQuand(secondes('2026-08-06', '11:05:00')), 'de 11:05',
+    /* L'annee en cours : `fmtJourMois` tait celle-la, et elle seule. */
+    const an = new Date().getFullYear();
+    auJour(`${an}-08-06`, () => {
+      eq(fmtCoursQuand(secondes(`${an}-08-06`, '11:05:00')), 'de 11:05',
         'aujourd’hui, la date n’apprend rien : l’heure seule');
-      eq(fmtCoursQuand(secondes(veilleDe('2026-08-06'), '22:00:00')), 'd’hier à 22:00',
+      eq(fmtCoursQuand(secondes(veilleDe(`${an}-08-06`), '22:00:00')), 'd’hier à 22:00',
         'la veille se nomme, elle ne se date pas');
-      eq(fmtCoursQuand(secondes('2026-08-01', '17:30:00')), 'du 1 août à 17:30',
+      eq(fmtCoursQuand(secondes(`${an}-08-01`, '17:30:00')), 'du 1 août à 17:30',
         'au-delà, le jour et le mois');
       eq(fmtCoursQuand(null), '', 'et rien à dire quand on ne sait pas');
     });
@@ -1855,8 +1868,10 @@ suite('Rappels de saisie', () => {
   });
 
   test('« 11 août » se dit sans son année', () => {
-    eq(fmtJourMois('2026-08-11'), '11 août');
-    eq(fmtJourMois('2026-01-01'), '1 janv.');
+    const an = new Date().getFullYear();
+    eq(fmtJourMois(`${an}-08-11`), '11 août');
+    eq(fmtJourMois(`${an}-01-01`), '1 janv.');
+    eq(fmtJourMois(`${an - 1}-08-11`), `11 août ${an - 1}`, 'une autre année se nomme');
     eq(fmtJourMois(''), '', 'et une date absente ne dit rien');
   });
 });

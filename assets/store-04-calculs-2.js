@@ -2277,4 +2277,69 @@ function derniereVariation() {
   return null;
 }
 
+/* Ce que chaque compte pese dans le total d'un releve, par identifiant. Un
+   compte que le releve ne mentionne pas n'y figure pas.
+
+   DEUX QUESTIONS, DEUX SOURCES. La presence se lit dans `v`, ou un zero declare
+   est ecrit : `parts` saute les montants nuls, et un compte qu'on a vide y
+   passerait pour absent. Le montant se lit la ou `rowTotal` le lit, sans quoi
+   les comptes ne feraient pas le total : le detail par compte quand le releve
+   en porte un, `v` sinon. Un montant que le total ne compte pas (un compte que
+   `parts` ignore, ou que le modele ne connait plus sur un releve sans
+   ventilation) laisse son compte absent : l'ecrire a zero serait faux. */
+function montantsDuReleve(row) {
+  const v = row.v || {}, montants = new Map();
+  for (const id of Object.keys(v)) {
+    if (v[id] == null || v[id] === '') continue;
+    if (row.parts ? num(v[id]) : !row.poches && !ACC[id]) continue;
+    montants.set(id, round2(num(v[id])));
+  }
+  for (const [id, part] of Object.entries(row.parts || {}))
+    montants.set(id, round2(POCHES_EVOLUTION.reduce((s, k) => s + num(part[k]), 0)));
+  return montants;
+}
+
+/* La variation d'une annee, compte par compte.
+
+   LES BORNES SONT CELLES DU JOURNAL. Les ecarts mensuels d'une annee se
+   telescopent : leur somme vaut le dernier releve de l'annee moins le dernier
+   d'avant, ou moins le premier de l'annee quand rien ne le precede. Comparer
+   ces deux releves rend donc le chiffre de la carte, et dit en plus quels
+   comptes le font. L'ordre est celui des dates, jamais celui de la table.
+
+   UN ECART DE VALEUR, COMME ENTRE DEUX MOIS : aucun flux n'est lu, et rien ne
+   dit si un compte a monte par un versement ou par les cours. Le calcul ne passe
+   donc pas par `variationPatrimoine`, qui releve aussi le journal des apports
+   et le cree quand il manque : dessiner une page n'ecrit rien dans l'etat.
+
+   `previousValue` ou `currentValue` a `null` : le releve ne mentionne pas le
+   compte. Son ecart compte cette absence pour zero, parce que le total le fait.
+   `unassigned` est ce qu'aucun compte ne porte ; il vaut zero, sauf sur un
+   ancien releve dont la ventilation globale deborde de ses comptes.
+
+   `null` sans deux releves a comparer. */
+function variationAnnuelle(annee) {
+  const an = r => String(r.date).slice(0, 4);
+  const lignes = (Store.state.monthly || []).filter(r => !rowIsEmpty(r))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const dans = lignes.filter(r => an(r) === String(annee));
+  const apres = dans[dans.length - 1];
+  const avant = lignes.filter(r => an(r) < String(annee)).pop() || dans[0];
+  if (!apres || avant === apres) return null;
+  const de = montantsDuReleve(avant), a = montantsDuReleve(apres);
+  const totalChange = round2(rowNet(apres) - rowNet(avant));
+  const debtChange = round2(num(apres.dettes) - num(avant.dettes));
+  const changesByAccount = [...new Set([...de.keys(), ...a.keys()])]
+    .map(id => ({ account: id, previousValue: de.get(id) ?? null, currentValue: a.get(id) ?? null,
+                  delta: round2(num(a.get(id)) - num(de.get(id))) }))
+    .filter(x => x.previousValue || x.currentValue);
+  const portes = changesByAccount.reduce((s, x) => s + x.delta, 0);
+  return {
+    depuis: avant.date, jusqua: apres.date,
+    previousNet: round2(rowNet(avant)), currentNet: round2(rowNet(apres)),
+    totalChange, debtChange, changesByAccount,
+    unassigned: round2(totalChange + debtChange - portes),
+  };
+}
+
 partieChargee('assets/store-04-calculs-2.js');

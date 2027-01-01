@@ -88,7 +88,12 @@ PARCOURS = [
           if (!trait('bourse')) return 'un séparateur intérieur lisible a disparu';
           points[1].creances = 1700;
           dessiner();
-          if (!/^M[^ML]+L[^ML]+$/.test(trait('pe') || '')) return 'la bordure intérieure doit réapparaître sur un intervalle complet';
+          if (trait('pe') !== '') return 'une bande mince en haut de la pile ne doit pas doubler le contour';
+          points[1].creances = 9000; points[2].creances = 9500;
+          dessiner();
+          const depart = zone.querySelector('.chart-trace > polyline').getAttribute('points').split(' ')[0];
+          if (!/^M[^ML]+L[^ML]+L[^ML]+$/.test(trait('pe') || '') || !trait('pe').startsWith(`M${depart}L`))
+            return 'la bordure intérieure doit partir du total dès que la bande dure';
           return true;
         } finally {
           zone.remove();
@@ -897,6 +902,40 @@ PARCOURS = [
         if (!r || rowIsEmpty(r)) return 'le relevé n’est pas enregistré';
         const fermer = document.querySelector('#relFermer');
         if (fermer) fermer.click();
+        return true;
+        """,
+    ),
+    (
+        "La variation de l'année s'ouvre compte par compte, sur le même montant",
+        "#/history", "overview", 390,
+        r"""
+        /* Le geste demande deux releves et un compte. Une instance vierge n'en a
+           pas ; ailleurs, deux releves connus remplacent ceux du profil. */
+        const c = Store.state.comptes.filter(x => x.statut !== 'archive' && !typeCompte(x.type).interne);
+        if (c.length < 2) return 'SAUTE';
+        const an = Number(todayISO().slice(0, 4)) - 1;
+        Store.state.monthly = [
+          { date: `${an - 1}-12-01`, comment: '', dettes: 0, v: { [c[0].id]: 1000, [c[1].id]: 500 } },
+          { date: `${an}-12-01`, comment: '', dettes: 0, v: { [c[0].id]: 1300, [c[1].id]: 0 } },
+        ];
+        historyYear = String(an);
+        Store.save(); render();
+        await pause(120);
+        const bouton = [...document.querySelectorAll('#view .tete-variation')].find(visible);
+        if (!bouton) return 'la variation de l’année ne s’affiche pas';
+        const montant = bouton.querySelector('b').textContent;
+        if (montant !== fmtSigned(-200)) return 'la tête n’annonce pas l’écart entre les deux relevés';
+        const b = bouton.getBoundingClientRect();
+        const haut = document.elementFromPoint(b.left + b.width / 2, b.top - 2);
+        if (!bouton.contains(haut)) return 'le doigt posé juste au-dessus du chiffre ne l’atteint pas';
+        if (!cliquerVisible('.tete-variation')) return 'le chiffre ne se touche pas';
+        const corps = document.querySelector('#modalBody');
+        if (!await attendre(() => !document.querySelector('#modal').hidden && corps.querySelector('dl.kv'))) return 'la fenêtre ne s’ouvre pas';
+        if (corps.querySelector('.modal-total b').textContent !== montant) return 'la fenêtre n’annonce pas le montant qu’on a touché';
+        const ecarts = [...corps.querySelectorAll('dl.kv dd')].map(x => x.textContent);
+        if (ecarts.join(' ') !== `${fmtSigned(-500)} ${fmtSigned(300)}`) return 'les écarts par compte ne sont pas ceux des deux relevés';
+        if (!corps.querySelector('dl.kv dt').textContent.includes(ACC[c[1].id].label)) return 'le compte qui a le plus bougé n’ouvre pas la liste';
+        if (corps.scrollWidth > corps.clientWidth) return 'la fenêtre déborde en largeur';
         return true;
         """,
     ),

@@ -48,6 +48,44 @@ suite('Changer de périmètre se voit, sans se rejouer tout seul', () => {
         `« ${mot} » n’a rien à faire ici : la trajectoire ne se recalcule pas`);
     }
 
+    /* Le separateur part du total la ou la bande du dessus commence, et y
+       revient la ou elle prend fin. Trace seulement entre deux points deja
+       ecartes, il apparaitrait un releve trop tard, en l'air, et le premier
+       intervalle de la nouvelle bande n'aurait pas de bord bas. Une bande qui
+       ne tient que sur un intervalle reste sans trait : seul, il doublerait
+       le contour du total. Et un separateur qui reste a quelques pixels du
+       total sur toute la periode ne se trace pas : deux traits aussi proches
+       se lisent comme un contour dedouble. Les ordonnees sont des pixels :
+       plus haut a l'ecran, plus petit. */
+    const seuil = nom => Number((codeAire.match(new RegExp(`const ${nom} = ([\\d.]+);`)) || [])[1]);
+    eq(`${seuil('HAUTEUR_TRAIT')} et ${seuil('ECART_CONTOUR')}`, '2.5 et 12',
+      'les deux seuils du tracé se lisent dans le source : les exemples qui suivent sont écrits pour eux');
+    const tracer = new Function('x', 'HAUTEUR_TRAIT', 'ECART_CONTOUR',
+      `${separateurs}; return tracerSeparateur;`)(i => i * 10, seuil('HAUTEUR_TRAIT'), seuil('ECART_CONTOUR'));
+    eq(tracer([100, 100, 90, 80], [100, 100, 80, 60]), 'M10,100L20,90L30,80',
+      'une bande qui commence : le trait part du dernier point commun avec le total');
+    eq(tracer([80, 90, 100, 100], [60, 80, 100, 100]), 'M0,80L10,90L20,100',
+      'une bande qui prend fin : le trait revient au total');
+    eq(tracer([100, 90, 80], [100, 90, 80]), '',
+      'confondu avec le total d’un bout à l’autre, le séparateur ne se trace pas');
+    eq(tracer([80, 80, 100, 100, 80, 80], [60, 60, 100, 100, 60, 60]),
+      'M0,80L10,80L20,100M30,100L40,80L50,80',
+      'entre deux périodes, le trait s’interrompt là où il se confond avec le total');
+    eq(tracer([100, 100, 80], [100, 100, 60]), '',
+      'une bande née au dernier relevé ne reçoit pas de trait : il doublerait le total');
+    eq(tracer([80, 100, 100, 100, 80], [60, 100, 100, 100, 60]), '',
+      'ni celle qui ne tient que sur un intervalle, au début comme à la fin');
+    eq(tracer([99, 115, 120], [100, 100, 100]), 'M10,115L20,120',
+      'un point passé de l’autre côté du total, même d’un pixel, n’est pas un départ : le trait traverserait le contour');
+    eq(tracer([120, 115, 99], [100, 100, 100]), 'M0,120L10,115',
+      'ni une arrivée');
+    eq(tracer([101, 115, 120], [100, 100, 100]), 'M0,101L10,115L20,120',
+      'du même côté et sous le seuil, le point vaut le total : le trait en part');
+    eq(tracer([100, 100, 92, 91], [100, 100, 84, 82]), '',
+      'une bande mince posée en haut de la pile : son séparateur longerait le total comme un second contour');
+    eq(tracer([100, 100, 92, 88], [100, 100, 84, 76]), 'M10,100L20,92L30,88',
+      'dès qu’elle s’en écarte franchement quelque part, le trait se trace sur toute sa longueur');
+
     /* 2. Les trois traits de la pile portent la meme jonction. Le lisere de fond
        ne l'avait pas : en `miter`, un angle aigu produit une pointe qui peut
        depasser de plusieurs pixels, et comme il est plus epais (2 px) que le
@@ -678,8 +716,8 @@ suite('La synthèse d’accumulation a changé d’écran, pas de calcul', () =>
     vrai(/rec\.spendObserved[\s\S]{0,200}objectif de dépenses/.test(c),
       'et il change de nom quand le moteur retombe sur l’objectif');
     Fixture.poser();
-    vrai(savingsReconciliation().spendObserved,
-      'le fixture porte des dépenses, donc la moyenne sert');
+    auJour('2026-08-05', () => vrai(savingsReconciliation().spendObserved,
+      'le fixture porte des dépenses, donc la moyenne sert'));
     Fixture.poser(s2 => { s2.budget.expenses = []; });
     const sans = savingsReconciliation();
     eq(sans.spendObserved, false, 'sans dépense saisie, c’est l’objectif qui sert');

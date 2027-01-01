@@ -1583,6 +1583,56 @@ const APERCUS = {
     };
   },
 
+  /* --- La variation d'une annee, compte par compte ----------------------
+     Le detail du chiffre en tete du journal. Les memes regles que
+     `listeVariation` : du plus gros ecart au plus petit, aucune couleur sur les
+     lignes (un compte qui baisse n'est pas une erreur), la dette par son effet
+     sur le net. Aucun pourcentage : a cote d'un compte, il se lirait comme une
+     performance, que deux releves ne savent pas mesurer. */
+  variationAnnee: (annee) => {
+    const v = variationAnnuelle(annee);
+    if (!v) return null;
+    const nom = x => esc(ACC[x.account] ? ACC[x.account].label : x.account);
+    const montant = m => (m == null ? trad('absent') : fmtEUR0(m));
+    const bougent = v.changesByAccount.filter(x => x.delta)
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    const stables = v.changesByAccount.filter(x => !x.delta);
+    const absents = bougent.some(x => x.previousValue == null || x.currentValue == null);
+    const reste = Math.abs(v.unassigned) >= 0.5;
+    const lignes = [
+      ...bougent.map(x => ({
+        titre: nom(x), ecart: x.delta,
+        sous: () => `${ACC[x.account] && ACC[x.account].broker ? `${esc(ACC[x.account].broker)} · ` : ''}${
+          montant(x.previousValue)} → ${montant(x.currentValue)}`,
+      })),
+      ...(v.debtChange ? [{
+        titre: trad('Crédits'), ecart: -v.debtChange,
+        sous: euro => trad(v.debtChange < 0 ? 'encours en baisse de {v}' : 'encours en hausse de {v}')
+          .replace('{v}', fmtEUR0(Math.abs(euro))),
+      }] : []),
+      ...(reste ? [{ titre: trad('Non rattaché à un compte'), ecart: v.unassigned }] : []),
+    ];
+    const euros = arrondirParts(lignes.map(l => l.ecart), v.totalChange);
+    return {
+      titre: trad('Variation {a}').replace('{a}', String(annee)),
+      sous: eliderDe(trad('Entre tes relevés de {a} et de {b}')
+        .replace('{a}', fmtMonth(v.depuis)).replace('{b}', fmtMonth(v.jusqua))),
+      total: v.totalChange, totalTexte: fmtSigned(v.totalChange),
+      totalNote: `${trad('Patrimoine net')} ${fmtEUR0(v.previousNet)} → ${fmtEUR0(v.currentNet)}`,
+      html: `
+        ${lignes.length ? `
+        <dl class="kv">
+          ${lignes.map((l, i) => `
+          <dt>${l.titre}${l.sous ? `<span class="sub">${l.sous(euros[i])}</span>` : ''}</dt>
+            <dd>${montantSigne(euros[i])}</dd>`).join('')}
+        </dl>` : `<p class="small muted" style="margin:0">${trad('Aucun compte n’a bougé entre ces deux relevés.')}</p>`}
+        ${stables.length && lignes.length ? `
+        <p class="small muted" style="margin:8px 0 0">${trad('Inchangé')}${deuxPoints()} ${stables.map(nom).join(', ')}</p>` : ''}
+        <p class="small muted" style="margin:12px 0 0">${trad('Ce sont des écarts de valeur, pas des gains : un versement, un virement entre deux comptes ou les cours font bouger un compte de la même façon.')}${absents
+          ? ` ${trad('Un compte absent d’un relevé y compte pour zéro : son écart est ce qu’il apporte à la variation, et on ne connaît pas son évolution réelle.')}` : ''}</p>`,
+    };
+  },
+
   moisObjectif: (sens) => {
     const an = budgetAnnee();
     const stats = expenseYearStats(an);

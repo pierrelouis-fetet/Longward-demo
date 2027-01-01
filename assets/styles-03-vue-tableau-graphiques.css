@@ -194,8 +194,8 @@
 }
 .reperes::-webkit-scrollbar { display: none; }
 @media (max-width: 767px) {
-  /* 16 px : la marge laterale de `.view` sous 900 px. */
-  .reperes { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+  /* 20 px : la marge laterale de `.view` sous 900 px. */
+  .reperes { margin-left: -20px; margin-right: -20px; padding-left: 20px; padding-right: 20px; }
 }
 .rp-tete { display: flex; align-items: center; gap: 6px; }
 .rp-tete .rp-nom { flex: 1; min-width: 0; }
@@ -595,9 +595,8 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .confidentialite-tete .sub { display: block; margin-top: 2px; line-height: 1.45; }
 .confidentialite .data-view { margin-top: 10px; }
 .confidentialite-detail { margin: 10px 0 0; line-height: 1.55; }
-.diagnostic { margin-top: 0; padding: 4px 2px 0; }
+.diagnostic { margin-top: 0; padding: 4px 0 0; }
 
-.zone-danger { box-shadow: var(--shadow), inset 0 0 0 1px color-mix(in oklab, var(--critical) 28%, transparent); }
 .zone-danger .card-head { margin-bottom: 6px; }
 .zone-danger .small { margin: 0; line-height: 1.5; }
 .zone-danger .btn { margin-top: 12px; }
@@ -611,16 +610,14 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .regl-groupe { display: flex; flex-direction: column; gap: 6px; }
 .colonnes-bureau { display: contents; }
 @media (min-width: 1181px) {
-  .colonnes-bureau { display: block; columns: 2; column-gap: var(--ecart-vue); margin-bottom: calc(-1 * var(--ecart-vue)); }
+  .colonnes-bureau { display: block; columns: 2; column-gap: var(--ecart-colonnes); margin-bottom: calc(-1 * var(--ecart-vue)); }
   .colonnes-bureau > * { break-inside: avoid; margin-bottom: var(--ecart-vue); }
   .colonnes-bureau > .regl-notifs { break-before: column; }
 }
-.regl-groupe > .surtitre, .regl-tete { padding: 0 4px; }
 .regl-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .regl-compte { font-size: var(--font-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
 .regl-liste {
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: var(--shadow); overflow: hidden;
+  border-radius: var(--radius); overflow: hidden; margin-inline: -14px;
 }
 .regl-ligne {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
@@ -645,7 +642,7 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .regl-bascule.on .bascule-piste i { transform: translateX(17px); background: #fff; }
 .regl-bascule:active .bascule-piste i { width: 23px; }
 .regl-bascule.on:active .bascule-piste i { transform: translateX(13px); }
-.regl-note { margin: 0 4px; font-size: var(--font-sm); color: var(--muted); line-height: 1.45; }
+.regl-note { margin: 0; font-size: var(--font-sm); color: var(--muted); line-height: 1.45; }
 
 .choix-liste { display: flex; flex-direction: column; margin-top: 2px; }
 .choix-groupe { margin: 12px 6px 4px; }
@@ -663,7 +660,7 @@ tr.flash-target td { animation: flash-row 1.6s ease; }
 .choix-txt .sub { display: block; }
 .choix-coche { flex: none; width: 22px; text-align: center; color: var(--accent); font-weight: 700; visibility: hidden; }
 .choix-ligne.on .choix-coche { visibility: visible; }
-.card.retenir { position: relative; overflow: hidden; }
+.card.retenir { position: relative; overflow: hidden; margin-inline: -8px; padding-inline: 8px; }
 
 .card.retenir .card-head h2 {
   font-size: var(--font-base); font-weight: 600; color: var(--text-secondary);
@@ -1457,8 +1454,8 @@ td .empty, th .empty { background: none; border: none; }
     display: inline-block; align-self: flex-start; margin-top: 2px;
     font-size: var(--font-sm); line-height: 15px;
   }
-  :root { --ecart-vue: 14px; --marge-carte: 18px; }
-  .view { padding: 14px 16px 48px; }
+  :root { --ecart-vue: 14px; --marge-carte: 18px 0; }
+  .view { padding: 14px 20px 48px; }
   .sous-onglets { padding: 0 0 6px; }
   .g-2, .g-3, .g-4 { grid-template-columns: minmax(0, 1fr); }
   .grid.g-2[data-paire] { display: contents; }
@@ -1478,7 +1475,7 @@ td .empty, th .empty { background: none; border: none; }
   .grid.g-paire { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .g-tuiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .g-tuiles .tile { padding: 12px 13px; }
+  .g-tuiles .tile { padding: 12px 0; }
   .g-tuiles .t-value { font-size: var(--font-xl); }
   /* Ce texte n'est pas une aide, c'est la base du chiffre au-dessus, et il reste
      visible. Il se replie sur deux lignes plutot que d'etre tronque, et
@@ -1512,7 +1509,7 @@ td .empty, th .empty { background: none; border: none; }
   .pf-muet .pf-val { flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
   .pf-total > b { font-size: var(--font-2xl); }
   .pf-mesure b { font-size: var(--font-lg); }
-  .view, .topbar { padding-left: 16px; padding-right: 16px; }
+  .view, .topbar { padding-left: 20px; padding-right: 20px; }
 
   .view, .view > *, .grid, .grid > *, .card, .hero, .tile { min-width: 0; }
   .table-wrap { max-width: 100%; }
@@ -1521,7 +1518,7 @@ td .empty, th .empty { background: none; border: none; }
   .topbar-actions { width: 100%; flex-wrap: wrap; }
   .topbar h1 { font-size: var(--font-xl); }
   .hero-value { font-size: var(--font-hero); }
-  .hero { padding: 18px; }
+  .hero { padding: 18px 0; }
 
   .sous-onglets .segmented button { min-height: 34px; padding: 0 10px; font-size: var(--font-sm); }
 
@@ -1798,7 +1795,7 @@ td .empty, th .empty { background: none; border: none; }
 }
 body[data-vue="overview"] #view > .hero {
   gap: 18px;
-  padding: clamp(18px, 3vw, 30px);
+  padding-block: clamp(18px, 3vw, 30px);
 }
 /* Le patrimoine, a sa taille propre : elle suit la fenetre entre les deux
    paliers, et redescend sur les telephones les plus etroits. `break-word` et
@@ -1836,23 +1833,18 @@ body[data-vue="overview"] #view > .hero .hero-haut:not(:has(.hero-graphique)) {
 }
 #heroSpark svg { overflow: visible; }
 #view > .hero .hero-haut { align-items: center; }
-body[data-vue="overview"] #view > .hero:has(+ .retenir) { border-radius: var(--radius) var(--radius) 0 0; border-bottom: none; }
-#view > .hero + .retenir {
-  margin-top: calc(-1 * var(--ecart-vue)); border-radius: 0 0 var(--radius) var(--radius); box-shadow: none;
-  padding-inline: clamp(18px, 3vw, 30px);
-}
+#view > .hero + .retenir { margin-top: calc(-1 * var(--ecart-vue)); }
 
-.apercu-duo { display: grid; gap: var(--ecart-vue); grid-template-columns: minmax(0, 1fr); }
+.apercu-duo { display: grid; gap: var(--ecart-vue) var(--ecart-colonnes); grid-template-columns: minmax(0, 1fr); }
 .apercu-duo > .rappels {
-  align-content: start; padding: var(--marge-carte); border: 1px solid var(--border);
-  background: var(--surface-1); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0;
+  align-content: start; padding: var(--marge-carte); border-radius: var(--radius); min-width: 0;
 }
 .apercu-duo h2 { font-size: var(--font-lg); }
 .apercu-duo .rappel-pastille { display: none; }
 .apercu-duo > .rappels h2 { margin: 0 0 16px; }
 .apercu-duo .rappels > .rappel {
   border: none; border-top: 1px solid var(--border); border-radius: 0;
-  padding: 20px 0; box-shadow: none; flex-wrap: wrap;
+  padding: 20px 0; box-shadow: none; flex-wrap: wrap; background: none;
 }
 #view .repart-synthese > .hero-barre {
   height: 8px; margin: 6px 0 12px; width: 100%;
@@ -1864,9 +1856,17 @@ body[data-vue="overview"] #view > .hero:has(+ .retenir) { border-radius: var(--r
   #view > .hero .hero-haut:has(.hero-graphique) { grid-template-columns: minmax(min-content, 4fr) minmax(0, 6fr); }
 }
 @media (max-width: 700px) {
-  body[data-vue="overview"] #view > .hero { gap: 6px; padding: 16px 18px 14px; }
+  body[data-vue="overview"] #view > .hero { gap: 6px; padding: 16px 0 14px; }
+  /* Sur telephone, la courbe du patrimoine va d'un bord de l'ecran a l'autre :
+     elle sort des 20 px de retrait de `.view`. A droite elle s'arrete six
+     pixels avant le bord : le point d'aujourd'hui et le curseur (4 px de rayon,
+     2 de contour) depassent du trace et seraient rognes par la page. A gauche
+     elle touche le bord : seul le curseur du premier releve y est a demi
+     rogne, sous le doigt qui le pose. Les dates restent sur le bord de
+     lecture. */
+  body[data-vue="overview"] #view > .hero .hero-spark { margin-inline: -20px -14px; }
   body[data-vue="overview"] #view > .hero .hero-value { font-size: clamp(var(--font-hero), 12.8vw, var(--font-montant-tel)); }
-  #view > .hero + .retenir { padding: 10px 18px 14px; }
+  #view > .hero + .retenir { padding: 10px 8px 14px; }
   #view > .hero + .retenir .indicateurs {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
   }
@@ -1898,4 +1898,4 @@ body[data-vue="overview"] #view > .hero:has(+ .retenir) { border-radius: var(--r
 }
 #view .indicateurs details[open] summary::after { transform: rotate(225deg); }
 #view .indicateurs details[open] summary { margin-bottom: 8px; }
-#view .indicateurs summary:focus-visible { outline: 2px solid var(--accent); }
+#view .indicateurs summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

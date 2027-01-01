@@ -4,6 +4,19 @@ Les règles de mise en page et de composant, apprises écran par écran.
 
 ## Interface
 
+- **Une section n'est pas une boîte.** Ni aplat, ni filet, ni ombre : la page et
+  ses sections partagent le même fond, `--page` (blanc en clair, noir pur en
+  sombre ; `--surface-1` est le fond de ce qui flotte), et c'est le
+  blanc, puis le titre, qui séparent une section de sa voisine. Les cadres
+  masquaient sept retraits différents sur une même page, de 30 à 55 px ; sans
+  eux, **toutes les sections tombent sur le même bord de lecture**. C'est `.view`
+  qui porte la marge latérale, 30 px au bureau et 20 px au téléphone, et
+  `--marge-carte` n'a pas de composante horizontale. Deux sections côte à côte
+  sont séparées par `--ecart-colonnes`, jamais par un filet. Ce qui flotte garde
+  son cadre : fenêtres, menus, infobulles, barre du bas, champs, boutons, et les
+  bandeaux qui signalent (alerte, en-tête gris d'un groupe de comptes). La classe
+  s'appelle toujours `.card` ; dans les règles qui suivent, « carte » veut dire
+  section.
 - Aucun tableau de plus de trois colonnes sous 768 px : liste cliquable
   (`ligneListe()`, `.liste-mobile`, `.large-seulement`). La règle vise les
   tableaux **qui portent une action** — un bouton hors cadre est inatteignable.
@@ -57,9 +70,9 @@ Les règles de mise en page et de composant, apprises écran par écran.
   du contenu de la carte, ses colonnes sont plafonnées (`14em`) et
   `justify-content: end` les pousse à droite. Un test mesure que la rangée fait la
   largeur du contenu de sa carte **et** que ses boutons restent à droite.
-- **Une rangée de boutons vit dans une carte, jamais entre deux.** Une rangée
-  posée hors des cartes flotte au milieu d'une page où tout est encadré : un filet
-  dans le vide et des boutons sans cadre.
+- **Une rangée de boutons vit dans une section, jamais entre deux.** Posée entre
+  deux sections, elle n'appartient à aucun titre : on ne sait plus ce qu'elle
+  valide.
 - **La validation ferme la carte des champs ; elle ne rejoint pas les autres
   actes.** Trois places essayées en un jour, et c'est la troisième qui tient. La
   rangée « Annuler / Enregistrer » appartient au formulaire qu'elle valide, donc au
@@ -77,8 +90,9 @@ Les règles de mise en page et de composant, apprises écran par écran.
   colonnes laissent 152 px : « Clôturer et supprimer » s'y plie en deux lignes, sa
   rangée prend 17 px de plus que sa voisine, et les hauteurs ne s'accordent plus.
   Empilés, les boutons sont identiques et la cible est plus large sous le pouce.
-- **Une rangée dans une carte ne pose aucun remplissage latéral** : la carte le
-  donne déjà, et en poser un la décalerait de ses propres voisins.
+- **Ni une section ni une rangée ne posent de remplissage latéral** : `.view` le
+  donne à toute la page, et en poser un décalerait le bloc du bord de lecture que
+  ses voisins partagent.
 - **Un menu déroulant a la largeur de ce qu'il montre, et jamais plus que sa
   carte.** Deux fautes opposées vivaient sur la page Préférences. « Français »
   s'affichait dans une boîte de 442 px, parce que la règle des grilles était

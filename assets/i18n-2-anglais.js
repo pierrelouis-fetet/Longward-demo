@@ -295,6 +295,14 @@ Object.assign(I18N.en, {
     "Sans intitulé": "Untitled",
     "et {n} autres": "and {n} more",
     "Aucune poche n’a bougé entre ces deux relevés.": "No pocket moved between these two statements.",
+    "Voir la variation compte par compte": "See the change account by account",
+    "absent": "not listed",
+    "Non rattaché à un compte": "Not tied to an account",
+    "Aucun compte n’a bougé entre ces deux relevés.": "No account balance changed between these two statements.",
+    "Ce sont des écarts de valeur, pas des gains : un versement, un virement entre deux comptes ou les cours font bouger un compte de la même façon.":
+      "These are changes in value, not gains: a contribution, a transfer between two accounts or market prices move an account the same way.",
+    "Un compte absent d’un relevé y compte pour zéro : son écart est ce qu’il apporte à la variation, et on ne connaît pas son évolution réelle.":
+      "An account not listed in a statement counts as zero in it: its figure is what it contributes to the change, and the actual change in its balance is unknown.",
     "Inchangé": "Unchanged",
     "Ton journal porte sur cette période": "Your log records for this period",
     "Ces montants sont déjà compris dans les écarts ci-dessus.": "These amounts are already included in the changes above.",

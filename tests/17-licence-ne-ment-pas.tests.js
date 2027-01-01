@@ -1487,7 +1487,10 @@ suite('La démonstration ne porte aucune enveloppe française', () => {
        porte environ 60 000 EUR d'actifs de marche : 600 EUR par mois font
        12 % l'an, deja genereux, et c'est la borne. */
     Store.state = structuredClone(SEED); Store.migrate(); refreshAccounts();
-    const theorique = savingsReconciliation().theoretical;
+    /* Dans l'annee de la graine : au-dela, ses depenses sont d'une autre
+       annee et le budget retombe sur l'objectif. */
+    let theorique = 0;
+    auJour('2026-12-15', () => { theorique = savingsReconciliation().theoretical; });
     vrai(theorique > 0, 'le budget de la démonstration dégage une épargne');
     const tous = monthlyPace().points;
     for (const [nom, n] of [['un an', 12], ['trois ans', 36], ['tout', tous.length]]) {

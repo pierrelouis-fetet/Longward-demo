@@ -409,8 +409,9 @@ suite('Données se lit comme un centre de données', () => {
       'les couleurs d’état sont celles de la maison');
     vrai(/\.frise-ligne \{ display: grid; grid-template-columns: 62px minmax\(0, 1fr\) auto;/.test(css), 'la frise en trois colonnes');
     vrai(/\.fichier-cache \{ position: absolute; width: 1px; height: 1px; opacity: 0;/.test(css), 'le champ fichier se cache sans disparaître');
-    vrai(/\.zone-danger \{ box-shadow: var\(--shadow\), inset 0 0 0 1px color-mix\(in oklab, var\(--critical\) 28%/.test(css),
-      'la zone de danger se distingue d’un filet rouge léger, pas d’un aplat');
+    vrai(/class="btn ghost danger" data-action="start-blank"/.test(lireSource('assets/app.js'))
+      && /\.btn\.ghost\.danger \{[^}]*[ ;]color: var\(--critical\)/.test(css),
+      'la zone de danger se distingue par son bouton rouge, sans cadre ni aplat');
     vrai(/@keyframes tourne/.test(css) && /prefers-reduced-motion: reduce\) \{ \.btn\.en-cours \{ animation: none; \}/.test(css),
       'l’icône tourne pendant l’envoi, sauf mouvement réduit');
   });
@@ -969,10 +970,11 @@ suite('Audit pré-bêta : les dix premières minutes', () => {
   test('3. une pente demande deux relevés : rythme et variation annuelle se taisent avant', () => {
     const s = app();
     eq((s.match(/relevesRenseignes\(\) >= 2/g) || []).length, 2, 'les plages et le graphique du rythme attendent le second relevé');
-    vrai(/\$\{lignes\.some\(x => x\.mois > 0\) \? \(\(\) => \{/.test(s), 'la variation annuelle attend un relevé qui ait un précédent');
     vierge(); eq(relevesRenseignes(), 0, 'aucun relevé sur un état vierge');
     Store.state.monthly[0].v = { courant: 1500 };
     eq(relevesRenseignes(), 1, 'un mois avec un montant compte pour un');
+    eq(variationAnnuelle(String(Store.state.monthly[0].date).slice(0, 4)), null,
+      'la variation annuelle attend un relevé qui ait un précédent');
   });
 
   test('4. des charges inconnues ne valent pas zéro : la capacité et le partage attendent', () => {

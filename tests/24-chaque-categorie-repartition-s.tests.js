@@ -386,9 +386,9 @@ suite('« Enregistrer » date le montant de son formulaire, et lui seul', () => 
        l'instantane, et "Enregistrer" la laisse. */
     const inst2 = instantaneFiche('compte:c_immo');
     c.lignes[0].estimeLe = '2026-03-01';
-    eq(confirmerBien(c, inst2, '2026-09-26'), 1, 'seul le capital se redate');
+    eq(confirmerBien(c, inst2, todayISO()), 1, 'seul le capital se redate');
     eq(c.lignes[0].estimeLe, '2026-03-01', 'la date posée à la main reste');
-    eq(etabById('e_bien').dettes[0].verifieLe, '2026-09-26', 'le capital, lui, passe au jour');
+    eq(etabById('e_bien').dettes[0].verifieLe, todayISO(), 'le capital, lui, passe au jour');
     vrai(!valeursARevoir().some(x => x.genre === 'credit' && x.nom === 'Prêt immobilier'),
       'et il sort de « À mettre à jour »');
   });

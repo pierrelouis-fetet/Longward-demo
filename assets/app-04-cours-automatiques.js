@@ -1189,13 +1189,15 @@ function viewHistory() {
           (lignes.length > 1 ? trad('{n} relevés en {a}') : trad('{n} relevé en {a}'))
             .replace('{n}', lignes.length).replace('{a}', esc(String(annee)))}</span>` : ''}
       </div>
-      ${lignes.some(x => x.mois > 0) ? (() => {
-          const variation = lignes.reduce((s, x) => s + x.dlt, 0);
-          return `<div class="tete-variation">
-        <span>${trad('Variation {a}').replace('{a}', esc(String(annee)))}</span>
-        <b class="${cls(variation)}">${fmtSigned(variation)}</b>
-      </div>`;
-      })() : ''}
+      ${(() => {
+          const variation = variationAnnuelle(annee);
+          return variation ? `<button type="button" class="tete-variation" data-action="apercu"
+              data-apercu="variationAnnee" data-arg="${esc(String(annee))}"
+              title="${esc(trad('Voir la variation compte par compte'))}">
+        <span>${trad('Variation {a}').replace('{a}', esc(String(annee)))}<span class="lien-chev" aria-hidden="true">›</span></span>
+        <b class="${cls(variation.totalChange)}">${fmtSigned(variation.totalChange)}</b>
+      </button>` : '';
+      })()}
       <div class="row">
         ${annees.length > 1 ? yearControl('history-year', annees, annee) : ''}
         ${vide ? '' : `<button class="btn sm" data-action="ajouter-releve">${trad('Enregistrer un relevé')}</button>`}

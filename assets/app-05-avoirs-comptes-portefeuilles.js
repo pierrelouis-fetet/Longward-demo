@@ -607,7 +607,7 @@ function viewAccounts() {
 
   ${sansCompte || filtre ? '' : carteValeursARevoir()}
 
-  ${sansCompte && !filtre ? '' : `<div class="card" style="padding:12px 16px">
+  ${sansCompte && !filtre ? '' : `<div class="card" style="padding:12px 0">
     <div class="row" style="gap:10px">
       <input id="chercheCompte" type="search" placeholder="${trad('Rechercher…')}" value="${esc(compteRecherche)}"
              style="max-width:12em; text-align:left" aria-label="${trad('Rechercher un compte ou un placement')}">

@@ -17,7 +17,7 @@ const Charts = (() => {
       muted:    cssv('--muted'),
       text:     cssv('--text-primary'),
       text2:    cssv('--text-secondary'),
-      surface:  cssv('--surface-1'),
+      surface:  cssv('--page'),
     };
   }
 
@@ -320,7 +320,7 @@ const Charts = (() => {
 
   const libelleDeReference = (x, y, texte) =>
     `<text x="${x}" y="${y}" text-anchor="start" class="tick tick-strong"
-           paint-order="stroke" stroke="${cssv('--surface-1')}" stroke-width="4"
+           paint-order="stroke" stroke="${cssv('--page')}" stroke-width="4"
            stroke-linejoin="round">${texte}</text>`;
 
   const largeursTick = (el, textes, W, H) => {
@@ -385,13 +385,38 @@ const Charts = (() => {
       const x = i => m.l + (points.length === 1 ? iw / 2 : i * iw / (points.length - 1));
       const y = v => m.t + ih - ((v - bas) / etendue) * ih;
       const HAUTEUR_TRAIT = 2.5;
+      const ECART_CONTOUR = 12;
 
+      /* Le total porte seul le contour exterieur. Un separateur se trace la
+         ou il s'en ecarte aux deux bouts d'un intervalle. Quand la bande du
+         dessus commence ou prend fin, il se prolonge d'un intervalle pour
+         partir du total ou y revenir : un trait qui ne commencerait qu'au
+         point suivant flotterait dans le dessin, et la nouvelle bande
+         n'aurait pas de bord bas sur son premier intervalle. Une bande qui ne
+         tient que sur un intervalle n'en recoit pas : ce trait seul, colle au
+         total, en doublerait le contour. Le prolongement ne se fait pas non
+         plus vers un point passe de l'autre cote du total, meme de moins que
+         le seuil : le trait traverserait le contour.
+
+         Un separateur qui reste strictement a moins de `ECART_CONTOUR` pixels
+         du total sur toute la periode ne se trace pas du tout : deux traits
+         clairs a quelques pixels l'un de l'autre se lisent comme un contour
+         dedouble, pas comme une bande mince posee en haut de la pile. Ce
+         seuil-la se mesure sur la periode entiere, pas point par point : il
+         decide si le separateur existe. Quand il existe, les regles locales
+         qui precedent l'interrompent toujours la ou il se confond avec le
+         total. Les surfaces restent entieres dans tous les cas. */
       function tracerSeparateur(haut, bord) {
+        const ecarts = haut.map((h, i) => bord[i] - h);
+        if (Math.max(...ecarts.map(Math.abs)) < ECART_CONTOUR) return '';
+        const cote = ecarts.map(e => (e >= HAUTEUR_TRAIT ? 1 : e <= -HAUTEUR_TRAIT ? -1 : 0));
+        const plein = i => i >= 1 && i < cote.length && cote[i] !== 0 && cote[i - 1] === cote[i];
+        const joint = (i, sens) => cote[i] === 0 && ecarts[i] * sens >= 0;
         let trait = '', enCours = false;
         for (let i = 1; i < haut.length; i++) {
-          const avant = bord[i - 1] - haut[i - 1], apres = bord[i] - haut[i];
-          const separe = (avant >= HAUTEUR_TRAIT && apres >= HAUTEUR_TRAIT)
-            || (avant <= -HAUTEUR_TRAIT && apres <= -HAUTEUR_TRAIT);
+          const separe = plein(i)
+            || (plein(i + 1) && joint(i - 1, cote[i]))
+            || (plein(i - 1) && joint(i, cote[i - 1]));
           if (separe) {
             if (!enCours) trait += `M${x(i - 1)},${haut[i - 1]}`;
             trait += `L${x(i)},${haut[i]}`;
@@ -1478,7 +1503,7 @@ const Charts = (() => {
         <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
         ${arrivee ? `<circle class="spark-halo" cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>` : ''}
         <circle cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>
-        <circle class="spark-curseur" r="4" fill="${col}" stroke="${cssv('--surface-1') || '#fff'}"
+        <circle class="spark-curseur" r="4" fill="${col}" stroke="${cssv('--page') || '#fff'}"
                 stroke-width="2" style="display:none"/>
       </svg>`;
 

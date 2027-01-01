@@ -59,7 +59,6 @@ tr.mois-attendu > td.sticky-col { box-shadow: inset 3px 0 0 var(--warning); }
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .note-relance .btn { margin-left: auto; flex: none; }
 
-.card.plan { border-color: color-mix(in oklab, var(--accent) 30%, var(--border)); }
 .plan-phrase {
   margin: 0 0 14px; font-size: var(--font-base); line-height: 1.65;
   color: var(--text-primary);
@@ -260,7 +259,7 @@ tr.ligne-ouvre .mois-lien { pointer-events: none; }
 .mlist-groupe > .mlist:last-child { border-bottom: none; }
 .revoir .revoir-surplus { display: none; }
 .revoir.ouvert .revoir-surplus { display: flex; }
-.cpt-sans-rien { margin: 10px 4px 0; }
+.cpt-sans-rien { margin: 10px 0 0; }
 /* UNE SEULE ALLURE POUR LES RENVOIS : l'encre secondaire et un chevron, quelle
    que soit la carte. L'accent, repete au coin de chaque carte, ne designerait
    plus rien. Le soulignement est le signe du survol ; le chevron est un element
@@ -477,7 +476,7 @@ table { width: 100%; border-collapse: collapse; font-size: var(--font-md); }
 th {
   text-align: right; font-weight: 500; font-size: var(--font-sm);
   color: var(--muted); padding: 0 10px 9px; white-space: nowrap; border-bottom: 1px solid var(--border);
-  position: sticky; top: 0; background: var(--surface-1); z-index: 1;
+  position: sticky; top: 0; background: var(--fond-local); z-index: 1;
 }
 th:first-child, td:first-child { text-align: left; }
 td { padding: 9px 10px; border-bottom: 1px solid var(--grid); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -606,8 +605,8 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .btn.icon.xs { padding: 2px 5px; font-size: var(--font-sm); vertical-align: middle; }
 @media (hover: hover) { .btn.icon.xs:hover:not(:disabled) { color: var(--accent); } }
 
-.sticky-col { position: sticky; left: 0; background: var(--surface-1); z-index: 2; }
-@media (hover: hover) { tbody tr:hover .sticky-col { background: color-mix(in oklab, var(--surface-2) 92%, var(--surface-1)); } }
+.sticky-col { position: sticky; left: 0; background: var(--fond-local); z-index: 2; }
+@media (hover: hover) { tbody tr:hover .sticky-col { background: color-mix(in oklab, var(--surface-2) 92%, var(--fond-local)); } }
 
 .chart { position: relative; width: 100%; }
 /* `overflow: visible` laisse les etiquettes d'axe deborder du viewBox, ce
@@ -768,6 +767,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
      qui depasse. */
   min-width: 0;
   display: flex; flex-direction: column;
+  --fond-local: var(--surface-1);
   background: var(--surface-1); border: 1px solid var(--border-strong);
   border-radius: var(--radius); box-shadow: var(--ombre-fenetre);
   animation: modal-entree var(--duree-fenetre) cubic-bezier(.22, .68, .28, 1);
@@ -845,15 +845,15 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 
 .card-link {
   font: inherit; text-align: left; color: inherit; cursor: pointer; position: relative;
-  transition: transform .12s, border-color .12s;
+  transition: transform .12s;
 }
-@media (hover: hover) { .card-link:hover { transform: translateY(-1px); border-color: var(--border-strong); } }
+@media (hover: hover) { .card-link:hover { transform: translateY(-1px); } }
 .card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.card-link .t-go { top: 15px; right: 16px; }
+.card-link .t-go { top: 15px; right: 2px; }
 
 .card-cliquable { position: relative; }
 .card-couvre {
-  position: absolute; inset: 0; width: 100%; padding: 0;
+  position: absolute; inset: 0 -10px; width: calc(100% + 20px); padding: 0;
   background: none; border: none; border-radius: var(--radius); cursor: pointer;
 }
 @media (hover: hover) { .card-couvre:hover { background: color-mix(in oklab, var(--surface-2) 50%, transparent); } }
@@ -867,7 +867,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 
    Il doit se distinguer des deux autres, qui ne sont que des lectures, sans
    pour autant se deguiser en bouton -- trois blocs alignes dont un seul serait
-   encadre casserait la ligne. Un pointille sous le montant suffit : c'est le
+   encadre casserait la ligne. L'accent et un chevron suffisent : c'est le
    signe qu'on peut le toucher, et il ne prend pas de place.
 
    Il herite de `.hero-delta` pour sa mise en page, et remet a zero ce qu'un
@@ -881,14 +881,12 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .hero-delta-reglable > span { color: var(--accent); }
 .hero-delta-reglable > b {
   color: var(--accent);
-  border-bottom: 1px dashed color-mix(in oklab, var(--accent) 55%, transparent);
-  text-align: center;
-  display: inline-flex; align-items: baseline; gap: 3px; justify-content: center;
+  display: inline-flex; align-items: baseline; gap: 3px;
 }
 .hero-delta-reglable .hero-delta-chev {
   font-size: 12px; font-weight: 600; line-height: 1;
 }
-@media (hover: hover) { .hero-delta-reglable:hover > b { border-bottom-color: var(--accent); } }
+@media (hover: hover) { .hero-delta-reglable:hover > b { text-decoration: underline; text-underline-offset: 3px; } }
 .hero-delta-reglable:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs);
 }
@@ -937,7 +935,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 
 .lien-etab { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; }
 
-.cpt-resume { margin: 8px 0 12px; padding: 0 4px; }
+.cpt-resume { margin: 8px 0 12px; padding: 0; }
 .cpt-net { font-size: clamp(26px, 4vw, 34px); font-weight: 700; letter-spacing: -.03em; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
 .cpt-entete .date-valeur { margin: 4px 0 0; }
 .cpt-entete > .cpt-retrait { flex-basis: 100%; margin: 0; }
@@ -956,7 +954,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   .cpt-groupes:has(> .cpt-groupe:only-child) { columns: auto; }
   .cpt-groupes > .cpt-groupe { break-inside: avoid; margin-bottom: 14px; }
 }
-.cpt-groupe { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); overflow: clip; }
+.cpt-groupe { border-radius: var(--radius); overflow: clip; }
 
 .cpt-gtitre {
   display: flex; align-items: center; gap: 10px;
@@ -1010,7 +1008,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .cpt-ligne {
   position: relative; z-index: 1;
   display: flex; align-items: center; gap: 12px; width: 100%;
-  background: var(--surface-1); border: none; border-bottom: 1px solid var(--border);
+  background: var(--fond-local); border: none; border-bottom: 1px solid var(--border);
   padding: 12px 16px; font: inherit; color: var(--text-primary); text-align: left; cursor: pointer;
 }
 .cpt-swipe:last-child .cpt-ligne { border-bottom: none; }
@@ -1168,7 +1166,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   content: ''; position: absolute; left: 0; right: 0; top: 50%;
   height: 44px; transform: translateY(-50%);
 }
-.journal-vide { margin: 16px 2px; }
+.journal-vide { margin: 16px 0; }
 .ptf-jour .jour-lignes { margin-top: 6px; }
 
 @media (min-width: 1000px) {
@@ -1469,7 +1467,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .journal-mois-chiffres b { font-weight: 650; }
 .periode-ventes {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 8px 12px; margin: 24px 4px 10px;
+  gap: 8px 12px; margin: 24px 0 10px;
 }
 .periode-ventes-titre {
   font-size: var(--font-md); font-weight: 600; color: var(--muted);
