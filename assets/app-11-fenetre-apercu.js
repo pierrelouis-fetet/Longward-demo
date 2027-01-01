@@ -1948,4 +1948,4 @@ partieChargee('assets/app-11-fenetre-apercu.js');
   document.addEventListener('visibilitychange', () => { if (!document.hidden) rafraichirSiUtile(); });
 
   setInterval(() => majEtatCours(), 60 * 1000);
-})();
+})().finally(signalerDemarrageFini);

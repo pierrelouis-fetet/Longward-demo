@@ -68,6 +68,17 @@ tr.mois-attendu > td.sticky-col { box-shadow: inset 3px 0 0 var(--warning); }
   margin: 0 0 6px; font-size: var(--font-sm); font-weight: 500; color: var(--muted);
 }
 .plan-cols ul { margin: 0; padding-left: 16px; line-height: 1.85; font-size: var(--font-md); }
+.card-head .plan-ok { color: var(--good-text); }
+.card.plan.plan-seul > .card-head { margin-bottom: 0; }
+.versement-champ { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.versement-champ label { margin: 0; }
+.versement-champ input { width: 9em; flex: none; }
+.versement-liste { list-style: none; margin: 10px 0 0; padding: 0; font-size: var(--font-md); }
+.versement-liste li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid var(--grid);
+}
+.versement-liste li:last-child { border-bottom: none; padding-bottom: 2px; }
 
 .perimetre {
   margin: 0 0 12px; font-size: var(--font-sm); line-height: 1.6;
@@ -97,13 +108,6 @@ dt .sub .mois-lien { font: inherit; color: inherit; }
 .reeq-nom { font-weight: 600; min-width: 0; }
 .reeq-val { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reeq-droite { flex: none; display: inline-flex; align-items: center; gap: 4px; }
-.reeq-droite .btn.icon.xs { padding: 2px 5px; font-size: var(--font-sm); }
-.reeq-droite .btn.icon[data-action="retirer-classe-cible"] {
-  color: var(--muted); justify-content: flex-end; padding-right: 0;
-}
-@media (hover: hover) { .reeq-droite .btn.icon[data-action="retirer-classe-cible"]:hover:not(:disabled) {
-  color: var(--text-primary); background: none;
-} }
 
 .reeq-jauge {
   position: relative; height: 8px; margin: 8px 0;
@@ -182,14 +186,13 @@ dt .sub .mois-lien { font: inherit; color: inherit; }
 .reeq-ecart.a-faire b, .montant-plan { color: var(--text-primary); font-weight: 650; }
 
 .reeq-ecart.a-faire b.renfort, .montant-plan.renfort { color: var(--good-text); }
-.reeq-pied { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 
 /* La cible se choisit dans une liste, et non au clavier : `width: auto` laisse
    le selecteur prendre la largeur de son plus long libelle, "100", et non une
    largeur taillee pour un champ de saisie. */
 .cible-champ {
-  width: auto; padding: 3px 6px; font-size: var(--font-sm);
-  border: 1px solid var(--border-strong); background: var(--surface-1);
+  width: auto; padding: 3px 6px; font-size: var(--font-sm); font-weight: 600;
+  border: 1px solid transparent; background-color: transparent;
   text-align: right; font-variant-numeric: tabular-nums;
 }
 .cible-champ:focus { border-color: var(--accent); }
@@ -954,14 +957,13 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   .cpt-groupes:has(> .cpt-groupe:only-child) { columns: auto; }
   .cpt-groupes > .cpt-groupe { break-inside: avoid; margin-bottom: 14px; }
 }
-.cpt-groupe { border-radius: var(--radius); overflow: clip; }
+.cpt-groupe { overflow: clip; }
 
 .cpt-gtitre {
   display: flex; align-items: center; gap: 10px;
-  background: var(--surface-2);
-  padding: 0 12px 0 0;
+  background: var(--fond-local);
   position: sticky; top: var(--h-entete); z-index: 5;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--grid);
 }
 .cpt-pastille {
   flex: none; width: 9px; height: 9px; border-radius: 3px;
@@ -970,8 +972,10 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .cpt-gplier {
   display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;
   background: none; border: none; cursor: pointer;
-  padding: 13px 0 13px 14px; font: inherit; color: var(--text-primary); text-align: left;
+  padding: 13px 0; font: inherit; color: var(--text-primary); text-align: left;
 }
+.cpt-gplier:focus-visible, .cpt-ligne:focus-visible,
+.cpt-corps > .plc-lien:focus-visible { outline-offset: -2px; }
 /*    Le pli anime : une grille dont la rangee passe de 0fr a 1fr. C'est la seule
    facon d'animer une hauteur inconnue sans la mesurer -- `height: auto` ne se
    transitionne pas. La visibilite part APRES le mouvement (delai en fermant,
@@ -1008,11 +1012,11 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .cpt-ligne {
   position: relative; z-index: 1;
   display: flex; align-items: center; gap: 12px; width: 100%;
-  background: var(--fond-local); border: none; border-bottom: 1px solid var(--border);
-  padding: 12px 16px; font: inherit; color: var(--text-primary); text-align: left; cursor: pointer;
+  background: var(--fond-local); border: none; border-bottom: 1px solid var(--grid);
+  padding: 12px 0; font: inherit; color: var(--text-primary); text-align: left; cursor: pointer;
 }
 .cpt-swipe:last-child .cpt-ligne { border-bottom: none; }
-@media (hover: hover) { .cpt-ligne:hover { background: var(--surface-2); } }
+.cpt-ligne:active { background: var(--surface-2); }
 /* `break-word`, jamais `anywhere` : cette derniere autorise la colonne a se
    reduire a une lettre, et le nom s'imprime a la verticale des que la ligne
    porte aussi un champ de saisie. Le plancher garantit un mot lisible. */
@@ -1028,6 +1032,8 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 }
 .plc-ligne:last-child { border-bottom: none; }
 .card > .plc-ligne { padding-left: 0; padding-right: 0; }
+.cpt-corps > .plc-ligne { padding-left: 0; padding-right: 0; border-bottom-color: var(--grid); }
+.cpt-corps > .plc-ligne:not(.plc-lien) { padding-right: 18px; }
 
 .plc-placement {
   display: grid; grid-template-columns: minmax(0, 1fr) 12em 8em 0.9em;
@@ -1063,8 +1069,11 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
   text-align: left; cursor: pointer;
 }
 .plc-lien:last-child { border-bottom: none; }
-@media (hover: hover) { .plc-lien:hover { background: color-mix(in oklab, var(--surface-2) 60%, transparent); } }
-.plc-lien:active { background: var(--surface-2); }
+@media (hover: hover) {
+  .plc-lien:hover { background: color-mix(in oklab, var(--surface-2) 60%, transparent); }
+  .cpt-corps > .plc-lien:hover { background: none; }
+}
+.plc-lien:active, .cpt-corps > .plc-lien:active { background: var(--surface-2); }
 .plc-lien .cpt-chev { justify-self: end; }
 .plc-entete {
   font-size: var(--font-sm);
@@ -1129,9 +1138,12 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .repart-inerte { cursor: default; }
 
 .ptf-lab { margin: 2px 0 0; font-size: var(--font-sm); color: var(--text-secondary); }
+/* L'ecriture du grand montant de l'apercu, `.hero-value` : meme graisse, meme
+   approche, meme interligne. Seule la taille reste propre a cette page, dont
+   le montant porte ses centimes. */
 .ptf-total {
-  margin: 1px 0 0; font-size: var(--font-2xl); font-weight: 700;
-  letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+  margin: 1px 0 0; font-size: var(--font-2xl); font-weight: 500; line-height: 1;
+  letter-spacing: -.038em; word-spacing: .07em; font-variant-numeric: tabular-nums;
 }
 .ptf-compo {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;

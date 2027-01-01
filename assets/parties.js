@@ -70,6 +70,9 @@ function signalerErreur(e) {
 function signalerRendu() {
   if (CONTROLE && !ECHEC_DE_CHARGEMENT) document.title = '✓ rendu ' + (document.body.dataset.vue || '?');
 }
+function signalerDemarrageFini() {
+  if (CONTROLE) document.documentElement.dataset.demarrage = 'fini';
+}
 
 function apresDeuxTrames(fn) {
   if (document.visibilityState === 'hidden') { setTimeout(fn, 0); return; }

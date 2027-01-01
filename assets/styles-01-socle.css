@@ -208,10 +208,6 @@
    web. Inter reste en repli pour les systemes sans police d'interface.*/
   --font: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI",
           Roboto, "Inter", ui-sans-serif, sans-serif;
-  /* Les titres et `.hero-value`, rien d'autre. Le repli est la pile du systeme, la meme
-     que le texte courant : pendant le chargement, et sur un navigateur qui
-     refuse la police, un titre reste un titre -- il ne clignote pas d'une
-     serif a une autre. */
   --font-titre: 'Manrope', var(--font);
   --font-nb: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
@@ -922,14 +918,17 @@ body.discret .acct-val {
    deux, ou aucun : une marque qui change de police d'un ecran a l'autre n'en
    est plus une.
 
-   Et le grand montant d'une page, `.hero-value` : il se lit seul, comme un
-   titre. Il change de chiffres en defilant, donc ils doivent avoir la meme
-   largeur ; Manrope porte `tnum`, et les dix chiffres mesurent pareil. Tous
-   les autres montants gardent la police du systeme : ils vivent en colonnes. */
+   Et le grand montant d'une page, `.hero-value` sur l'apercu et `.ptf-total`
+   sur Marches : il se lit seul, comme un titre, et le meme chiffre ne change
+   pas d'ecriture d'une page a l'autre. Il change de chiffres en defilant, donc
+   ils doivent avoir la meme largeur ; Manrope porte `tnum`, et les dix
+   chiffres mesurent pareil. Tous les autres montants gardent la police du
+   systeme : ils vivent en colonnes. */
 h1, h2, h3,
 .lancement-marque span,
 .brand-text strong,
-.hero-value {
+.hero-value,
+.ptf-total {
   font-family: var(--font-titre);
 }
 

@@ -750,12 +750,28 @@ function monteAides() {
 
   const panneau = document.createElement('div');
   panneau.className = 'aide-panneau';
+  panneau.setAttribute('role', 'tooltip');
   panneau.hidden = true;
   document.body.appendChild(panneau);
 
+  const annonce = document.createElement('div');
+  annonce.className = 'hors-ecran';
+  annonce.setAttribute('aria-live', 'polite');
+  document.body.appendChild(annonce);
+
   const montrer = btn => {
+    clearTimeout(attente);
     panneau.textContent = btn.dataset.aide;
+    annonce.textContent = btn.dataset.aide;
+    panneau.classList.remove('defile');
+    panneau.style.maxHeight = '';
     panneau.hidden = false;                 // mesurable seulement une fois visible
+    const place16 = window.innerHeight - 16;
+    if (panneau.offsetHeight > place16) {
+      panneau.classList.add('defile');
+      panneau.style.maxHeight = `${place16}px`;
+    }
+    panneau.scrollTop = 0;
     const r = btn.getBoundingClientRect();
     const largeur = panneau.offsetWidth;
     const place = window.innerWidth - r.right;
@@ -774,7 +790,9 @@ function monteAides() {
     panneau.style.top = `${Math.max(8,
       Math.min(r.top - 4, window.innerHeight - panneau.offsetHeight - 8))}px`;
   };
-  const cacher = () => { panneau.hidden = true; };
+  /* La fermeture differee d'une aide qui defile ; voir `quitter`. */
+  let attente = 0;
+  const cacher = () => { clearTimeout(attente); panneau.hidden = true; annonce.textContent = ''; };
 
   /* Tout porteur de `data-aide` declenche le panneau, pas seulement le "?".
 
@@ -788,21 +806,47 @@ function monteAides() {
      remontent jusqu'au document, et un ecouteur delegue ne voit que ce qui
      remonte jusqu'a lui. */
   document.addEventListener('mouseover', e => { const b = vise(e); if (b) montrer(b); });
-  document.addEventListener('mouseout',  e => { if (vise(e)) cacher(); });
+  document.addEventListener('mouseout',  e => { if (vise(e)) quitter(); });
   document.addEventListener('focusin',   e => { const b = vise(e); if (b) montrer(b); });
   document.addEventListener('focusout',  e => { if (vise(e)) cacher(); });
   document.addEventListener('click', e => {
     const b = vise(e);
     if (b) { e.preventDefault(); montrer(b); }
   });
+
+  function quitter() {
+    clearTimeout(attente);
+    if (panneau.classList.contains('defile')) attente = setTimeout(cacher, 300);
+    else cacher();
+  }
+  panneau.addEventListener('mouseenter', () => clearTimeout(attente));
+  panneau.addEventListener('mouseleave', quitter);
+  panneau.addEventListener('mousedown', e => e.preventDefault());
+
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || panneau.hidden) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    cacher();
+  }, true);
+
   document.addEventListener('keydown', e => {
     const b = vise(e);
-    if (!b || (e.key !== 'Enter' && e.key !== ' ')) return;
+    if (!b) return;
+    if (!panneau.hidden && panneau.classList.contains('defile')
+        && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      panneau.scrollTop += e.key === 'ArrowDown' ? 48 : -48;
+      return;
+    }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
     montrer(b);
   });
 
-  document.addEventListener('pointerdown', e => { if (!vise(e)) cacher(); }, true);
+  document.addEventListener('pointerdown', e => {
+    if (!vise(e) && !panneau.contains(e.target)) cacher();
+  }, true);
 }
 
 function yearControl(action, annees, courante) {
@@ -1067,9 +1111,15 @@ function askOptions({ titre, sous = '', options, valeur, grille = false }) {
     montrerModal(m);
     const courant = $('#modalBody .choix-ligne.on') || $('#modalBody .choix-ligne');
     if (courant) { courant.scrollIntoView({ block: 'nearest' }); focusChamp(courant); }
-    const fermer = v => { masquerModal(m); $('#modalClose').onclick = null; $('#modalBody').onclick = null; resolve(v); };
-    $('#chxCancel').onclick = () => fermer(null);
-    $('#modalClose').onclick = () => fermer(null);
+    const fermer = v => {
+      masquerModal(m); $('#modalClose').onclick = null; $('#modalBody').onclick = null;
+      if (annulerFenetre === annuler) annulerFenetre = null;
+      resolve(v);
+    };
+    const annuler = () => fermer(null);
+    annulerFenetre = annuler;
+    $('#chxCancel').onclick = annuler;
+    $('#modalClose').onclick = annuler;
     $('#modalBody').onclick = e => { const b = e.target.closest('.choix-ligne'); if (b) { retourHaptique(); fermer(b.dataset.v); } };
   });
 }

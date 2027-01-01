@@ -1192,7 +1192,11 @@ suite('Pièges de source', () => {
        sur la phrase qui explique pourquoi la fonction ne s'en sert pas. Un
        test qui lit la prose d'a cote est un test qui lit autre chose que ce
        qu'il croit lire. */
-    const fn = source.slice(debut, debut + 4200).replace(/\/\*[\s\S]*?\*\//g, '');
+    /* La fonction entiere, jusqu'a son accolade de fin en debut de ligne : une
+       largeur fixe cesserait de tout lire le jour ou elle s'allonge. */
+    const fin = source.indexOf('\n}\n', debut);
+    vrai(fin > debut, 'la fin de monteAides doit être trouvable');
+    const fn = source.slice(debut, fin).replace(/\/\*[\s\S]*?\*\//g, '');
 
     vrai(!/for \(const btn of \$\$\(\'\[data-aide\]\'\)\)/.test(fn),
       'plus de câblage élément par élément : il ne voit pas ce qui naît après lui');
@@ -1201,8 +1205,9 @@ suite('Pièges de source', () => {
         `${ev} doit être délégué au document, sinon les fenêtres restent muettes`);
     }
     /* `mouseover` et `focusin`, pas `mouseenter` ni `focus` : seuls les premiers
-       remontent jusqu'au document. C'est le piege exact de cette delegation. */
-    vrai(!/addEventListener\('(mouseenter|focus)'/.test(fn),
+       remontent jusqu'au document. C'est le piege exact de cette delegation.
+       Le panneau, lui, ecoute `mouseenter` sur lui-meme : rien a deleguer. */
+    vrai(!/document\.addEventListener\('(mouseenter|focus)'/.test(fn),
       'mouseenter et focus ne remontent pas : un écouteur délégué ne les verrait jamais');
     vrai(/monteAides\.monte/.test(fn),
       'le montage se fait une fois, pas à chaque rendu : render() appelle monteAides '

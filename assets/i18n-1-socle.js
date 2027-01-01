@@ -1085,7 +1085,6 @@ const I18N = {
 
     "Saisir les dépenses de": "Enter the expenses for",
     "Séparer {c} en core et satellite": "Split {c} into core and satellite",
-    "Sortir {c} du rééquilibrage": "Take {c} out of rebalancing",
     "Classes d’actif": "Asset classes",
     "Trésorerie": "Cash",
     "La sortir de la saisie du mois, sans toucher aux montants passés": "Take it out of the monthly entry, leaving past amounts untouched",

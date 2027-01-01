@@ -58,6 +58,9 @@
   pointer-events: none;
 }
 .aide-panneau[hidden] { display: none; }
+.aide-panneau.defile {
+  overflow-y: auto; overscroll-behavior: contain; pointer-events: auto;
+}
 
 /* La jauge du tirer-pour-rafraichir, sur Marches.
 
@@ -1903,7 +1906,7 @@ body[data-vue="overview"] #view > .hero .hero-haut:not(:has(.hero-graphique)) {
   .card.ptf > .ptf-lab { margin-top: 0; font-size: var(--font-md); }
   .card.ptf > .ptf-total {
     font-size: clamp(var(--font-2xl), 10.6vw, var(--font-montant-tel));
-    line-height: 1.1; overflow-wrap: break-word;
+    overflow-wrap: break-word;
   }
   .card.ptf > .ptf-gain {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px;

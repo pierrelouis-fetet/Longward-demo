@@ -1529,6 +1529,33 @@ function perimetreReequilibrage() {
            exclues: r.exclues, nonCote };
 }
 
+/* Ce qui reste hors de la base des cibles, part par part.
+
+   Les parts se calculent et ne s'ecrivent pas en dur : une liste figee
+   oublierait le morceau qui s'ajoute, un bien immobilier par exemple, qui peut
+   peser plus que tout le reste reuni. Cinq parts se nomment ; la derniere
+   prend ce qu'aucune ne nomme, une ligne manuelle hors des comptes de marche
+   par exemple, pour que le detail totalise toujours le montant annonce.
+
+   `affiche` : la part en euros entiers, arrondie avec les autres. Une phrase
+   qui ecrit "4 000 restent dehors, soit 2 500 et 1 499" laisse chercher
+   l'euro qui manque. */
+function detailDehors(per = perimetreReequilibrage()) {
+  const p = patrimoine();
+  const parts = [
+    { cle: 'immobilier', valeur: num(p.classes.immobilier) },
+    { cle: 'nonCote', valeur: num(per.nonCote) },
+    { cle: 'quotidien', valeur: num(p.courant) + num(p.precaution) },
+    { cle: 'projet', valeur: num(p.projet) },
+    { cle: 'sorti', valeur: per.exclues.reduce((s, x) => s + num(x.value), 0) },
+  ];
+  parts.push({ cle: 'autres',
+               valeur: per.montantDehors - parts.reduce((s, x) => s + x.valeur, 0) });
+  const vues = parts.filter(x => x.valeur > 0.005);
+  const affiches = arrondirParts(vues.map(x => x.valeur), per.montantDehors);
+  return vues.map((x, i) => ({ ...x, affiche: affiches[i] }));
+}
+
 /* La cible d'une classe, qu'elle soit decoupee par role ou non. Une classe
    decoupee porte un objet a deux entrees : `num({core:70, satellite:25})` vaut
    zero. Sommer les cibles avec `num()` ferait annoncer "tes cibles totalisent
@@ -1609,7 +1636,8 @@ function rebalanceRows() {
                                     : (ASSET_CLASSES[cle] || cle),
       value: cle === CLE_TRESORERIE ? num(t.cashToInvest) : (encoursDe[cle] || 0),
     })),
-    invested: mk(BASES.placeBourse.nom, t.invested - horsBase,
+    invested: mk(BASES.placeBourse.nom,
+      t.invested - (horsBase - (cashSorti ? num(t.cashToInvest) : 0)),
       Object.entries(tg.classes || {}).filter(([k]) => !exclues.has(k))
         .reduce((s, [, v]) => s + cibleDeClasse(v), 0)),
     cash: cashSorti ? null

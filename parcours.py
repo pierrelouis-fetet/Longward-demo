@@ -14,7 +14,9 @@ peut aussi etre une liste de tels corps, entre lesquels une chaine
 prouve pas qu'un geste se fait au clavier. De meme, "DOIGT:poser", "DOIGT:glisser"
 et "DOIGT:lever" posent un vrai doigt, aux points que la page indique : un
 evenement fabrique en JS ne prouve ni le delai d'un appui, ni le defilement que
-le navigateur decide. Les
+le navigateur decide. "FENETRE:<largeur>x<hauteur>" donne a la fenetre de vraies
+dimensions, celles d'un telephone couche par exemple : remplacer `innerHeight`
+dans la page ne change ni la mise en page ni les requetes de media. Les
 aides (`pause`, `attendre`, `cliquerVisible`) y sont posees avant lui. Les
 fenetres s'ouvrent par le bouton que la vue montre, jamais par un appel direct :
 un bouton absent ou mal branche doit faire echouer le parcours. Un titre
@@ -57,6 +59,71 @@ function cliquerVisible(sel) {
   return true;
 }
 const confirmeOuverte = () => { const c = document.querySelector('#confirm'); return !!c && !c.hidden; };
+"""
+
+# Le parcours de la page Cible tient en plusieurs corps, separes par de vraies
+# dimensions, un vrai doigt et de vraies touches : ce qu'ils partagent est pose
+# devant chacun. L'etat d'origine attend dans `window.__cible` ; `jouer` le
+# rend au dernier corps, ou des qu'un corps echoue. La langue est rendue a
+# chaque corps : si le pilotage s'arrete entre deux, elle n'est pas restee
+# changee.
+_CIBLE_JS = r"""
+const CLE_LANGUE = 'wealth-dashboard:lang';
+const el = s => document.querySelector('#view ' + s);
+const tous = s => [...document.querySelectorAll('#view ' + s)];
+const panneau = document.querySelector('.aide-panneau');
+const annonce = document.querySelector('.hors-ecran[aria-live="polite"]');
+/* La graine de test : 9 000 d'actions, 750 d'or, 1 500 a investir, soit 80 %,
+   6,7 % et 13,3 % d'une base de 11 250. */
+const poser = (cibles, modifier) => {
+  Fixture.poser(s => { s.targets = { exclues: [], ...cibles }; if (modifier) modifier(s); });
+  render();
+};
+const etat = () => el('.card.plan .card-head .hint');
+const laPlusLongue = () => tous('[data-aide]').sort((a, b) => b.dataset.aide.length - a.dataset.aide.length)[0];
+/* Une aide se lit en entier dans la fenetre telle qu'elle est. */
+const lisible = b => {
+  b.focus();
+  if (panneau.hidden || annonce.textContent !== b.dataset.aide) return 'ne s’ouvre pas ou ne s’annonce pas';
+  const r = panneau.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > innerHeight + 0.5) return 'sort de la fenêtre';
+  if (!panneau.classList.contains('defile'))
+    return panneau.scrollHeight > panneau.clientHeight + 1 ? 'est coupée sans défiler' : true;
+  panneau.scrollTop = panneau.scrollHeight;
+  return panneau.scrollTop + panneau.clientHeight >= panneau.scrollHeight - 1 ? true : 'ne défile pas jusqu’à sa fin';
+};
+const aidesLisibles = () => {
+  for (const code of ['fr', 'en']) {
+    setLang(code);
+    render();
+    const aides = tous('[data-aide]');
+    if (aides.length < 4) return 'la page Cible ne porte plus ses quatre aides (' + code + ')';
+    for (const b of aides) {
+      const v = lisible(b);
+      if (v !== true) return 'une aide ' + v + ' (' + code + ', ' + innerWidth + ' x ' + innerHeight + ') : ' + b.dataset.aide.slice(0, 40);
+    }
+  }
+  document.activeElement?.blur?.();
+  return true;
+};
+const jouer = async (corps, dernier) => {
+  const langue = localStorage.getItem(CLE_LANGUE);
+  let r;
+  try {
+    setLang('fr');
+    r = await corps();
+  } finally {
+    if (langue == null) localStorage.removeItem(CLE_LANGUE); else localStorage.setItem(CLE_LANGUE, langue);
+    if ((r !== true || dernier) && window.__cible) {
+      document.activeElement?.blur?.();
+      Store.save = window.__cible.sauver;
+      Store.state = window.__cible.precedent;
+      delete window.__cible;
+      refreshAccounts(); render();
+    }
+  }
+  return r;
+};
 """
 
 # (nom, route, vue attendue, largeur, corps JS). L'ordre compte : le dernier
@@ -327,6 +394,248 @@ PARCOURS = [
           refreshAccounts(); render();
         }
         """,
+    ),
+    (
+        "Cible sur mobile : l'état du plan, la sortie d'une classe et son retour, les aides",
+        "#/rebalance", "positions", 375,
+        # Le demarrage rend la page une derniere fois quand ses cours arrivent,
+        # parfois plusieurs secondes apres le signal de rendu : ce rendu
+        # emporterait le focus et refermerait une aide ouverte. Le parcours
+        # attend donc la fin du demarrage, dans un corps a lui : vingt secondes
+        # au plus, sous le delai d'un appel au navigateur, pour que l'echec
+        # revienne avec sa phrase.
+        [_CIBLE_JS + r"""
+        return jouer(async () => await attendre(() => document.documentElement.dataset.demarrage === 'fini', 20000)
+          || 'le démarrage de la page ne se termine pas');
+        """,
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          window.__cible = { precedent: Store.state, sauver: Store.save };
+          /* Le focus se lit au moment ou il est donne : un rendu de fond peut
+             le reprendre ensuite, et ce n'est pas ce que le geste promet. */
+          const focusRecu = [];
+          document.addEventListener('focusin', e => focusRecu.push(e.target.dataset?.action || e.target.tagName));
+          await new Promise((ok, ko) => {
+            const script = document.createElement('script');
+            script.src = '/tests/fixture.js';
+            script.onload = ok; script.onerror = ko;
+            document.head.append(script);
+          });
+          Store.save = () => {};
+
+          /* 1. Chaque classe dans sa marge : la carte tient dans son titre, et
+             aucune ligne n'ecrit un etat normal. */
+          poser({ classes: { actions: 80, metaux: 7 }, cashToInvest: 13 });
+          if (!etat() || !etat().classList.contains('plan-ok') || etat().textContent.trim() !== trad('✓ Rien à arbitrer'))
+            return 'dans la marge, l’état ne se lit pas à droite du titre';
+          if (el('.card.plan > .empty') || el('.card.plan > p') || el('.card.plan .plan-cols'))
+            return 'dans la marge, la carte du plan écrit encore sous son titre';
+          if (tous('.reeq-classes .reeq-ligne').length !== 3) return 'les trois lignes de la graine ne se rendent pas';
+          if (tous('.reeq-classes .reeq-ecart').length
+              || el('.reeq-classes').textContent.includes(trad('dans la marge')))
+            return 'une ligne dans sa marge écrit encore son état';
+          if (el('.perimetre-tete') || el('.reeq-pied') || el('[data-action="retirer-classe-cible"]'))
+            return 'le paragraphe de périmètre, le tableau du pied ou la croix d’une ligne sont revenus';
+          if (!el('label[for="versementCible"]') || !tous('#versementRepartition ul.versement-liste li').length)
+            return 'le versement perd son intitulé ou sa liste';
+
+          /* 2. Un ecart se dit toujours, sur sa ligne et dans le plan. */
+          poser({ classes: { actions: 60, metaux: 27 }, cashToInvest: 13 });
+          if (tous('.reeq-classes .reeq-ecart.a-faire').length < 2 || !el('.card.plan .plan-cols')
+              || !etat() || etat().classList.contains('plan-ok') || !/\d/.test(etat().textContent))
+            return 'un écart hors marge ne s’écrit plus';
+
+          /* 3. Une marge franchie dont les mouvements s'arrondissent a zero :
+             ni coche, ni plan. */
+          poser({ classes: { actions: 60, metaux: 40 }, cashToInvest: 0 }, s => {
+            s.positions.find(p => p.id === 'p_etf').qty = 0.01;
+            s.positions.find(p => p.id === 'p_or').qty = 0;
+            s.comptes.find(c => c.id === 'c_pea').cash[0].montant = 0.1;
+          });
+          if (!planDeclenche(rebalanceRows()) || mouvementsDuPlan(rebalanceRows()).length)
+            return 'l’état des écarts de moins d’un euro ne se pose pas';
+          if (!etat() || etat().classList.contains('plan-ok') || etat().textContent.trim() !== trad('Écarts inférieurs à 1 {dev}')
+              || el('.card.plan .plan-cols'))
+            return 'des écarts de moins d’un euro se lisent comme une marge tenue';
+
+          /* 4. Sortir une classe par le bouton de la liste. La classe decoupee
+             par role figure une fois dans le choix et sort entiere. */
+          const decoupe = { core: 50, satellite: 30 };
+          poser({ classes: { actions: { ...decoupe }, metaux: 7 }, cashToInvest: 13 });
+          const tg = () => Store.state.targets;
+          const choix = v => document.querySelector('#modalBody .choix-ligne[data-v="' + v + '"]');
+          const ouvrir = async () => cliquerVisible('[data-action="sortir-classe-cible"]')
+            && await attendre(() => document.querySelector('#modalBody .choix-ligne'));
+          if (!await ouvrir()) return 'aucun bouton visible n’ouvre le choix de la classe à sortir';
+          const proposes = [...document.querySelectorAll('#modalBody .choix-ligne')].map(b => b.dataset.v);
+          if (proposes.join(',') !== 'actions,metaux,cashToInvest')
+            return 'le choix ne propose pas chaque classe une fois, puis la trésorerie (' + proposes.join(',') + ')';
+          /* Annuler ne change rien, et rend le focus au bouton du geste. */
+          focusRecu.length = 0;
+          document.querySelector('#chxCancel').click();
+          await pause(120);
+          if ((tg().exclues || []).length || JSON.stringify(tg().classes.actions) !== JSON.stringify(decoupe))
+            return 'annuler le choix modifie les cibles';
+          if (focusRecu.at(-1) !== 'sortir-classe-cible')
+            return 'après l’annulation, le focus ne revient pas sur le bouton du geste';
+          /* Le fond annule comme le bouton : meme reponse, meme retour du
+             focus. Echap passe par la meme porte, et se joue plus bas par une
+             vraie touche. */
+          if (!await ouvrir()) return 'le choix ne se rouvre pas après une annulation';
+          focusRecu.length = 0;
+          document.querySelector('#modal').click();
+          await pause(120);
+          if ((tg().exclues || []).length) return 'fermer le choix par le fond modifie les cibles';
+          if (focusRecu.at(-1) !== 'sortir-classe-cible')
+            return 'fermé par le fond, le choix ne rend pas le focus au bouton du geste';
+          const sortir = async v => {
+            if (!await ouvrir() || !choix(v)) return false;
+            focusRecu.length = 0;
+            choix(v).click();
+            return attendre(() => (tg().exclues || []).includes(v));
+          };
+          if (!await sortir('actions')) return 'la classe choisie ne sort pas';
+          await pause(120);
+          if (tous('.reeq-classes .reeq-ligne').length !== 2) return 'la classe sortie garde ses lignes';
+          if (!el('[data-action="reintegrer-classe"][data-cle="actions"]')) return 'la classe sortie n’est pas proposée au retour';
+          if (focusRecu.at(-1) !== 'sortir-classe-cible')
+            return 'après la sortie, le focus ne revient pas sur le bouton du geste';
+          /* Le retour rend les deux cibles de role telles quelles. */
+          el('[data-action="reintegrer-classe"][data-cle="actions"]').click();
+          if (!await attendre(() => !(tg().exclues || []).length)) return 'la classe ne revient pas';
+          if (JSON.stringify(tg().classes.actions) !== JSON.stringify(decoupe))
+            return 'la classe revient sans ses deux cibles de rôle';
+
+          /* 5. La derniere sortie vide la base : la page ne devient pas une
+             impasse, et n'invite pas a creer un compte qui existe. */
+          for (const v of ['actions', 'metaux', 'cashToInvest'])
+            if (!await sortir(v)) return 'la sortie de ' + v + ' ne se fait pas';
+          await pause(120);
+          if (rebalanceRows().base > 0.005) return 'la base ne se vide pas';
+          if (tous('[data-action="reintegrer-classe"]').length !== 3) return 'base vidée, les sorties ne sont plus réintégrables';
+          if (el('[data-action="ajouter-compte"]') || !el('.empty')?.textContent.includes(trad('Tout ce que tu as placé est sorti du rééquilibrage : remets une classe pour retrouver tes cibles.')))
+            return 'base vidée par les sorties, la page invite à créer un compte';
+          if (focusRecu.at(-1) !== 'reintegrer-classe')
+            return 'après la dernière sortie, le focus se perd';
+          el('[data-action="reintegrer-classe"][data-cle="actions"]').click();
+          if (!await attendre(() => tous('.reeq-classes .reeq-ligne').length === 2)) return 'la page ne revient pas de la base vide';
+
+          /* 6. Les aides portent ce que la page n'ecrit plus : elles se
+             lisent en entier, et se disent aux lecteurs d'ecran. D'abord
+             debout, a 375 x 900. */
+          if (!panneau || panneau.getAttribute('role') !== 'tooltip' || !annonce) return 'le panneau d’aide ou sa zone vivante manquent';
+          poser({ classes: { actions: 60, metaux: 27 }, cashToInvest: 13 }, s => { s.targets.exclues = ['monetaire']; });
+          return aidesLisibles();
+        });
+        """,
+         # Couche : les dimensions d'un telephone tourne, pour de bon.
+         "FENETRE:667x375",
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          if (!await attendre(() => innerWidth === 667 && innerHeight === 375, 2000))
+            return 'la fenêtre ne prend pas ses dimensions couchées';
+          return aidesLisibles();
+        });
+        """,
+         # Le repli : une fenetre plus basse que la plus longue des aides.
+         "FENETRE:375x160",
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          if (!await attendre(() => innerHeight === 160, 2000)) return 'la fenêtre ne prend pas sa hauteur réduite';
+          render();
+          const long = laPlusLongue();
+          if (lisible(long) !== true || !panneau.classList.contains('defile'))
+            return 'une aide plus haute que la fenêtre ne passe pas en repli';
+          panneau.scrollTop = 0;
+          /* Le doigt se pose en bas de l'aide et remonte : c'est le geste qui
+             la fait defiler. */
+          const r = panneau.getBoundingClientRect();
+          const x = Math.round(r.left + r.width / 2);
+          window.__doigts = { bas: { x, y: Math.round(r.bottom - 14) }, haut: { x, y: Math.round(r.top + 14) } };
+          return true;
+        });
+        """,
+         "DOIGT:poser:bas",
+         "DOIGT:glisser:haut",
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          if (!await attendre(() => panneau.scrollTop > 0, 1500)) return 'une aide en repli ne défile pas sous le doigt';
+          if (panneau.hidden) return 'poser le doigt sur une aide en repli la referme';
+          return true;
+        });
+        """,
+         "DOIGT:lever",
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          /* Plus long que la fermeture differee : une aide qui se fermerait
+             apres le geste se verrait ici. */
+          await pause(450);
+          if (panneau.hidden) return 'lever le doigt referme l’aide';
+          if (!document.activeElement?.dataset?.aide) return 'le geste a pris le focus au « ? »';
+          panneau.scrollTop = 0;
+          /* Ce que la page entend d'Echap : rien tant qu'une aide est ouverte. */
+          window.__cible.echaps = 0;
+          window.__cible.espion = e => { if (e.key === 'Escape') window.__cible.echaps++; };
+          document.addEventListener('keydown', window.__cible.espion);
+          return true;
+        });
+        """,
+         "TOUCHE:ArrowDown",
+         _CIBLE_JS + r"""
+        return jouer(async () => (panneau.scrollTop > 0 && !panneau.hidden)
+          || 'une aide en repli ne suit pas les flèches');
+        """,
+         "TOUCHE:Escape",
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          if (!panneau.hidden || annonce.textContent) return 'Échap ne referme pas l’aide';
+          if (window.__cible.echaps) return 'Échap, pris par l’aide, atteint aussi la page';
+          return true;
+        });
+        """,
+         "TOUCHE:Escape",
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          if (window.__cible.echaps !== 1) return 'aide fermée, Échap ne revient pas à la page';
+          /* A la souris : quitter le "?" pour rejoindre une aide qui defile ne
+             la ferme pas ; la quitter, si. */
+          document.activeElement?.blur?.();
+          const long = laPlusLongue();
+          long.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          if (panneau.hidden || !panneau.classList.contains('defile')) return 'au survol, l’aide en repli ne s’ouvre pas';
+          long.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+          panneau.dispatchEvent(new MouseEvent('mouseenter'));
+          await pause(450);
+          if (panneau.hidden) return 'l’aide se ferme quand la souris la rejoint';
+          panneau.dispatchEvent(new MouseEvent('mouseleave'));
+          await pause(450);
+          if (!panneau.hidden) return 'l’aide reste ouverte une fois la souris partie';
+          /* Le choix de la classe a sortir, rouvert pour etre annule par une
+             vraie touche. */
+          if (!cliquerVisible('[data-action="sortir-classe-cible"]')
+              || !await attendre(() => document.querySelector('#modalBody .choix-ligne')))
+            return 'aucun bouton visible n’ouvre le choix de la classe à sortir';
+          window.__cible.exclues = JSON.stringify(Store.state.targets.exclues || []);
+          window.__cible.focus = [];
+          window.__cible.ecoute = e => window.__cible.focus.push(e.target.dataset?.action || e.target.tagName);
+          document.addEventListener('focusin', window.__cible.ecoute);
+          return true;
+        });
+        """,
+         "TOUCHE:Escape",
+         _CIBLE_JS + r"""
+        return jouer(async () => {
+          document.removeEventListener('keydown', window.__cible.espion);
+          document.removeEventListener('focusin', window.__cible.ecoute);
+          /* Echap repond "Annuler" : rien ne sort, et le focus revient au
+             bouton du geste. */
+          if (!await attendre(() => window.__cible.focus.at(-1) === 'sortir-classe-cible', 1500))
+            return 'fermé par Échap, le choix ne rend pas le focus au bouton du geste';
+          if (JSON.stringify(Store.state.targets.exclues || []) !== window.__cible.exclues)
+            return 'fermer le choix par Échap modifie les cibles';
+          return true;
+        }, true);
+        """],
     ),
     (
         "Journal des ventes sur mobile : période, compte, frais et rattachement",
@@ -1566,7 +1875,8 @@ def _touche(onglet, nom):
     caractere tape ce caractere : une saisie faite ainsi est une vraie frappe,
     et le champ emettra `change` en perdant le focus, ce qu'une valeur posee
     en JS ne fait pas."""
-    codes = {"Enter": (13, "\r"), "Space": (32, " "), "Tab": (9, "")}
+    codes = {"Enter": (13, "\r"), "Space": (32, " "), "Tab": (9, ""), "Escape": (27, ""),
+             "ArrowUp": (38, ""), "ArrowDown": (40, "")}
     vk, texte = codes.get(nom, (ord(nom.upper()), nom) if len(nom) == 1 else (0, ""))
     touche = " " if nom == "Space" else nom
     onglet.envoie("Input.dispatchKeyEvent", type="keyDown", key=touche, code=nom,
@@ -1574,6 +1884,16 @@ def _touche(onglet, nom):
     onglet.envoie("Input.dispatchKeyEvent", type="keyUp", key=touche, code=nom,
                   windowsVirtualKeyCode=vk)
     time.sleep(0.1)
+
+
+def _fenetre(onglet, ordre):
+    """De vraies dimensions de fenetre, `<largeur>x<hauteur>` en pixels CSS, avec
+    les memes reglages que le chargement. Le chargement suivant remet les
+    siennes."""
+    largeur, _, hauteur = ordre.partition("x")
+    onglet.envoie("Emulation.setDeviceMetricsOverride", width=int(largeur), height=int(hauteur),
+                  deviceScaleFactor=1, mobile=int(largeur) < 768)
+    time.sleep(0.3)
 
 
 def _doigt(onglet, ordre):
@@ -1651,6 +1971,9 @@ def jouer(base, cdp, routes):
                 for morceau in ([corps] if isinstance(corps, str) else corps):
                     if morceau.startswith("TOUCHE:"):
                         _touche(onglet, morceau[len("TOUCHE:"):])
+                        continue
+                    if morceau.startswith("FENETRE:"):
+                        _fenetre(onglet, morceau[len("FENETRE:"):])
                         continue
                     try:
                         if morceau.startswith("DOIGT:"):

@@ -669,9 +669,9 @@ suite('La police des titres ne descend pas sur les colonnes de chiffres', () => 
 
     const parts = usages[0].split('{')[0]
       .split(',').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean).sort();
-    /* `.hero-value` est le seul montant admis : il se lit seul, jamais en
-       colonne. */
-    eq(parts.join(' | '), '.brand-text strong | .hero-value | .lancement-marque span | h1 | h2 | h3',
+    /* `.hero-value` et `.ptf-total` sont les seuls montants admis : le grand
+       montant d'une page se lit seul, jamais en colonne. */
+    eq(parts.join(' | '), '.brand-text strong | .hero-value | .lancement-marque span | .ptf-total | h1 | h2 | h3',
       'la police des titres a débordé de sa cible : ' + parts.join(', ')
       + ' — un montant qui vit en colonne garde la police du système');
   });
@@ -1110,6 +1110,128 @@ suite('Les deux axes de la page Cible ne se mélangent pas', () => {
     const roles = rr.roles.filter(x => x.cle !== 'cashToInvest')
       .reduce((s, x) => s + x.value, 0);
     pres(somme, roles, 'le détail par classe couvre exactement les deux rôles');
+  });
+
+  /* Une classe sortie du reequilibrage quitte la base des cibles. Les roles se
+     mesurent sur cette base : s'ils comptaient encore la classe sortie, leurs
+     parts depasseraient 100 % et la fiche d'une barre compterait plus que la
+     barre. */
+  test('une classe sortie quitte aussi les rôles et leurs fiches', () => {
+    Fixture.poser(s => { s.targets.exclues = ['metaux']; });
+    const rr = rebalanceRoles();
+    pres(rr.base, 9000 + Fixture.CASH_A_INVESTIR, 'la base perd les 750 d’or');
+    pres(rr.roles.reduce((s, x) => s + x.value, 0), rr.base, 'les rôles font encore la base');
+    pres(rr.roles.reduce((s, x) => s + x.pct, 0), 100, 'et leurs parts 100 %');
+    pres(rr.roles.find(x => x.cle === 'satellite').value, 0, 'l’or ne compte plus en satellite');
+    eq((rr.composition.satellite || []).length, 0, 'ni dans sa composition');
+    vrai(!rr.parNature.some(n => n.classe === ASSET_CLASSES.metaux), 'ni dans le partage par nature');
+    vrai(!rr.parClasse.some(x => x.classe === ASSET_CLASSES.metaux), 'ni dans le partage par classe');
+    for (const cle of ['core', 'satellite']) {
+      const fiche = positionsDeRole(cle);
+      pres(fiche ? fiche.total : 0, rr.roles.find(x => x.cle === cle).value,
+        `la fiche du ${cle} totalise ce que sa barre affiche`);
+    }
+  });
+
+  test('la trésorerie sortie ne rend pas de ligne de rôle, et le placé ne bouge pas', () => {
+    Fixture.poser();
+    const avant = rebalanceRows().invested.value;
+    Fixture.poser(s => { s.targets.exclues = ['cashToInvest']; });
+    const rr = rebalanceRoles();
+    vrai(!rr.roles.some(x => x.cle === 'cashToInvest'), 'aucune ligne à zéro sous son intitulé');
+    eq((rr.composition.cashToInvest || []).length, 0, 'ni bloc de composition');
+    pres(rr.roles.reduce((s, x) => s + x.value, 0), rr.base, 'core et satellite font la base');
+    pres(rr.roles.reduce((s, x) => s + x.pct, 0), 100, 'et leurs parts 100 %');
+    /* Le place en bourse ne contient pas la tresorerie : la sortir ne le
+       diminue pas. */
+    pres(rebalanceRows().invested.value, avant, 'le placé en bourse reste 9 750');
+    pres(avant, 9750, 'soit les titres, sans le cash');
+  });
+
+  test('le placé en bourse perd l’encours d’une classe sortie, pas plus', () => {
+    Fixture.poser(s => { s.targets.exclues = ['metaux', 'cashToInvest']; });
+    const r = rebalanceRows();
+    pres(r.invested.value, 9000, 'les titres moins l’or');
+    pres(r.base, 9000, 'et la base, sans trésorerie, vaut autant');
+  });
+
+  /* Le detail de ce qui reste hors de la base vit dans une aide : ses parts
+     doivent totaliser le montant annonce, a l'euro affiche. */
+  test('le détail du dehors totalise le reste, centimes compris', () => {
+    Fixture.poser();
+    const per = perimetreReequilibrage();
+    const parts = detailDehors(per);
+    eq(parts.map(x => x.cle).join(','), 'immobilier,nonCote,quotidien', 'trois parts sur la graine de test');
+    pres(parts.reduce((s, x) => s + x.valeur, 0), per.montantDehors, 'qui font le montant dehors');
+    eq(parts.reduce((s, x) => s + x.affiche, 0), 127000, 'et 127 000 affichés');
+
+    /* Des centimes dans chaque part : 0,30 + 0,30 + 0,40 font un euro que
+       trois arrondis separes perdraient. */
+    Fixture.poser(s => {
+      s.comptes.find(c => c.id === 'c_immo').lignes[0].valeur = 120000.3;
+      s.comptes.find(c => c.id === 'c_pe').lignes[0].valeur = 2000.3;
+      s.comptes.find(c => c.id === 'c_courant').cash[0].montant = 3000.2;
+      s.comptes.find(c => c.id === 'c_livret').cash[0].montant = 2000.2;
+    });
+    const p2 = perimetreReequilibrage();
+    const d2 = detailDehors(p2);
+    eq(Math.round(p2.montantDehors), 127001, 'le reste affiché');
+    eq(d2.reduce((s, x) => s + x.affiche, 0), 127001, 'les parts affichées font le reste affiché');
+    vrai(d2.every(x => Number.isInteger(x.affiche)), 'en euros entiers');
+  });
+
+  test('le détail du dehors nomme ce qui est sorti et ce qu’aucune part ne nomme', () => {
+    Fixture.poser(s => {
+      s.targets.exclues = ['metaux'];
+      /* Une ligne manuelle hors des comptes de marche, d'une classe qui n'est
+         ni l'immobilier ni le non cote. */
+      s.comptes.find(c => c.id === 'c_pe').lignes.push(
+        { id: 'l_autre', classe: 'obligations', libelle: 'Prêt participatif', valeur: 1000,
+          prixDeRevient: 1000, quantite: 1, dateAcquisition: '' });
+    });
+    const per = perimetreReequilibrage();
+    const parts = detailDehors(per);
+    const val = cle => (parts.find(x => x.cle === cle) || {}).valeur || 0;
+    pres(val('sorti'), 750, 'l’or sorti à la demande');
+    pres(val('autres'), 1000, 'la ligne qu’aucune part ne nomme');
+    pres(parts.reduce((s, x) => s + x.valeur, 0), per.montantDehors, 'le tout fait le montant dehors');
+    eq(parts.reduce((s, x) => s + x.affiche, 0), Math.round(per.montantDehors), 'à l’euro affiché');
+  });
+
+  /* Une poche reservee a un projet n'est ni le quotidien ni la precaution :
+     l'aide la nomme a part, sous son propre intitule. */
+  test('le détail du dehors nomme à part une poche projet', () => {
+    Fixture.poser(s => {
+      s.comptes.find(c => c.id === 'c_livret').cash.push({ montant: 4000, affectation: 'projet' });
+    });
+    const per = perimetreReequilibrage();
+    const parts = detailDehors(per);
+    const val = cle => (parts.find(x => x.cle === cle) || {}).valeur || 0;
+    eq(parts.map(x => x.cle).join(','), 'immobilier,nonCote,quotidien,projet', 'quatre parts nommées');
+    pres(val('projet'), 4000, 'la poche projet, seule');
+    pres(val('quotidien'), 5000, 'le courant et la précaution, sans elle');
+    pres(parts.reduce((s, x) => s + x.valeur, 0), per.montantDehors, 'le tout fait le montant dehors');
+  });
+
+  /* Une ligne saisie a la main sur un compte de marche compte dans la base et
+     n'a pas de role. Sortir une classe ne doit rien changer a cet ecart : les
+     roles font la base moins cette ligne, avec ou sans classe sortie. */
+  test('une ligne manuelle d’un compte de marché reste le seul écart entre rôles et base', () => {
+    const avecLigne = s => {
+      s.comptes.find(c => c.id === 'c_pea').lignes.push(
+        { id: 'l_manuelle', classe: 'obligations', libelle: 'Fonds en euros', valeur: 500,
+          prixDeRevient: 500, quantite: 1, dateAcquisition: '' });
+    };
+    Fixture.poser(avecLigne);
+    const sans = rebalanceRoles();
+    pres(sans.base, 9750 + Fixture.CASH_A_INVESTIR + 500, 'la ligne compte dans la base');
+    pres(sans.roles.reduce((s, x) => s + x.value, 0), sans.base - 500, 'les rôles font la base moins elle');
+
+    Fixture.poser(s => { avecLigne(s); s.targets.exclues = ['metaux']; });
+    const avec = rebalanceRoles();
+    pres(avec.base, 9000 + Fixture.CASH_A_INVESTIR + 500, 'l’or sorti, la ligne reste');
+    pres(avec.roles.reduce((s, x) => s + x.value, 0), avec.base - 500, 'et l’écart ne change pas');
+    pres(avec.roles.find(x => x.cle === 'satellite').value, 0, 'l’or ne compte plus en satellite');
   });
 });
 

@@ -89,9 +89,11 @@ suite('Cibles : modèles, marge, versement', () => {
     vrai(planDeclenche(r), 'la marge est franchie');
     eq(mouvementsDuPlan(r).length, 0, 'mais aucune jambe ne fait un euro');
     const s = app();
-    vrai(/: !mouvements\.length \? `<p class="empty">\$\{declenche\s*\? trad\('Les écarts font moins d’un euro : rien à arbitrer\.'\)/.test(s),
+    /* L'etat se lit a droite du titre : la coche verte va au seul cas ou
+       chaque classe est dans sa marge. */
+    vrai(/: declenche \? `<span class="hint">\$\{trad\('Écarts inférieurs à 1 \{dev\}'\)\}<\/span>`\s*: `<span class="hint plan-ok">\$\{trad\('✓ Rien à arbitrer'\)/.test(s),
       'la page le distingue de la marge');
-    vrai(!!I18N.en['Les écarts font moins d’un euro : rien à arbitrer.'], 'et le traduit');
+    vrai(!!I18N.en['Écarts inférieurs à 1 {dev}'] && !!I18N.en['✓ Rien à arbitrer'], 'et le traduit');
   });
 
   test('le plan complet s’équilibre à l’euro, même avec une jambe de 0,50 €', () => {
@@ -144,10 +146,11 @@ suite('Cibles : modèles, marge, versement', () => {
   test('tant que le plan ne s’écrit pas, une ligne constate sans consigne', () => {
     const s = app();
     vrai(/const constat = !sansCible && !equilibre;/.test(s), 'le constat suit la garde du plan');
-    vrai(/: constat \? \(Math\.round\(row\.delta\) === 0 \? trad\('à la cible'\)[\s\S]{0,200}trad\('sous la cible'\) : trad\('au-dessus de la cible'\)/.test(s),
+    /* A la cible, la ligne n'ecrit rien : un etat normal ne se dit pas. */
+    vrai(/: constat \? \(Math\.round\(row\.delta\) === 0 \? ''[\s\S]{0,200}trad\('sous la cible'\) : trad\('au-dessus de la cible'\)/.test(s),
       'sans verbe d’action');
     vrai(/sansCible \|\| constat \? 'neutre'/.test(s), 'et une jauge grise');
-    for (const k of ['sous la cible', 'au-dessus de la cible', 'à la cible']) vrai(!!I18N.en[k], `« ${k} » traduit`);
+    for (const k of ['sous la cible', 'au-dessus de la cible']) vrai(!!I18N.en[k], `« ${k} » traduit`);
   });
 
   test('quatre modèles neutres, qui font 100 %', () => {

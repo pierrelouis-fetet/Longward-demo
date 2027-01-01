@@ -138,16 +138,22 @@ function positionsDeCible(cle) {
 
 function positionsDeRole(role) {
   if (!ROLES[role]) return null;
+  const sorties = classesSorties();
   return {
     classe: null, role,
-    ...ficheDePositions(ROLES[role], positionsFiltrees(p => roleDe(p) === role)),
+    ...ficheDePositions(ROLES[role],
+      positionsFiltrees(p => roleDe(p) === role && !sorties.has(assetClassDe(p)))),
   };
 }
+
+const classesSorties = () => new Set(Store.state.targets.exclues || []);
 
 function rebalanceRoles() {
   const parRole = { core: 0, satellite: 0 };
   const parClasse = new Map();
-  for (const p of Store.state.positions) {
+  const sorties = classesSorties();
+  const suivies = Store.state.positions.filter(p => !sorties.has(assetClassDe(p)));
+  for (const p of suivies) {
     const v = posValue(p);
     if (!v) continue;
     const r = roleDe(p), ac = assetClassDe(p);
@@ -155,7 +161,8 @@ function rebalanceRoles() {
     if (!parClasse.has(ac)) parClasse.set(ac, { core: 0, satellite: 0 });
     parClasse.get(ac)[r] += v;
   }
-  const cash = num(stockTotals().cashToInvest);
+  const cashSorti = sorties.has(CLE_TRESORERIE);
+  const cash = cashSorti ? 0 : num(stockTotals().cashToInvest);
   const base = rebalanceRows().base;
   const mk = (cle, label, valeur) => ({
     cle, label, value: valeur !== undefined ? valeur : parRole[cle],
@@ -164,14 +171,14 @@ function rebalanceRoles() {
   return {
     base,
     roles: [mk('core', ROLES.core), mk('satellite', ROLES.satellite),
-            mk('cashToInvest', AFFECTATION_LABEL.investir, cash)],
+            ...(cashSorti ? [] : [mk('cashToInvest', AFFECTATION_LABEL.investir, cash)])],
     parClasse: [...parClasse]
       .map(([ac, v]) => ({ classe: ASSET_CLASSES[ac], ...v, total: v.core + v.satellite }))
       .filter(x => x.total > 0)
       .sort((a, b) => b.total - a.total),
     composition: ['core', 'satellite'].reduce((acc, r) => {
       const m = new Map();
-      for (const p of Store.state.positions) {
+      for (const p of suivies) {
         const v = posValue(p);
         if (!v || roleDe(p) !== r) continue;
         const ac = assetClassDe(p), nat = natureDe(p);
@@ -194,7 +201,7 @@ function rebalanceRoles() {
     }),
     parNature: (() => {
       const m = new Map();
-      for (const p of Store.state.positions) {
+      for (const p of suivies) {
         const v = posValue(p);
         if (!v) continue;
         const cle = `${assetClassDe(p)}|${natureDe(p)}`;

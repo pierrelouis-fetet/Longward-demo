@@ -115,6 +115,24 @@ Object.assign(ACTIONS, {
     Store.save(); render();
     toast(trad('Cibles gardées'));
   },
+  async 'sortir-classe-cible'() {
+    const r = rebalanceRows();
+    const parClasse = new Map();
+    for (const c of r.classes) {
+      const k = c.classeParente || c.cle.split('.')[1];
+      parClasse.set(k, (parClasse.get(k) || 0) + num(c.value));
+    }
+    const options = [...parClasse].map(([k, v]) =>
+      ({ v: k, l: ASSET_CLASSES[k] || k, sous: fmtEUR0Texte(v) }));
+    if (r.cash) options.push({ v: CLE_TRESORERIE, l: r.cash.label, sous: fmtEUR0Texte(r.cash.value) });
+    if (!options.length) return;
+    const k = await askOptions({ titre: trad('Sortir une classe'),
+      sous: trad('Son encours quitte la base de tes cibles. Sa cible est gardée, et la classe se remet d’un geste.'),
+      options });
+    if (k) ACTIONS['retirer-classe-cible']({ dataset: { cle: k } });
+    ($('[data-action="sortir-classe-cible"]') || $('[data-action="ajouter-classe-cible"]')
+      || $('[data-action="reintegrer-classe"]'))?.focus({ preventScroll: true });
+  },
   'retirer-classe-cible'(btn) {
     const k = btn.dataset.cle;
     const tg = Store.state.targets;

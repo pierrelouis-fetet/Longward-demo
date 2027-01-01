@@ -728,7 +728,7 @@ suite('Aucun ecran vide ne ment, aucun ne se tait', () => {
     /* La felicitation demande des cibles a 100 % : sans un pourcentage vise,
        la carte propose de partir d'un modele, et des cibles incompletes
        n'ecrivent aucun plan. */
-    vrai(/: !mouvements\.length \? `<p class="empty">\$\{declenche[\s\S]{0,120}: trad\('✓ Chaque classe est dans sa marge/.test(s)
+    vrai(/: declenche \? `<span class="hint">[\s\S]{0,80}: `<span class="hint plan-ok">\$\{trad\('✓ Rien à arbitrer'\)/.test(s)
       && /\$\{etat === 'aucune' \? choixModelesCible\(true\)/.test(s)
       && /: !equilibre \? `<p class="empty">/.test(s), 'et elle demande des cibles complètes');
   });

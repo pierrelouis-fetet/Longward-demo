@@ -14,7 +14,8 @@ Les règles de mise en page et de composant, apprises écran par écran.
   `--marge-carte` n'a pas de composante horizontale. Deux sections côte à côte
   sont séparées par `--ecart-colonnes`, jamais par un filet. Ce qui flotte garde
   son cadre : fenêtres, menus, infobulles, barre du bas, champs, boutons, et les
-  bandeaux qui signalent (alerte, en-tête gris d'un groupe de comptes). La classe
+  bandeaux qui signalent (alerte). L'en-tête d'un groupe de comptes est un titre
+  collé, sur le fond de la page, sans cadre ni aplat. La classe
   s'appelle toujours `.card` ; dans les règles qui suivent, « carte » veut dire
   section.
 - Aucun tableau de plus de trois colonnes sous 768 px : liste cliquable

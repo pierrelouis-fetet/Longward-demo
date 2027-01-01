@@ -749,14 +749,19 @@ function viewRebalance() {
   const declenche = planDeclenche(r);
 
   if (!(r.base > 0.005)) {
+    const toutSorti = per.exclues.some(x => x.value > 0.005);
     return `
   <div class="card">
+    ${toutSorti ? `
+    <p class="empty" style="margin:0 0 4px">${trad('Tout ce que tu as placé est sorti du rééquilibrage : '
+      + 'remets une classe pour retrouver tes cibles.')}</p>` : `
     <p class="empty" style="margin:0 0 4px">${trad('Les cibles répartissent ce que tu as placé. '
       + 'Elles attendent un compte d’investissement et ce qu’il contient : PEA, compte-titres, '
       + 'assurance-vie, PER ou portefeuille de cryptomonnaies.')}</p>
     ${invitePremierPas('comptes') || `
     <button type="button" class="btn sm" data-action="ajouter-compte" data-type="cto"
-            style="margin:4px 0 0">${trad('Ajouter un compte d’investissement')}</button>`}
+            style="margin:4px 0 0">${trad('Ajouter un compte d’investissement')}</button>`}`}
+    ${phraseSorties(per)}
   </div>
   ${ciblesDOrigine() ? inviteCiblesOrigine() : ''}
   <div class="card">
@@ -765,16 +770,27 @@ function viewRebalance() {
   </div>`;
   }
 
-  const dehorsDetail = (() => {
-    const p = patrimoine();
-    return [
-      [trad('immobilier'), "d'immobilier", p.classes.immobilier],
-      [trad('non coté'), 'de non coté', per.nonCote],
-      [`${AFFECTATION_LABEL.courant.toLowerCase()} ${trad('et')} ${AFFECTATION_LABEL.precaution.toLowerCase()}`,
-       `de ${AFFECTATION_LABEL.courant.toLowerCase()} et d’${AFFECTATION_LABEL.precaution.toLowerCase()}`,
-       p.courant + p.precaution + p.projet],
-    ].filter(([, , v]) => v > 0.005);
-  })();
+  /* Ce qui reste hors du reequilibrage, nomme morceau par morceau : les parts
+     et leurs arrondis viennent du modele, `detailDehors()`, les mots d'ici.
+     Les noms du cash viennent d'AFFECTATIONS, comme partout : un libelle ecrit
+     ici serait un mot de plus pour les memes euros. */
+  const PHRASES_DEHORS = {
+    immobilier: trad('d’immobilier'),
+    nonCote: trad('de non coté'),
+    quotidien: trad('de {a} et d’{b}')
+      .replace('{a}', AFFECTATION_LABEL.courant.toLowerCase())
+      .replace('{b}', AFFECTATION_LABEL.precaution.toLowerCase()),
+    projet: trad('de {a}').replace('{a}', AFFECTATION_LABEL.projet.toLowerCase()),
+    sorti: trad('sortis à ta demande'),
+    autres: trad('d’autres avoirs'),
+  };
+  const dehorsDetail = detailDehors(per)
+    .map(x => `${fmtEUR0Texte(x.affiche)} ${PHRASES_DEHORS[x.cle]}`);
+
+  const aidePerimetre = `${trad('Ces cibles ne portent que sur')} ${trad('tes comptes d’investissement')} ${
+    trad('et leur trésorerie,')} ${fmtEUR0Texte(r.base)}. ${
+    trad("PEA, compte-titres, assurance-vie, PER, portefeuille de cryptomonnaies, avec leurs lignes et l’argent qui y attend d’être placé. Ton cash du quotidien, ton épargne de précaution, ton immobilier et ton non coté n’en font pas partie : ils ne s’arbitrent pas d’un clic, et les mélanger donnerait des pourcentages qu’aucune décision ne peut suivre. Allocation, elle, montre tout ton patrimoine.")}${
+    per.exclues.length ? ` ${trad('Ce que tu as sorti du rééquilibrage n’y compte pas non plus.')}` : ''}`;
 
   /* Profondeur libre : une classe decoupee porte sa cible en
      `classes.actions.core`, soit trois niveaux ; une lecture limitee a deux
@@ -805,6 +821,14 @@ function viewRebalance() {
     const sansCible = etat === 'aucune';
     const constat = !sansCible && !equilibre;
     const dansMarge = !sansCible && !constat && !horsMarge(row);
+    const ecart = sansCible ? trad('pas de cible')
+      : constat ? (Math.round(row.delta) === 0 ? ''
+        : `<b>${fmtEUR0(Math.abs(row.delta))}</b> ${row.delta > 0 ? trad('sous la cible') : trad('au-dessus de la cible')}`)
+      : dansMarge ? ''
+      : `<b class="${row.delta > 0 ? 'renfort' : ''}">${
+            row.delta > 0 ? '+' : '−'}${fmtEUR0(Math.abs(row.delta))}</b> ${
+          row.delta > 0 ? trad('à renforcer')
+          : row.cle === 'cashToInvest' ? trad('à placer') : trad('à alléger')}`;
     return `
     <li class="reeq-ligne">
       <div class="reeq-haut">
@@ -830,14 +854,6 @@ function viewRebalance() {
                 })()}` : ''}</span>
         <span class="reeq-droite">
           <b class="reeq-val">${fmtEUR0(row.value)}</b>
-          ${key && key.startsWith('classes.') ? `
-            <button class="btn icon xs" data-action="retirer-classe-cible"
-                    data-cle="${esc(key.split('.')[1])}"
-                    title="${trad('Sortir {c} du rééquilibrage').replace('{c}', esc(row.labelClasse || row.label))}">✕</button>` : ''}
-          ${key === CLE_TRESORERIE ? `
-            <button class="btn icon xs" data-action="retirer-classe-cible"
-                    data-cle="${esc(CLE_TRESORERIE)}"
-                    title="${trad('Sortir {c} du rééquilibrage').replace('{c}', esc(row.label))}">✕</button>` : ''}
         </span>
       </div>
       ${(() => {
@@ -860,43 +876,33 @@ function viewRebalance() {
         <span class="reeq-part">${fmtPct(row.pct, 1)}
           ${key ? `<span class="muted">· ${trad('cible')}</span>
             <select class="cible-champ" data-path="targets.${key}" data-type="num"
-                    aria-label="Cible pour ${esc(row.label)}">${
+                    aria-label="${esc(trad('Cible pour {c}').replace('{c}', row.label))}">${
               paliersCible(valeurCible(key)).map(v =>
                 `<option value="${v}" ${v === valeurCible(key) ? 'selected' : ''}>${v}</option>`).join('')
             }</select><span class="u">%</span>`
                 : `<span class="muted">· ${trad('cible')} ${fmtPct(row.targetPct, 0)}</span>`}</span>
-        <span class="reeq-ecart ${sansCible || constat || dansMarge ? 'muted' : 'a-faire'}">${sansCible ? trad('pas de cible')
-          : constat ? (Math.round(row.delta) === 0 ? trad('à la cible')
-            : `<b>${fmtEUR0(Math.abs(row.delta))}</b> ${row.delta > 0 ? trad('sous la cible') : trad('au-dessus de la cible')}`)
-          : dansMarge ? trad('dans la marge')
-          : `<b class="${row.delta > 0 ? 'renfort' : ''}">${
-                row.delta > 0 ? '+' : '−'}${fmtEUR0(Math.abs(row.delta))}</b> ${
-              row.delta > 0 ? trad('à renforcer')
-              : row.cle === 'cashToInvest' ? trad('à placer') : trad('à alléger')}`}</span>
+        ${ecart ? `<span class="reeq-ecart ${sansCible || constat ? 'muted' : 'a-faire'}">${ecart}</span>` : ''}
       </div>
     </li>`;
   };
 
   return `
-  <p class="perimetre perimetre-tete">${trad('Ces cibles ne portent que sur')}
-    <b>${trad('tes comptes d’investissement')}</b> ${trad('et leur trésorerie,')}
-    ${fmtEUR0(r.base)}${aide(trad("PEA, compte-titres, assurance-vie, PER, portefeuille de cryptomonnaies, avec leurs lignes et l’argent qui y attend d’être placé. Ton cash du quotidien, ton épargne de précaution, ton immobilier et ton non coté n’en font pas partie : ils ne s’arbitrent pas d’un clic, et les mélanger donnerait des pourcentages qu’aucune décision ne peut suivre. Allocation, elle, montre tout ton patrimoine."))}.</p>
-
   ${ciblesDOrigine() ? inviteCiblesOrigine() : ''}
 
-  <div class="card plan">
-    <div class="card-head"><h2>${etat === 'aucune' ? trad('Choisis un point de départ')
-      : `${trad('Ce qu’il y a à faire')}${aide(trad("Les mouvements qui ramènent chaque classe à sa cible. Quand tes pourcentages totalisent 100 %, ce qu’il faut vendre finance exactement ce qu’il faut acheter."))}`}</h2>
-      <span class="hint">${mouvements.length ? `${mouvements.length} ${mouvements.length > 1 ? trad('mouvements') : trad('mouvement')}`
-        : etat === 'aucune' ? trad('cibles à fixer') : equilibre ? trad('rien à faire') : trad('cibles à compléter')}</span></div>
+  <div class="card plan${etat !== 'aucune' && equilibre && !mouvements.length ? ' plan-seul' : ''}">
+    <div class="card-head"><h2>${etat === 'aucune'
+      ? `${trad('Choisis un point de départ')}${aide(aidePerimetre)}`
+      : `${trad('Ce qu’il y a à faire')}${aide(`${trad("Les mouvements qui ramènent chaque classe à sa cible. Quand tes pourcentages totalisent 100 %, ce qu’il faut vendre finance exactement ce qu’il faut acheter.")} ${trad(PHRASE_MARGE)} ${aidePerimetre}`)}`}</h2>
+      ${mouvements.length ? `<span class="hint">${mouvements.length} ${mouvements.length > 1 ? trad('mouvements') : trad('mouvement')}</span>`
+        : etat === 'aucune' ? `<span class="hint">${trad('cibles à fixer')}</span>`
+        : !equilibre ? `<span class="hint">${trad('cibles à compléter')}</span>`
+        : declenche ? `<span class="hint">${trad('Écarts inférieurs à 1 {dev}')}</span>`
+        : `<span class="hint plan-ok">${trad('✓ Rien à arbitrer')}</span>`}</div>
     ${etat === 'aucune' ? choixModelesCible(true)
       : !equilibre ? `<p class="empty">${sumT === 100
           ? trad('Tes cibles ne font pas exactement 100 % : le plan s’écrit quand elles les font.')
           : trad('Tes cibles totalisent {v} % : le plan s’écrit quand elles font 100 %.').replace('{v}', sumT)}</p>`
-      : !mouvements.length ? `<p class="empty">${declenche
-          ? trad('Les écarts font moins d’un euro : rien à arbitrer.')
-          : trad('✓ Chaque classe est dans sa marge : rien à arbitrer.')}</p>
-      <p class="hint" style="margin:8px 0 0">${trad(PHRASE_MARGE)}</p>`
+      : !mouvements.length ? ''
       : `
       <div class="plan-cols">
         ${alleger.length ? `<div>
@@ -909,8 +915,7 @@ function viewRebalance() {
           ${dispo && !alleger.every(c => c.cle === 'cashToInvest')
             ? `<p class="hint" style="margin:8px 0 0">${trad('Ta trésorerie disponible en couvre')} ${fmtEUR0(Math.min(dispo, totalAchat))} ${trad('sans rien vendre.')}</p>` : ''}
         </div>` : ''}
-      </div>
-      <p class="hint" style="margin:12px 0 0">${trad(PHRASE_MARGE)}</p>`}
+      </div>`}
   </div>
 
   ${!equilibre ? '' : carteVersementCible(r)}
@@ -932,21 +937,17 @@ function viewRebalance() {
   </div>`}
 
   <div class="card">
-    <div class="card-head"><h2>${trad('Allocation par classe')}${aide(`${trad('L’allocation stratégique : quelle part du portefeuille dans chaque classe d’actif. C’est la première décision, celle qui pèse le plus sur le résultat. Modifie une cible dans le champ, la jauge et le plan suivent.')}
-
-${trad('Le périmètre : tes comptes d’investissement (PEA, compte-titres, assurance-vie, PER, portefeuille crypto), avec leurs lignes et leur trésorerie à investir.')} ${
-      per.montantDehors > 0
-        ? `${fmtEUR0(per.montantDehors)} ${trad('restent dehors, soit')} ${dehorsDetail
-             .map(([, phrase, v]) => `${fmtEUR0(v)} ${trad(phrase)}`).join(', ')}.${
+    <div class="card-head"><h2>${trad('Allocation par classe')}${aide(`${trad('L’allocation stratégique : quelle part du portefeuille dans chaque classe d’actif. C’est la première décision, celle qui pèse le plus sur le résultat. Modifie une cible dans le champ, la jauge et le plan suivent.')} ${
+      trad('La base des cibles vaut {b}, dont {p} placés en bourse ({pct}).')
+        .replace('{b}', fmtEUR0Texte(r.base)).replace('{p}', fmtEUR0Texte(r.invested.value))
+        .replace('{pct}', fmtPct(r.invested.pct, 1))} ${
+      per.montantDehors > 0.005
+        ? `${fmtEUR0Texte(per.montantDehors)} ${trad('restent dehors, soit')} ${dehorsDetail.join(', ')}. ${
+            trad('En tout, tes avoirs font {v}.').replace('{v}', fmtEUR0Texte(per.brut))}${
            per.nonCote > 0 ? ` ${trad('Le non coté se suit en lignes de compte et non en lignes de marché : il se lit dans l’onglet')} ${SOUS_ONGLETS.allocation[0][1]}.` : ''}`
         : trad('Tout ton patrimoine y est.')}`)}</h2></div>
     <p class="tete-legende">${mentionBase(BASES.baseCibles, r.base)}</p>
-    ${per.exclues.length ? `<p class="perimetre exclues">
-      Sorties du rééquilibrage à ta demande :
-      ${per.exclues.map(x => `<button type="button" class="mois-lien" data-action="reintegrer-classe"
-          data-cle="${esc(x.cle)}" title="Remettre ${esc(x.label)} dans le rééquilibrage"
-          >${esc(x.label)}${x.value ? ` (${fmtEUR0(x.value)})` : ''}</button>`).join(', ')}.
-      Clique dessus pour les remettre.</p>` : ''}
+    ${phraseSorties(per)}
     ${per.horsAtteinte.length ? `<div class="note" style="margin:0 0 12px;
          background:color-mix(in oklab, var(--warning) 12%, var(--surface-1));
          border-color:color-mix(in oklab, var(--warning) 40%, transparent)">⚠ <span>
@@ -967,24 +968,19 @@ ${trad('Le périmètre : tes comptes d’investissement (PEA, compte-titres, ass
       : sumT < 100 ? trad('Total des cibles : {v} % · il en manque {x}').replace('{v}', sumT).replace('{x}', round2(100 - sumT))
       : trad('Total des cibles : {v} % · {x} de trop').replace('{v}', sumT).replace('{x}', round2(sumT - 100))}</p>`}
     <div class="row" style="gap:8px;margin-top:12px">
-      <button class="btn sm ghost" data-action="ajouter-classe-cible">${trad('+ Suivre une classe')}</button>
+      <span class="paire-btn">
+        <button class="btn sm ghost" data-action="ajouter-classe-cible">${trad('+ Suivre une classe')}</button>
+        ${r.classes.length || r.cash ? `
+        <button class="btn sm ghost" data-action="sortir-classe-cible">${trad('− Sortir une classe')}</button>` : ''}
+      </span>
       <button class="btn sm ghost" data-action="choisir-modele-cible">${trad('Partir d’un modèle')}</button>
     </div>
-    <dl class="kv reeq-pied">
-      <dt>${BASES.placeBourse.nom}</dt><dd>${fmtEUR(r.invested.value)} <span class="muted">· ${fmtPct(r.invested.pct, 1)}</span></dd>
-      <dt>${BASES.baseCibles.nom}<span class="sub">${trad('base des pourcentages ci-dessus')}</span></dt><dd>${fmtEUR(r.base)}</dd>
-      ${per.montantDehors > 0 ? `<dt class="muted">${trad('Reste de')} ${BASES.avoirs.nom.toLowerCase()}${trad(', non arbitrable')}<span class="sub">${
-        esc(dehorsDetail.map(([lib]) => lib).join(' · '))}${trad(', suivis dans l’')}<button type="button"
-          class="mois-lien" data-action="sous-onglet" data-route="allocation"
-          >${trad('onglet')} ${SOUS_ONGLETS.allocation[0][1]}</button></span></dt>
-        <dd class="muted">${fmtEUR(per.montantDehors)}</dd>
-      <dt>${BASES.avoirs.nom}</dt><dd>${fmtEUR(per.brut)}</dd>` : ''}
-    </dl>
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>${ROLES.core} ${trad('et satellites')}${aide(trad("À l’intérieur de ce qui est placé en bourse : ce que tu alimentes sans le remettre en question, et ce que tu arbitres. Le core n’est pas de l’argent immobile, c’est souvent là qu’arrive l’essentiel des versements : c’est de l’argent que tu ne comptes pas vendre. C’est une lecture, pas un objectif : le plan de rééquilibrage ne vient que des classes. Poser une seconde série de cibles sur ce même argent pourrait la contredire sans que rien ne le signale."))}</h2></div>
-    <p class="tete-legende">${mentionBase(BASES.baseCibles, rr.base)}</p>
+    <div class="card-head"><h2>${ROLES.core} ${trad('et satellites')}${aide(`${trad("À l’intérieur de la base de tes cibles : ce que tu alimentes sans le remettre en question, et ce que tu arbitres. Le core n’est pas de l’argent immobile, c’est souvent là qu’arrive l’essentiel des versements : c’est de l’argent que tu ne comptes pas vendre. C’est une lecture, pas un objectif : le plan de rééquilibrage ne vient que des classes.")}${
+      rr.parNature.some(n => n.nature === 'Titre en direct')
+        ? ` ${trad('Dans les barres, les hachures marquent un titre en direct et le plein un fonds : cette nature se corrige dans la fiche de chaque ligne.')}` : ''}`)}</h2></div>
     ${diagnosticRoles(rr)}
     <ul class="reeq">
       ${rr.roles.map(x => {
@@ -1022,10 +1018,6 @@ ${trad('Le périmètre : tes comptes d’investissement (PEA, compte-titres, ass
         </li>`;
       }).join('')}
     </ul>
-    ${rr.parNature.some(n => n.nature === 'Titre en direct') ? `
-      <p class="hint" style="margin:12px 0 0">
-        ${trad('Hachuré : titre en direct. Plein : fonds.')}${aide(trad("La nature est déduite de l’instrument et se corrige dans la fiche de chaque ligne. Elle n’entre pas dans les cibles, qui portent sur la classe d’actif : sur le risque, pas sur l’enveloppe."))}
-      </p>` : ''}
   </div>`;
 }
 
@@ -1079,9 +1071,8 @@ function carteVersementCible(r) {
   const montant = Math.max(0, round2(num(projectionSettings().monthly)));
   return `
   <div class="card">
-    <div class="card-head"><h2>${trad('Ton prochain versement')}</h2></div>
-    <p class="hint" style="margin:0 0 8px">${trad('Une répartition par classe, qui rapproche tes parts de tes cibles sans rien vendre. Elle ne choisit aucun titre et n’exécute rien.')}</p>
-    <div class="field"><label for="versementCible">${trad('Montant à investir ({dev})')}</label>
+    <div class="card-head"><h2>${trad('Ton prochain versement')}${aide(trad('Une répartition par classe, qui rapproche tes parts de tes cibles sans rien vendre. Elle ne choisit aucun titre et n’exécute rien.'))}</h2></div>
+    <div class="field versement-champ"><label for="versementCible">${trad('Montant à investir ({dev})')}</label>
       <input type="number" step="0.01" min="0" inputmode="decimal" id="versementCible"
              value="${montant || ''}" placeholder="0"></div>
     <div id="versementRepartition">${listeVersement(r, montant)}</div>
@@ -1094,8 +1085,16 @@ function listeVersement(r, montant) {
       .replace('{v}', fmtEUR0(Math.max(0, entier)))}</p>` : '';
   const parts = planEquilibre(r) ? repartirVersement(r, montant) : [];
   if (!parts.length) return avis || `<p class="hint" style="margin:0">${trad('Indique un montant : sa répartition s’affiche ici.')}</p>`;
-  return `${avis}<div class="plan-cols"><div><ul>${parts.map(p => `
-    <li><b>${esc(p.label)}</b> <span class="montant-plan renfort">+${fmtEUR0(p.montant)}</span></li>`).join('')}</ul></div></div>`;
+  return `${avis}<ul class="versement-liste">${parts.map(p => `
+    <li><span>${esc(p.label)}</span> <span class="montant-plan renfort">+${fmtEUR0(p.montant)}</span></li>`).join('')}</ul>`;
+}
+
+function phraseSorties(per) {
+  if (!per.exclues.length) return '';
+  return `<p class="perimetre exclues">${trad('Sorties du rééquilibrage, à remettre d’un geste :')}
+    ${per.exclues.map(x => `<button type="button" class="mois-lien" data-action="reintegrer-classe"
+        data-cle="${esc(x.cle)}" title="${esc(trad('Remettre {c} dans le rééquilibrage').replace('{c}', x.label))}"
+        >${esc(x.label)}${x.value ? ` (${fmtEUR0(x.value)})` : ''}</button>`).join(', ')}.</p>`;
 }
 
 let historyShowLegacy = false;
