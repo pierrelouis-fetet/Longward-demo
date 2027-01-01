@@ -55,13 +55,14 @@
   --surface-2: #f0f0f4;
   /* La page a le fond des sections : une section n'est pas une boite posee
      sur un fond, c'est un morceau de la page. `--surface-1` reste le fond de
-     ce qui flotte (fenetres, menus, champs). En hexadecimal et non en
+     ce qui flotte (menus, bulles, champs) ; une fenetre prend celui de la
+     page. En hexadecimal et non en
      `var()` : le controle des contrastes lit la valeur du jeton. */
   --page: #ffffff;
-  /* Le fond sur lequel un element est pose : la page, ou la surface de ce qui
-     flotte quand il vit dans une fenetre. Ce qui doit se fondre dans son
-     support (entete colle d'un tableau, ligne qui couvre ses actions, anneau
-     d'un curseur) se peint de ce jeton, jamais de `--surface-1` en dur : en
+  /* Le fond sur lequel un element est pose : celui de la page, que la
+     fenetre reprend a son compte. Ce qui doit se fondre dans son support
+     (entete colle d'un tableau, ligne qui couvre ses actions, anneau d'un
+     curseur) se peint de ce jeton, jamais de `--surface-1` en dur : en
      sombre, la page est noire et la surface ne l'est pas. */
   --fond-local: var(--page);
   --sidebar: #ffffff;
@@ -236,7 +237,8 @@
      l'application vers le meme air de famille. Un fond qui ne raconte rien
      laisse la couleur aux seuls chiffres, comme chez les applications de
      courtage. `--surface-1` reste un cran au-dessus du noir : c'est ce qui
-     detache une fenetre, un champ ou la barre du bas de la page. */
+     detache un champ, une bulle ou la barre du bas de la page. Une fenetre,
+     elle, prend le noir de la page : voir `.modal-panel`. */
   --surface-1: #131316;
   --surface-2: #1d1d21;
   --page: #000000;

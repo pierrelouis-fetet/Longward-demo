@@ -770,8 +770,13 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
      qui depasse. */
   min-width: 0;
   display: flex; flex-direction: column;
-  --fond-local: var(--surface-1);
-  background: var(--surface-1); border: 1px solid var(--border-strong);
+  /* LA FENETRE EST FAITE DU FOND DE LA PAGE, noir profond en sombre. Une
+     feuille grise posee sur une page noire ferait deux themes cote a cote. Ce
+     qui la detache ne tient pas a sa teinte : le voile qui assombrit la page,
+     son filet et ses coins. Les champs gardent `--surface-1`, un cran
+     au-dessus, et c'est ce cran qui les rend visibles dedans. */
+  --fond-local: var(--page);
+  background: var(--page); border: 1px solid var(--border-strong);
   border-radius: var(--radius); box-shadow: var(--ombre-fenetre);
   animation: modal-entree var(--duree-fenetre) cubic-bezier(.22, .68, .28, 1);
   /* Le panneau annonce ce qu'il va animer : Safari lui donne alors sa propre

@@ -6,13 +6,17 @@ Les règles de mise en page et de composant, apprises écran par écran.
 
 - **Une section n'est pas une boîte.** Ni aplat, ni filet, ni ombre : la page et
   ses sections partagent le même fond, `--page` (blanc en clair, noir pur en
-  sombre ; `--surface-1` est le fond de ce qui flotte), et c'est le
+  sombre ; `--surface-1`, un cran au-dessus, est le fond des champs, des
+  bulles et de la barre du bas), et c'est le
   blanc, puis le titre, qui séparent une section de sa voisine. Les cadres
   masquaient sept retraits différents sur une même page, de 30 à 55 px ; sans
   eux, **toutes les sections tombent sur le même bord de lecture**. C'est `.view`
   qui porte la marge latérale, 30 px au bureau et 20 px au téléphone, et
   `--marge-carte` n'a pas de composante horizontale. Deux sections côte à côte
-  sont séparées par `--ecart-colonnes`, jamais par un filet. Ce qui flotte garde
+  sont séparées par `--ecart-colonnes`, jamais par un filet. Une fenêtre et le panneau des notifications prennent eux aussi le fond de la
+  page : une feuille grise sur une page noire ferait deux thèmes côte à côte.
+  La fenêtre se détache par le voile qui assombrit la page, son filet et ses
+  coins ; le panneau des notifications, sans voile, par son filet et son ombre. Ce qui flotte garde
   son cadre : fenêtres, menus, infobulles, barre du bas, champs, le bouton qui
   conclut une fenêtre ou une fiche, et les bandeaux qui signalent (alerte). L'en-tête d'un groupe de comptes est un titre
   collé, sur le fond de la page, sans cadre ni aplat. La classe
