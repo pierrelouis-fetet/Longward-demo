@@ -1174,11 +1174,15 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     column-gap: 40px; align-items: start;
   }
-  .card.ptf > .card-head { grid-column: 1 / -1; }
-  .card.ptf > .ptf-lab, .card.ptf > .ptf-total { grid-column: 1; }
-  .card.ptf > .ptf-compo, .card.ptf > .ptf-pv { grid-column: 2; }
-  .card.ptf > .ptf-jour { grid-column: 1 / -1; }
-  .card.ptf > .ptf-compo { margin-top: 6px; padding-top: 0; border-top: none; }
+  .card.ptf { grid-template-rows: auto auto auto auto 1fr; }
+  .card.ptf > .card-head { grid-column: 1 / -1; grid-row: 1; }
+  .card.ptf > .ptf-lab { grid-column: 1; grid-row: 2; }
+  .card.ptf > .ptf-total { grid-column: 1; grid-row: 3; }
+  .card.ptf > .ptf-graphique { grid-column: 1; grid-row: 4 / span 2; margin-top: 14px; }
+  .card.ptf > .ptf-gain { grid-column: 2; grid-row: 2 / span 3; }
+  .card.ptf > .ptf-compo { grid-column: 2; grid-row: 5; align-self: start; }
+  .card.ptf > .ptf-jour { grid-column: 1 / -1; grid-row: 6; }
+  .card.ptf > .ptf-gain { margin-top: 6px; padding-top: 0; border-top: none; }
 }
 @media (hover: hover) { .repart-inerte:hover .repart-nom { color: inherit; } }
 .repart-haut { display: flex; align-items: baseline; gap: 9px; }

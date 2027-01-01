@@ -1949,7 +1949,7 @@ suite('La carte Portefeuille se lit de haut en bas', () => {
 
   test('le gain est un bloc à part, avec son explication', () => {
     const c = carte();
-    vrai(/<div class="ptf-pv">/.test(c), 'il ne rejoint pas les lignes de composition');
+    vrai(/<div class="ptf-pv ptf-gain">/.test(c), 'il ne rejoint pas les lignes de composition');
     vrai(/trad\('Plus-value latente'\)\}\$\{aide\(/.test(c),
       'son intitulé porte une aide');
     /* `aide()` rend un span avec `role` et `tabindex`, et `monteAides` l'ecoute :

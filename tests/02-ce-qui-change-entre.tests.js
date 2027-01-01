@@ -499,7 +499,8 @@ suite('Le total des lignes de titres suit leurs filtres', () => {
     const iT = carte.indexOf('<p class="total-vus">');
     vrai(iM > 0 && iT > iM && iT < carte.indexOf('<div class="liste-mobile">'),
       'le sous-total vient juste sous le compte des lignes');
-    vrai(/\$\{!ps\.length \? '' : `<p class="total-vus">/.test(carte), 'et ne se pose pas sans ligne');
+    vrai(/\$\{!ps\.length \|\| ps\.length === Store\.state\.positions\.length \? '' : `<p class="total-vus">/.test(carte),
+      'et ne se pose ni sans ligne, ni quand la liste montre tout le portefeuille');
     vrai(/<b>\$\{fmtEUR\(vus\.value\)\}<\/b>/.test(carte), 'le montant est celui des lignes affichées');
     vrai(/<td>\$\{fmtEUR\(vus\.value\)\}<\/td><td>\$\{fmtEUR\(vus\.invested\)\}<\/td>/.test(carte),
       'le pied du tableau aussi');

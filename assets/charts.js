@@ -1493,16 +1493,51 @@ const Charts = (() => {
         : values[values.length - 1] >= values[0] ? cssv('--good') : cssv('--critical'));
       const arrivee = !!(el.closest && el.closest('.vue-entre'));
       const fin = { cx: x(values.length - 1), cy: y(values[values.length - 1]) };
-      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
-        ${opts.relief ? `<defs><linearGradient id="degradePatrimoine" x2="0" y2="1">
+      /* SOUS SON NIVEAU DE DEPART, LA COURBE CHANGE D'ENCRE (`opts.sousDepart`).
+         Le depart est le premier point : ce qui passe dessous vaut moins qu'au
+         debut de la periode, et se trace dans la couleur des baisses. Aucune
+         ligne de repere n'est posee : la frontiere se lit a l'endroit ou
+         l'encre change, et un trait de plus chargerait un dessin qui n'a ni axe
+         ni graduation.
+
+         Un degrade vertical a arret franc, en coordonnees du dessin : la
+         frontiere est une ordonnee, donc une seule coupe horizontale colore le
+         trait et son relief d'un coup, sans decouper la courbe en segments.
+         Rien ne change tant que la courbe ne descend pas d'un pixel sous son
+         depart. Une fois l'encre posee, un seul seuil vaut pour tout le
+         dessin : le degrade coupe au niveau du depart, donc un point se peint
+         comme le trait qui y arrive, en baisse des qu'il vaut moins que le
+         premier. */
+      const baisse = cssv('--critical');
+      const yDepart = y(values[0]);
+      const sousDepart = !!opts.sousDepart && !!baisse && values.some(v => y(v) - yDepart >= 1);
+      const encre = v => (sousDepart && v < values[0] ? baisse : col);
+      const colFin = encre(values[values.length - 1]);
+      const yHaut = Math.min(...values.map(y));
+      const coupe = Math.max(0, Math.min(1, (yDepart - yHaut) / ((H - yHaut) || 1)));
+      const fondu = 0.26 * (1 - coupe);
+      const relief = !sousDepart
+        ? `<defs><linearGradient id="degradePatrimoine" x2="0" y2="1">
           <stop stop-color="${col}" stop-opacity=".26"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
-        </linearGradient></defs>
+        </linearGradient></defs>`
+        : `<defs><linearGradient id="degradePatrimoine" x2="0" y2="1">
+          <stop stop-color="${col}" stop-opacity=".26"/>
+          <stop offset="${coupe}" stop-color="${col}" stop-opacity="${fondu}"/>
+          <stop offset="${coupe}" stop-color="${baisse}" stop-opacity="${fondu}"/>
+          <stop offset="1" stop-color="${baisse}" stop-opacity="0"/>
+        </linearGradient></defs>`;
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+        ${sousDepart ? `<defs><linearGradient id="traitSousDepart" gradientUnits="userSpaceOnUse"
+            x1="0" y1="0" x2="0" y2="${H}">
+          <stop offset="${yDepart / H}" stop-color="${col}"/><stop offset="${yDepart / H}" stop-color="${baisse}"/>
+        </linearGradient></defs>` : ''}
+        ${opts.relief ? `${relief}
         <polygon points="0,${H} ${pts} ${W},${H}" fill="url(#degradePatrimoine)"/>`
         : `<polygon points="0,${H} ${pts} ${W},${H}" fill="${col}" fill-opacity=".12"/>`}
 
-        <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
-        ${arrivee ? `<circle class="spark-halo" cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>` : ''}
-        <circle cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>
+        <polyline points="${pts}" fill="none" stroke="${sousDepart ? 'url(#traitSousDepart)' : col}" stroke-width="2" stroke-linejoin="round"/>
+        ${arrivee ? `<circle class="spark-halo" cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${colFin}"/>` : ''}
+        <circle cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${colFin}"/>
         <circle class="spark-curseur" r="4" fill="${col}" stroke="${cssv('--page') || '#fff'}"
                 stroke-width="2" style="display:none"/>
       </svg>`;
@@ -1521,14 +1556,19 @@ const Charts = (() => {
         curseur.style.display = '';
         curseur.setAttribute('cx', x(i));
         curseur.setAttribute('cy', y(values[i]));
+        curseur.setAttribute('fill', encre(values[i]));
         /* LA DATE AU-DESSUS, LE MONTANT EN DESSOUS. En ligne, separes d'un point
            median, les deux se disputeraient la meme lecture et la date
            gagnerait -- elle finirait la phrase. Empiles, l'oeil prend le montant
            d'un coup et la date le situe. `tt-head` est le meme intitule que la
            bulle de la courbe d'evolution : petites capitales, encre secondaire,
            aucune couleur nouvelle. */
+        /* LE MONTANT S'ECRIT COMME CELUI QU'IL ILLUSTRE. A l'euro par defaut ;
+           une carte dont le grand chiffre porte ses centimes passe `format`,
+           sinon le dernier point dirait un autre nombre que le total pose
+           au-dessus de lui. */
         tip.innerHTML = `<div class="tt-head">${opts.labels[i]}</div>`
-          + `<b>${fmtEUR0(values[i])}</b>`;
+          + `<b>${(opts.format || fmtEUR0)(values[i])}</b>`;
         tip.hidden = false;                  // l'attribut hidden gagnerait sur un style inline
         const tw = tip.offsetWidth;
         tip.style.left = Math.max(0, Math.min(W - tw, x(i) - tw / 2)) + 'px';

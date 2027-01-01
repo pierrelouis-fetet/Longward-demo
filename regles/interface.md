@@ -189,6 +189,16 @@ Les règles de mise en page et de composant, apprises écran par écran.
   titres suivent aussitôt. Elle remplace la précédente, qui faisait ouvrir la
   page par une carte du jour à part. Une règle générale ne défait pas une
   décision prise ; on la lit avant de proposer.
+  Dans cette carte, l'ordre est le total, le gain, la courbe de la valeur, puis
+  la composition. La courbe est celle de l'Aperçu, même composant et même
+  fenêtre, et elle ne se trace que si elle finit sur le total écrit au-dessus
+  d'elle : `pointsCourbeMarches()` rend une série vide dès que les relevés ne
+  suivent pas le périmètre du total du jour. Le sous-total des lignes ne se dit
+  que sous un filtre qui en retire : sans filtre, il redirait « Placements ».
+- **Sous son niveau de départ, une petite courbe change d'encre.** La partie qui
+  passe sous le premier point de la période se trace dans la couleur des
+  baisses, sans ligne de repère : la frontière se lit là où l'encre change
+  (`sousDepart`, dans `Charts.sparkline`).
 - **Une page qui ne peut rien montrer dit ce qui la remplirait**, et ne montre
   rien d'autre. Allocation répartissait 0 € entre sept classes, Projection étalait
   des zéros sur cinquante ans : commenter chaque carte aurait remplacé six zéros

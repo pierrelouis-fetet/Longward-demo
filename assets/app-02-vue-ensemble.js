@@ -617,7 +617,7 @@ function mountOverview() {
        calcule. Les abscisses suivent les jours (`positions`). */
     const pts = pointsAn(v.depuis, evoNet);
     Charts.sparkline($('#heroSpark'), pts.map(p => p.valeur),
-      { labels: pts.map(p => p.label), height: 80, relief: true, positions: pts.map(p => Date.parse(p.jour)) });
+      { labels: pts.map(p => p.label), height: 80, relief: true, sousDepart: true, positions: pts.map(p => Date.parse(p.jour)) });
   })();
   if (!$('.apercu-edition')) defilerHeros();
 }

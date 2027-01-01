@@ -1306,8 +1306,15 @@ suite('Pièges de source', () => {
        dessous, elle, porte sa propre plage et son axe. C'est cette liaison que
        le test fige : si la courbe cessait de lire `varAn.depuis`, elle
        deviendrait un doublon. */
-    eq((source.match(/Charts\.sparkline/g) || []).length, 1,
-      'une seule sparkline, et une seule montee');
+    /* Deux petites courbes dans l'application, une par ecran et chacune sous
+       le grand chiffre qu'elle illustre : le patrimoine sur l'apercu, le
+       portefeuille sur Marches. Une troisieme, ou une seconde sur le meme
+       ecran, serait le doublon que ce test interdit. */
+    eq((source.match(/Charts\.sparkline/g) || []).length, 2,
+      'une petite courbe par écran qui en porte, et une seule montée chacune');
+    vrai(/Charts\.sparkline\(\$\('#ptfSpark'\), ptsMarches\.map\(p => p\.valeur\)/.test(source)
+      && /const ptsMarches = pointsCourbeMarches\(\);/.test(source),
+      'celle de Marchés trace la série du modèle, qui finit sur le total de sa carte');
     vrai(/pointsAn\(varAn\.depuis, evoNet\)/.test(source),
       'sa fenêtre est celle de la variation annoncée à côté, jamais une autre');
     vrai(/const pts = pointsAn\(v\.depuis, evoNet\);/.test(source),

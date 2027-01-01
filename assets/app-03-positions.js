@@ -925,7 +925,7 @@ function viewPositions() {
             >${trad(nom)} ${tri.dir === 'desc' ? '↓' : '↑'}</button>`;
         })()}
     </div>
-    ${!ps.length ? '' : `<p class="total-vus">
+    ${!ps.length || ps.length === Store.state.positions.length ? '' : `<p class="total-vus">
       <span>${libelleVus}</span><b>${fmtEUR(vus.value)}</b>
     </p>`}
     <div class="liste-mobile">
@@ -934,7 +934,7 @@ function viewPositions() {
         return ligneListe({
           action: 'open-position', index: i,
           titre: p.name || 'Sans nom',
-          sous: `${ASSET_CLASSES[assetClassDe(p)]} · ${ROLES[roleDe(p)]} · ${ACC[p.account]?.label || ''}`,
+          sous: `${ASSET_CLASSES[assetClassDe(p)]} · ${ACC[p.account]?.label || ''}`,
           valeur: fmtEURCompact(v),
           second: pe == null ? trad('prix de revient manquant')
             : `${fmtSigned(pe)} <span class="muted">·</span> ${fmtSignedPct(pp, 1)}`,
@@ -1055,21 +1055,16 @@ function viewPositions() {
     const pvVal = pnl.pct == null ? null
       : `${fmtSigned(pnl.pnl)} (${fmtSignedPct(pnl.pct)})`;
     if (!parts.length) return '';
+    const ptsMarches = pointsCourbeMarches();
     return `
   <div class="card repart ptf">
     <div class="card-head"><h2>${trad('Portefeuille')}</h2></div>
     <p class="ptf-lab">${trad('Valeur du portefeuille')}</p>
     <p class="ptf-total">${fmtEUR(st.balance)}</p>
-    <dl class="ptf-compo">${parts.map(x => `
-      <dt><button type="button" class="ptf-compo-lien" data-action="apercu"
-                  data-apercu="${esc(x.apercu)}"
-                  title="${esc(`${trad('Voir le détail de')} ${trad(x.label)}`)}"
-            >${esc(trad(x.label))}</button></dt>
-      <dd>${fmtEUR(x.value)}</dd>`).join('')}
-    </dl>
-    <div class="ptf-pv">
+    <div class="ptf-pv ptf-gain">
       <p class="ptf-pv-lab">${trad('Plus-value latente')}${aide(trad(
-        'Écart entre la valeur actuelle et le coût d’achat des positions que tu détiens encore. Les plus-values déjà réalisées lors de ventes n’y sont pas, et Longward ne suit aucun dividende.'))}</p>
+        'Écart entre la valeur actuelle et le coût d’achat des positions que tu détiens encore. Les plus-values déjà réalisées lors de ventes n’y sont pas, et Longward ne suit aucun dividende.')
+        + (ptsMarches.length ? ` ${trad('La courbe suit la valeur des comptes de marché, versements et retraits compris.')}` : ''))}</p>
       ${pvVal == null ? `
       <p class="ptf-pv-val muted">${trad('Indisponible')}</p>
       <p class="ptf-pv-sec">${trad('Aucun prix d’achat renseigné sur tes placements')}</p>`
@@ -1079,6 +1074,20 @@ function viewPositions() {
         : trad('sur les positions détenues, hors {n} sans prix d’achat')
             .replace('{n}', pnl.sansBase)}</p>`}
     </div>
+    ${!ptsMarches.length ? '' : `
+    <div class="hero-graphique ptf-graphique">
+      <div class="hero-spark" id="ptfSpark"></div>
+      <div class="hero-dates" aria-hidden="true">
+        <span>${esc(ptsMarches[0].label)}</span><span>${trad('Aujourd’hui')}</span>
+      </div>
+    </div>`}
+    <dl class="ptf-compo">${parts.map(x => `
+      <dt><button type="button" class="ptf-compo-lien" data-action="apercu"
+                  data-apercu="${esc(x.apercu)}"
+                  title="${esc(`${trad('Voir le détail de')} ${trad(x.label)}`)}"
+            >${esc(trad(x.label))}</button></dt>
+      <dd>${fmtEUR(x.value)}</dd>`).join('')}
+    </dl>
     ${sectionJour()}
   </div>`;
   })()}
@@ -1459,6 +1468,16 @@ function mountPositions() {
 
   if (!Store.state.positions.length) return;
   mountReperes();
+  /* La courbe du portefeuille, sur les points que la carte a rendus. `mount()`
+     sort en silence quand le conteneur n'est pas la, donc une serie vide ou
+     un portefeuille sans part ne demandent aucune garde ici. `format` : le
+     total de cette carte porte ses centimes, la bulle du jour aussi. */
+  const ptsMarches = pointsCourbeMarches();
+  if (ptsMarches.length) {
+    Charts.sparkline($('#ptfSpark'), ptsMarches.map(p => p.valeur),
+      { labels: ptsMarches.map(p => p.label), height: 96, relief: true, sousDepart: true, format: fmtEUR,
+        positions: ptsMarches.map(p => Date.parse(p.jour)) });
+  }
 }
 
 partieChargee('assets/app-03-positions.js');

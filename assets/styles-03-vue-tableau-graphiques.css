@@ -1887,6 +1887,38 @@ body[data-vue="overview"] #view > .hero .hero-haut:not(:has(.hero-graphique)) {
   #view .repart-synthese .repart-ligne { padding-block: 4px; min-height: 44px; }
 }
 
+/* LE PORTEFEUILLE OUVRE MARCHES COMME LE PATRIMOINE OUVRE L'APERCU, sur un
+   telephone : l'intitule, le montant a la taille du heros, le gain en une
+   ligne, puis la courbe d'un bord de l'ecran a l'autre.
+
+   Le montant porte ses centimes, que celui de l'apercu n'a pas : sa taille suit
+   la fenetre sur une pente plus douce, pour qu'un portefeuille a sept chiffres
+   tienne sur une ligne a 375 px, et `break-word` garde le dernier recours.
+   Le titre de la carte ne s'affiche pas : l'intitule du montant la nomme deja.
+   La courbe reprend les marges de celle de l'apercu, et pour la meme raison :
+   a droite, le point du jour et le curseur depassent du trace.
+   Le bloc du jour garde son filet : il ouvre un autre sujet. */
+@media (max-width: 700px) {
+  .card.ptf > .card-head { display: none; }
+  .card.ptf > .ptf-lab { margin-top: 0; font-size: var(--font-md); }
+  .card.ptf > .ptf-total {
+    font-size: clamp(var(--font-2xl), 10.6vw, var(--font-montant-tel));
+    line-height: 1.1; overflow-wrap: break-word;
+  }
+  .card.ptf > .ptf-gain {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px;
+    margin: 4px 0 0; padding-top: 0; border-top: none;
+  }
+  .card.ptf > .ptf-gain > .ptf-pv-val {
+    order: 1; flex: 0 0 100%; margin: 0; font-size: var(--font-md); font-weight: 650;
+  }
+  .card.ptf > .ptf-gain > .ptf-pv-lab { order: 2; }
+  .card.ptf > .ptf-gain > .ptf-pv-sec { order: 3; margin: 0; }
+  .card.ptf > .ptf-graphique { margin-top: 14px; }
+  .card.ptf > .ptf-graphique .hero-spark { margin-inline: -20px -14px; }
+  .card.ptf > .ptf-compo { margin-top: 16px; padding-top: 0; border-top: none; }
+}
+
 #view .indicateurs .retenir-item { padding: 0; }
 #view .indicateurs summary {
   display: grid; position: relative; min-height: 44px; padding-right: 16px;

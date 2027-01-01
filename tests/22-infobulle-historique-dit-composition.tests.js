@@ -1138,8 +1138,9 @@ suite('Le hero illustre sa variation, ses points espacés selon leur date', () =
     /* Discrete : un trait fin, un remplissage a douze pour cent, aucune ombre. */
     vrai(/stroke-width="2"/.test(f), 'trait fin');
     vrai(/fill-opacity="\.12"/.test(f), 'remplissage très léger');
-    vrai(/opts\.relief \? `<defs><linearGradient/.test(f) && f.includes("cssv('--accent')"),
-      'le dégradé reprend l’accent et reste réservé à la courbe de l’accueil');
+    vrai(/const relief = !sousDepart\s+\? `<defs><linearGradient id="degradePatrimoine"/.test(f)
+      && /\$\{opts\.relief \? `\$\{relief\}/.test(f) && f.includes("cssv('--accent')"),
+      'le dégradé reprend l’accent et reste réservé aux courbes qui le demandent');
     for (const interdit of ['filter:', 'drop-shadow', 'animate']) {
       vrai(!f.includes(interdit), `aucun ${interdit}`);
     }
@@ -1598,8 +1599,8 @@ suite('La courbe du hero s’explore au doigt', () => {
        qu'elle finissait la phrase. */
     vrai(/tip\.innerHTML = `<div class="tt-head">\$\{opts\.labels\[i\]\}<\/div>`/.test(b),
       'la date ouvre la bulle, dans l’intitulé partagé des infobulles');
-    vrai(/\+ `<b>\$\{fmtEUR0\(values\[i\]\)\}<\/b>`;/.test(b),
-      'et le montant la suit, lu au point et non à la moyenne');
+    vrai(/\+ `<b>\$\{\(opts\.format \|\| fmtEUR0\)\(values\[i\]\)\}<\/b>`;/.test(b),
+      'et le montant la suit, lu au point et non à la moyenne, écrit comme le chiffre qu’il illustre');
     vrai(!/·/.test(b.replace(/\/\*[\s\S]*?\*\//g, '')),
       'plus aucune séparation en ligne');
     /* Deux informations, pas dix. */

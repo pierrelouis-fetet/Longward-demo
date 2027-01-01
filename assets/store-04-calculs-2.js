@@ -564,6 +564,86 @@ function indexLePlusProche(xs, px) {
   return i;
 }
 
+/* --- LA VALEUR DES COMPTES DE MARCHE, RELEVE PAR RELEVE ---------------------
+
+   La courbe de l'ecran Marches finit sur le grand chiffre ecrit au-dessus
+   d'elle, `stockTotals().balance` : les titres, le cash affecte a investir et
+   les lignes manuelles des comptes du groupe bourse. Un releve ne sait pas
+   dire l'affectation d'un cash, il porte un montant par compte. La seule
+   grandeur qui existe des deux cotes est donc la valeur des comptes de marche,
+   ceux dont le type est du groupe bourse, crypto comprise.
+
+   ELLE COMPTE CE QUE LE RELEVE DISAIT, y compris d'un compte archive depuis ou
+   d'une ancienne colonne de cash d'un courtier : `ACCOUNTS` les porte, et leur
+   montant faisait partie du portefeuille de ce mois-la.
+
+   ABSENT N'EST PAS ZERO, avec la convention de `rowIsEmpty()` : c'est la
+   presence de la clef qui tranche, `null` et la chaine vide comptent pour
+   absentes. Un releve qui ne dit rien d'aucun compte de marche rend `null` et
+   ne donne pas de point ; un releve qui les declare a zero en donne un. */
+const estCompteDeMarche = c => typeCompte(c.type).groupe === 'bourse';
+
+function valeurMarchesDuReleve(row) {
+  const v = (row && row.v) || {};
+  let dit = false, somme = 0;
+  for (const a of ACCOUNTS) {
+    if (a.group !== 'bourse') continue;
+    const x = v[a.id];
+    if (x == null || x === '') continue;
+    dit = true;
+    somme += num(x);
+  }
+  return dit ? round2(somme) : null;
+}
+
+function marchesDuJour() {
+  const ouverts = comptesOuverts();
+  const porte = (c, garde) => (c.cash || [])
+    .some(e => num(e.montant) !== 0 && garde(e.affectation));
+  const investirAilleurs = ouverts
+    .some(c => !estCompteDeMarche(c) && porte(c, a => a === 'investir'));
+  const autreCashIci = ouverts
+    .some(c => estCompteDeMarche(c) && porte(c, a => a !== 'investir'));
+  const valeur = ouverts.filter(estCompteDeMarche)
+    .reduce((s, c) => s + nowValue(c.id), 0);
+  const total = stockTotals().balance;
+  return { valeur, total,
+           comparable: !investirAilleurs && !autreCashIci && Math.abs(valeur - total) < 0.005 };
+}
+
+/* LA SERIE, SUR LA FENETRE DU HEROS DE L'APERCU. Elle ne choisit pas sa
+   periode : on lui passe le `depuis` de `variationAn()`, pour que les deux
+   courbes couvrent les memes mois. Les releves de la fenetre qui parlent des
+   comptes de marche, puis le jour, au montant du grand chiffre. Aucun mois
+   n'est comble.
+
+   Vide quand le jour n'est pas comparable : une courbe qui finirait sur un
+   autre montant que celui ecrit au-dessus d'elle contredirait sa carte, et une
+   donnee qu'on ne sait pas reconstruire ne se dessine pas. */
+function pointsMarchesAn(depuis, aujourdhui = todayISO()) {
+  if (!depuis) return [];
+  const jour = marchesDuJour();
+  if (!jour.comparable) return [];
+  const pts = [];
+  for (const r of Store.state.monthly) {
+    if (String(r.date) < String(depuis) || String(r.date) > String(aujourdhui)) continue;
+    const valeur = valeurMarchesDuReleve(r);
+    if (valeur == null) continue;
+    pts.push({ valeur, label: fmtMoisAn(r.date), jour: jourDuReleve(r, aujourdhui) });
+  }
+  pts.push({ valeur: jour.total, label: trad('Auj.'), jour: String(aujourdhui) });
+  return pts;
+}
+
+/* Ce que la carte du portefeuille trace : la serie sur la fenetre de
+   `variationAn()`, ou rien. La carte et son montage lisent la meme fonction,
+   pour que les dates ecrites sous la courbe soient celles de ses points. */
+function pointsCourbeMarches(aujourdhui = todayISO()) {
+  const v = variationAn(aujourdhui, true);
+  const pts = v ? pointsMarchesAn(v.depuis, aujourdhui) : [];
+  return courbeAnTracable(pts) ? pts : [];
+}
+
 function deltas() {
   const pts = historySeries({ includeNow: false });
   const t = nowTotals();

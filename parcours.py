@@ -160,6 +160,175 @@ PARCOURS = [
         """,
     ),
     (
+        "Marchés sur mobile : la courbe du portefeuille, son encre et le sous-total",
+        "#/positions", "positions", 375,
+        r"""
+        const precedent = Store.state, sauver = Store.save, tracer = Charts.sparkline;
+        const role = posRole, compte = posCompte;
+        const langue = localStorage.getItem('wealth-dashboard:lang');
+        const reduit = window.matchMedia;
+        const el = s => document.querySelector('#view ' + s);
+        /* Ce que la vue transmet a la courbe du portefeuille, lu au passage :
+           le dessin ne dit pas quel nombre porte son dernier point. */
+        let recu = null;
+        try {
+          await new Promise((ok, ko) => {
+            const script = document.createElement('script');
+            script.src = '/tests/fixture.js';
+            script.onload = ok; script.onerror = ko;
+            document.head.append(script);
+          });
+          Store.save = () => {};
+          Charts.sparkline = (zone, valeurs, opts) => {
+            if (zone && zone.id === 'ptfSpark') recu = { valeurs, opts };
+            return tracer(zone, valeurs, opts);
+          };
+          window.matchMedia = query => query === '(prefers-reduced-motion: reduce)' ? { matches: true } : reduit.call(window, query);
+          const an = Number(todayISO().slice(0, 4)), mois = Number(todayISO().slice(5, 7));
+          const jour = d => d.toISOString().slice(0, 10);
+          /* Deux releves dans l'annee ecoulee ; `peaAncien` regle le depart de
+             la courbe, au-dessus ou au-dessous du total du jour. */
+          const poser = (peaAncien, modifier) => {
+            Fixture.poser(s => {
+              const photo = s.monthly[0];
+              s.monthly = [
+                { ...photo, date: jour(new Date(Date.UTC(an - 1, mois - 1, 1))), v: { ...photo.v, c_pea: peaAncien } },
+                { ...photo, date: jour(new Date(Date.UTC(an, mois - 7, 1))), v: { ...photo.v, c_pea: 9100 } },
+              ];
+              if (modifier) modifier(s);
+            });
+            recu = null; posRole = 'tous'; posCompte = 'tous';
+            render();
+          };
+          const baisse = getComputedStyle(document.documentElement).getPropertyValue('--critical').trim();
+          const dernierPoint = () => [...document.querySelectorAll('#ptfSpark svg circle')].find(c => !c.classList.length);
+          const filtrerCore = () => cliquerVisible('[data-action="filtrer-role"][data-role="core"]');
+
+          poser(7300);
+          const total = el('.ptf-total'), svg = el('#ptfSpark svg'), compo = el('.ptf-compo');
+          if (!total || !svg || !compo) return 'le total, la courbe ou la composition du portefeuille manque';
+          if (!total.textContent.includes(fmtEUR(stockTotals().balance))) return 'le grand chiffre n’est pas la valeur du portefeuille';
+          if (!recu || Math.abs(recu.valeurs[recu.valeurs.length - 1] - stockTotals().balance) > 0.005)
+            return 'le dernier point de la courbe n’est pas le total affiché';
+          if (recu.opts.format !== fmtEUR) return 'la bulle de la courbe n’écrit pas le montant comme le total';
+          const g = svg.getBoundingClientRect(), t = total.getBoundingClientRect(), c = compo.getBoundingClientRect();
+          if (!(g.top >= t.bottom && c.top >= g.bottom && g.height >= 90))
+            return 'la courbe ne tient pas entre le total et la composition';
+          if (document.querySelectorAll('#view .ptf-graphique .hero-dates span').length !== 2) return 'les dates de la courbe manquent';
+          if (svg.querySelector('#traitSousDepart') || dernierPoint()?.getAttribute('fill') === baisse)
+            return 'une courbe qui monte ne porte aucune encre de baisse';
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'Marchés déborde à 375 px';
+          if (el('.total-vus')) return 'le sous-total redit le portefeuille quand la liste montre tout';
+
+          /* Un filtre qui retire une ligne : le sous-total dit ce qui reste. */
+          if (!filtrerCore() || posRole !== 'core') return 'le filtre de rôle manque ou ne filtre pas';
+          if (!el('.total-vus') || !el('.total-vus').textContent.includes(fmtEUR(9000)))
+            return 'le sous-total manque sous un filtre qui retire une ligne';
+
+          /* Un filtre qui garde tout : le sous-total redirait le total. */
+          poser(7300, s => { s.positions.forEach(p => { p.role = 'core'; }); });
+          if (!filtrerCore() || posRole !== 'core') return 'le filtre de rôle manque ou ne filtre pas';
+          if (el('.total-vus')) return 'un filtre qui garde toutes les lignes pose encore un sous-total';
+
+          /* Un depart au-dessus du jour : toute la suite se trace en baisse. */
+          poser(20000);
+          if (!el('#ptfSpark svg #traitSousDepart')
+              || el('#ptfSpark svg polyline').getAttribute('stroke') !== 'url(#traitSousDepart)'
+              || dernierPoint()?.getAttribute('fill') !== baisse)
+            return 'sous son niveau de départ, la courbe ne change pas d’encre';
+
+          /* Du cash a investir hors des comptes de marche : le total ne se
+             compare plus aux releves, la carte se passe de courbe. */
+          poser(7300, s => {
+            s.comptes.find(x => x.id === 'c_livret').cash.push({ montant: 500, affectation: 'investir' });
+          });
+          if (el('#ptfSpark') || recu) return 'une courbe est tracée alors que le total ne se compare pas aux relevés';
+          if (!el('.ptf-total') || !el('.ptf-compo') || !el('.ptf-gain')) return 'sans courbe, la carte perd un de ses blocs';
+
+          /* LE FRANCHISSEMENT, sur une serie choisie : elle monte, passe sous
+             son depart, puis remonte. La page ne porte plus de courbe a ce
+             moment, donc aucun identifiant de degrade n'existe en double. Sur
+             96 px de haut, [100, 120, 80, 110] pose le depart a 48 px et le
+             sommet a 4 px. */
+          const zone = document.createElement('div');
+          zone.className = 'hero-spark';
+          zone.style.width = '300px';
+          document.querySelector('#view').append(zone);
+          try {
+            const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+            const dessiner = (valeurs, opts) => tracer(zone, valeurs,
+              { labels: valeurs.map(String), height: 96, relief: true, ...opts });
+            const arrets = id => [...zone.querySelectorAll('#' + id + ' stop')].map(s => ({
+              ou: Number(s.getAttribute('offset') || 0), encre: s.getAttribute('stop-color'),
+              force: s.hasAttribute('stop-opacity') ? Number(s.getAttribute('stop-opacity')) : 1 }));
+            const proche = (a, b) => Math.abs(a - b) < 1e-6;
+            const point = () => [...zone.querySelectorAll('svg circle')].find(c => !c.classList.length);
+            /* Le curseur, pose par un vrai evenement de pointeur sur le point
+               de rang `i` parmi quatre. */
+            const lire = (i, type) => {
+              const svg = zone.querySelector('svg'), r = svg.getBoundingClientRect();
+              svg.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse', pointerId: 1, bubbles: true,
+                clientX: r.left + r.width * i / 3, clientY: r.top + r.height / 2 }));
+              return zone.querySelector('.spark-curseur').getAttribute('fill');
+            };
+
+            dessiner([100, 120, 80, 110], { sousDepart: true });
+            const trait = arrets('traitSousDepart'), relief = arrets('degradePatrimoine');
+            if (trait.length !== 2 || !proche(trait[0].ou, 48 / 96) || !proche(trait[1].ou, 48 / 96)
+                || trait[0].encre !== accent || trait[1].encre !== baisse)
+              return 'le trait ne change pas d’encre au niveau de son départ';
+            const coupe = 44 / 92;
+            if (relief.length !== 4 || !proche(relief[1].ou, coupe) || !proche(relief[2].ou, coupe)
+                || relief[0].encre !== accent || relief[1].encre !== accent
+                || relief[2].encre !== baisse || relief[3].encre !== baisse
+                || !proche(relief[0].force, .26) || !proche(relief[1].force, .26 * (1 - coupe))
+                || !proche(relief[2].force, .26 * (1 - coupe)) || relief[3].force !== 0)
+              return 'le relief ne coupe pas au niveau du départ, ou change d’opacité en changeant d’encre';
+            if (point()?.getAttribute('fill') !== accent) return 'revenu au-dessus de son départ, le dernier point garde l’encre de baisse';
+            if (lire(2, 'pointerdown') !== baisse) return 'le curseur ne prend pas l’encre de baisse sur un point sous le départ';
+            if (lire(3, 'pointermove') !== accent) return 'le curseur garde l’encre de baisse sur un point au-dessus du départ';
+
+            /* Moins d'un pixel sous le depart : rien ne change. */
+            dessiner([100, 130, 99.9, 160], { sousDepart: true });
+            if (arrets('traitSousDepart').length || arrets('degradePatrimoine').length !== 2
+                || zone.querySelector('svg polyline').getAttribute('stroke') !== accent
+                || lire(2, 'pointerdown') !== accent)
+              return 'un creux de moins d’un pixel change déjà l’encre';
+
+            /* Sans l'option, la meme serie garde une seule encre. */
+            dessiner([100, 120, 80, 110], {});
+            if (arrets('traitSousDepart').length || arrets('degradePatrimoine').length !== 2
+                || point()?.getAttribute('fill') !== accent)
+              return 'la courbe change d’encre sans qu’on le lui demande';
+          } finally {
+            zone.remove();
+          }
+
+          /* Sept chiffres avant la virgule, dans les deux langues. */
+          for (const code of ['fr', 'en']) {
+            setLang(code);
+            poser(7300, s => { s.positions.find(p => p.id === 'p_etf').qty = 13715; });
+            const montant = el('.ptf-total');
+            if (stockTotals().balance < 1e6 || !montant) return 'le portefeuille à sept chiffres ne se pose pas';
+            const corps = parseFloat(getComputedStyle(montant).fontSize);
+            if (montant.getBoundingClientRect().height > corps * 1.6 || montant.scrollWidth > montant.clientWidth + 1
+                || document.documentElement.scrollWidth > innerWidth + 1)
+              return 'un montant à sept chiffres ne tient pas sur une ligne à 375 px (' + code + ')';
+          }
+          return true;
+        } finally {
+          if (langue == null) localStorage.removeItem('wealth-dashboard:lang');
+          else localStorage.setItem('wealth-dashboard:lang', langue);
+          window.matchMedia = reduit;
+          Charts.sparkline = tracer;
+          Store.save = sauver;
+          Store.state = precedent;
+          posRole = role; posCompte = compte;
+          refreshAccounts(); render();
+        }
+        """,
+    ),
+    (
         "Journal des ventes sur mobile : période, compte, frais et rattachement",
         "#/positions", "positions", 375,
         r"""

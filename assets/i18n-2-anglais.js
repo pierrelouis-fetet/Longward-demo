@@ -354,6 +354,8 @@ Object.assign(I18N.en, {
       "on the positions you still hold, excluding {n} with no purchase price",
     "Écart entre la valeur actuelle et le coût d’achat des positions que tu détiens encore. Les plus-values déjà réalisées lors de ventes n’y sont pas, et Longward ne suit aucun dividende.":
       "The gap between today's value and the purchase cost of the positions you still hold. Gains already realised on sales are not in it, and Longward tracks no dividends.",
+    "La courbe suit la valeur des comptes de marché, versements et retraits compris.":
+      "The curve follows the value of your market accounts, deposits and withdrawals included.",
     "Indisponible": "Unavailable",
     "Aucun prix d’achat renseigné sur tes placements":
       "No purchase price recorded on your holdings",
