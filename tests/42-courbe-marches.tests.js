@@ -141,6 +141,14 @@ suite('La courbe du portefeuille finit sur son total', () => {
     Store.migrate();
     refreshAccounts();
     const pts = pointsCourbeMarches();
+    /* La beta et l'arbre prive n'ont pas de `SEED_VERSION` : leur graine est
+       vide ou n'est pas une demonstration, et rien n'y promet une courbe. Ce
+       qui s'y trace finit quand meme sur le total. */
+    if (typeof SEED_VERSION === 'undefined') {
+      vrai(pts.length === 0 || pts.length >= 2, 'aucune courbe, ou une courbe entière');
+      if (pts.length) pres(pts.at(-1).valeur, stockTotals().balance, 'son dernier point est le total affiché');
+      return;
+    }
     vrai(pts.length >= 2, 'la démonstration montre la courbe');
     pres(pts.at(-1).valeur, stockTotals().balance, 'son dernier point est le total affiché');
     const v = variationAn(todayISO(), true);
