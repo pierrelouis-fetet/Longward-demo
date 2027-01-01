@@ -195,7 +195,7 @@ function dayPerformance() {
   return {
     lignes, eur, sansDonnee, horsSeance,
     base, baseCotees,
-    pct: base ? eur / base * 100 : 0,
+    pct: base > 0 ? eur / base * 100 : null,
     hausse: lignes.filter(l => l.eur > 0).length,
     baisse: lignes.filter(l => l.eur < 0).length,
     toutHorsSeance: lignes.length > 0 && horsSeance === lignes.length,
@@ -495,7 +495,6 @@ function historyYears() {
 const HISTORY_RANGES = [
   { id: 'ytd', label: 'YTD' },
   { id: '1y',  label: trad('1 an') },
-  { id: '3y',  label: trad('3 ans') },
   { id: 'all', label: trad('Max') },
 ];
 

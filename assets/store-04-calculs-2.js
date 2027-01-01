@@ -651,6 +651,266 @@ function pointsCourbeMarches(aujourdhui = todayISO()) {
   return courbeAnTracable(pts) ? pts : [];
 }
 
+/* --- LES PERIODES DE LA COURBE DE MARCHES -----------------------------------
+
+   Six periodes, deux familles, et chacune ne trace que ce qu'elle sait.
+
+   LES RELEVES (YTD, 1 an, Max) : la valeur des comptes de marche, releve par
+   releve, puis le jour. Versements et retraits y sont, et la carte le dit :
+   le montant de la periode s'ecrit sans pourcentage et sans couleur de gain.
+
+   LES COURS (1 j, 1 sem, 1 mois) : aucun releve n'est assez fin. Les lignes
+   d'AUJOURD'HUI sont rejouees aux cours passes, quantites et change du jour
+   figes : V(t) = socle + somme(quantite x change x cours(t)), ou le socle est
+   tout ce que le total porte et qui n'est pas rejoue (cash, lignes manuelles,
+   lignes sans historique). C'est la lecture "a positions constantes" des
+   applications de courtage : elle isole le mouvement des cours, un achat ou
+   une vente de la periode n'y apparait pas, et l'effet du change non plus,
+   puisqu'on ne connait que le taux du jour.
+
+   Dans les deux familles, le dernier point est le grand chiffre de la carte,
+   `stockTotals().balance`, pose a maintenant. */
+const PERIODES_COURS = ['1j', '1s', '1m'];
+const PERIODES_RELEVES = ['1y', 'max', 'ytd'];
+const PERIODES_MARCHES = ['1j', '1s', '1m', 'ytd', '1y', 'max'];
+
+function debutPeriodeCours(periode, maintenant) {
+  const d = new Date(maintenant);
+  d.setHours(0, 0, 0, 0);
+  if (periode === '1s') d.setDate(d.getDate() - 7);
+  if (periode === '1m') {
+    const quantieme = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 1);
+    d.setDate(Math.min(quantieme, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  }
+  return d.getTime();
+}
+
+/* UNE LIGNE NE SE REJOUE QUE SI TOUT CE QUI LA CONVERTIT EST SUR.
+
+   Il lui faut un symbole, un cours, et l'heure de ce cours : sans `quoteTime`
+   on ne sait pas ou son chemin s'arrete. Hors devise du profil, il lui faut
+   aussi un taux marque pour CETTE devise de base (`fxBase`), la garde du
+   rafraichissement des cours : apres un changement de devise du profil, un
+   taux reste en memoire convertit encore vers l'ancienne, et aucun taux de
+   substitution ne le remplace. Le meme changement laisse a une ligne devenue
+   domestique son ancien taux, que sa valeur applique encore : elle attend
+   elle aussi des cours neufs, qui le ramenent a 1. */
+function ligneRejouable(p) {
+  if (!p || p.manual || !p.symbol || !num(p.price) || !(num(p.quoteTime) > 0)) return false;
+  const devise = p.currency || deviseBase();
+  return devise === deviseBase() ? num(p.fx || 1) === 1
+    : p.fxBase === deviseBase() && num(p.fx) > 0;
+}
+
+/* Les barres d'une ligne, pretes a servir : `[instant en ms, cours]`, triees,
+   une par instant. Une barre vaut a partir de son instant, celui ou sa
+   cloture est connue. Sont ecartees : une cloture qui n'est pas un nombre
+   positif, une barre posterieure a maintenant, et une barre posterieure au
+   cours en memoire -- le chemin d'une ligne finit sur le cours que le total
+   porte, pas sur un cours qu'il n'a pas encore. Une serie dans une autre
+   devise que la position ne la decrit pas. `null` quand rien ne reste. */
+function barresRejouables(p, serie, maintenant) {
+  if (!ligneRejouable(p) || !serie || !Array.isArray(serie.points)) return null;
+  if (serie.devise !== (p.currency || deviseBase())) return null;
+  const limite = Math.min(maintenant, num(p.quoteTime) * 1000);
+  const vues = new Map();
+  for (const point of serie.points) {
+    if (!Array.isArray(point)) continue;
+    const t = Number(point[0]) * 1000, cours = point[1];
+    if (!Number.isFinite(t) || typeof cours !== 'number' || !Number.isFinite(cours) || !(cours > 0)) continue;
+    if (t > limite) continue;
+    vues.set(t, cours);
+  }
+  const barres = [...vues.entries()].sort((a, b) => a[0] - b[0]);
+  return barres.length ? barres : null;
+}
+
+/* Le cours connu a l'instant `t` : la derniere barre a `t` ou avant, sinon
+   `defaut`. Chaque ligne reporte ainsi sa derniere valeur sur les instants
+   des autres. */
+function coursConnu(barres, t, defaut = null) {
+  let cours = defaut;
+  for (const b of barres) {
+    if (b[0] > t) break;
+    cours = b[1];
+  }
+  return cours;
+}
+
+function avecCoursEnMemoire(p, barres, maintenant) {
+  const t = num(p.quoteTime) * 1000, derniere = barres[barres.length - 1][0];
+  if (t > maintenant || t < derniere) return barres;
+  return [...(t === derniere ? barres.slice(0, -1) : barres), [t, num(p.price)]];
+}
+
+const symboleDe = p => String(p.symbol).toUpperCase();
+const instantsEntre = (lignes, debut, fin) => [...new Set(lignes
+  .flatMap(l => l.barres.map(b => b[0])).filter(t => t > debut && t < fin))].sort((a, b) => a - b);
+
+const PAS_COURS = { '1j': 300e3, '1s': 3600e3, '1m': 86400e3 };
+function debutMouvement(periode, t) {
+  const pas = PAS_COURS[periode];
+  if (periode !== '1m') return t - pas;
+  const minuit = new Date(t);
+  minuit.setHours(0, 0, 0, 0);
+  return minuit.getTime() < t ? Math.max(t - pas, minuit.getTime()) : t - pas;
+}
+function pointsDeCours(periode, debut, maintenant, lignes, valeurA, total) {
+  const pas = PAS_COURS[periode];
+  const instants = [debut, ...instantsEntre(lignes, debut, maintenant)];
+  const points = [];
+  const apresLaBorne = (t, k) => periode === '1m' && k === 1 && debutMouvement(periode, t) > debut;
+  instants.forEach((t, k) => {
+    if (k && (t - instants[k - 1] > 1.5 * pas || apresLaBorne(t, k))) {
+      points.push({ t: debutMouvement(periode, t), valeur: points[points.length - 1].valeur });
+    }
+    points.push({ t, valeur: valeurA(t) });
+  });
+  points.push({ t: maintenant, valeur: total });
+  return points;
+}
+
+/* UNE SEMAINE, UN MOIS. Une ligne entre dans le rejeu si elle a un cours a la
+   borne gauche ou avant ; sinon elle reste dans le socle, a plat, et se compte
+   dans `sansHistorique` pour que la carte l'annonce. Le montant est l'ecart
+   entre le total et le premier point, et son pourcentage n'existe que sur un
+   premier point positif. */
+function rejeuMarches(periode, maintenant, lire) {
+  const debut = debutPeriodeCours(periode, maintenant);
+  const cotees = Store.state.positions.filter(p => !sansCoursDeMarche(p));
+  const candidates = cotees.filter(ligneRejouable);
+  const requis = [...new Set(candidates.map(symboleDe))];
+  const garde = requis.length ? lire(periode, requis) : { complet: true, series: {}, generation: 0 };
+  const demande = { requis, generation: garde.generation };
+  if (!garde.complet) return { etat: 'attente', ...demande };
+  const lignes = [];
+  for (const p of candidates) {
+    const barres = barresRejouables(p, garde.series[symboleDe(p)], maintenant);
+    if (!barres || barres[0][0] > debut) continue;
+    lignes.push({ barres: avecCoursEnMemoire(p, barres, maintenant),
+                  coef: num(p.qty) * num(p.fx || 1), valeur: posValue(p) });
+  }
+  if (!lignes.length || !(maintenant > debut)) return { etat: 'indisponible', ...demande };
+  const total = stockTotals().balance;
+  const socle = total - lignes.reduce((s, l) => s + l.valeur, 0);
+  const points = pointsDeCours(periode, debut, maintenant, lignes,
+    t => socle + lignes.reduce((s, l) => s + l.coef * coursConnu(l.barres, t), 0), total);
+  const depart = points[0].valeur;
+  return { etat: 'trace', points, montant: total - depart,
+           pct: depart > 0 ? (total - depart) / depart * 100 : null,
+           sansHistorique: cotees.length - lignes.length, ...demande };
+}
+
+/* LE JOUR PART DU CHIFFRE DU JOUR, ligne par ligne, et non de l'historique :
+   ses deux bouts refont `dayPerformance().eur` par construction.
+
+   Une ligne qui n'a pas cote depuis minuit, ou qui n'a pas de cloture de
+   reference, reste a plat : c'est deja ce que le chiffre en dit. Une ligne
+   qui a cote avec une reference est rejouee meme quand son ecart vaut zero :
+   une seance qui monte puis revient a sa cloture de veille a un chemin. Il
+   lui faut alors une serie et une barre au moins depuis minuit, sinon la
+   courbe est indisponible et le chiffre reste. Un achat du jour n'a pas de
+   veille a laquelle le ramener : sans effet il reste a plat, avec un effet
+   la courbe est indisponible.
+
+   V(t) = total - effet du jour + somme(quantite x change x (cours(t) -
+   cloture de veille)) : a minuit tout est a la veille, a maintenant c'est le
+   total. Trois etats sans trace se distinguent : rien n'a de reference
+   (`sans-reference`, la section du jour le dit deja), rien n'a cote (`plat`,
+   un trait de minuit a maintenant, sans appel reseau), et l'historique
+   manque (`indisponible`). */
+function jourMarches(maintenant, lire) {
+  const j = dayPerformance();
+  if (!j.lignes.length) return { etat: 'sans-reference', requis: [], generation: 0 };
+  const debut = debutPeriodeCours('1j', maintenant);
+  const total = stockTotals().balance;
+  if (j.toutHorsSeance) {
+    return { etat: 'plat', requis: [], generation: 0,
+             points: [{ t: debut, valeur: total }, { t: maintenant, valeur: total }] };
+  }
+  const chiffre = { montant: j.eur, pct: j.pct, achatDuJour: j.lignes.some(l => l.depuisAchat) };
+  const indisponible = demande => ({ etat: 'indisponible', requis: [], generation: 0, ...demande, ...chiffre });
+  const aRejouer = [];
+  for (const p of Store.state.positions) {
+    const d = posDayChange(p);
+    if (!d || d.horsSeance) continue;
+    if (d.depuisAchat) {
+      if (Math.abs(num(d.eur)) >= 0.005) return indisponible();
+      continue;
+    }
+    if (!ligneRejouable(p)) return indisponible();
+    aRejouer.push({ p, veille: d.prev, coef: num(p.qty) * (num(p.fx) || 1) });
+  }
+  const requis = [...new Set(aRejouer.map(l => symboleDe(l.p)))];
+  const garde = requis.length ? lire('1j', requis) : { complet: true, series: {}, generation: 0 };
+  const demande = { requis, generation: garde.generation };
+  if (!garde.complet) return { etat: 'attente', ...demande, ...chiffre };
+  for (const l of aRejouer) {
+    const barres = (barresRejouables(l.p, garde.series[symboleDe(l.p)], maintenant) || [])
+      .filter(b => b[0] > debut);
+    if (!barres.length) return indisponible(demande);
+    l.barres = avecCoursEnMemoire(l.p, barres, maintenant);
+  }
+  if (!(maintenant > debut)) return indisponible(demande);
+  const points = pointsDeCours('1j', debut, maintenant, aRejouer,
+    t => total - j.eur
+      + aRejouer.reduce((s, l) => s + l.coef * (coursConnu(l.barres, t, l.veille) - l.veille), 0), total);
+  return { etat: 'trace', points, ...demande, ...chiffre };
+}
+
+function pointsMarchesReleves(periode, aujourdhui = todayISO()) {
+  if (periode === '1y') return pointsCourbeMarches(aujourdhui);
+  const depuis = periode === 'ytd' ? `${Number(String(aujourdhui).slice(0, 4)) - 1}-12-01`
+    : periode === 'max' ? '0000-01-01' : null;
+  const pts = pointsMarchesAn(depuis, aujourdhui);
+  return courbeAnTracable(pts) ? pts : [];
+}
+
+/* TOUT CE QUE LA CARTE AFFICHE, POUR UN `maintenant` DONNE. Le rendu la
+   calcule une fois et la confie au montage, qui ne recalcule rien : les dates
+   ecrites sous la courbe, le montant pose au-dessus et les points traces ne
+   peuvent pas designer trois periodes.
+
+   `choisie` est la periode demandee ; `periode` celle qui sert. Les trois
+   courtes sont offertes des qu'une ligne a un cours du marche, chaque longue
+   seulement si elle se trace. Une periode choisie qui n'est pas offerte cede
+   a la premiere longue offerte ; sans longue, aucune ne sert (`choisir`) et
+   rien n'est demande au reseau tant que personne n'appuie.
+
+   `lire(periode, symboles)` rend ce que la memoire porte de l'historique des
+   cours, sans reseau : `{ complet, series, generation }`. Le modele ne connait
+   pas la passerelle ; la vue lui passe son lecteur, un test le sien. Sous
+   `attente`, `requis` et `generation` disent a la vue quoi demander, et a
+   quelle reponse se fier.
+
+   Chaque point porte `t`, son instant en millisecondes, pour que la courbe
+   espace ses points selon le temps ecoule. */
+function courbeMarches(choisie, maintenant = Date.now(),
+                       lire = () => ({ complet: false, series: {}, generation: 0 })) {
+  const aujourdhui = isoLocal(new Date(maintenant));
+  const releves = {};
+  for (const p of PERIODES_RELEVES) releves[p] = pointsMarchesReleves(p, aujourdhui);
+  const aDesCours = Store.state.positions.some(p => !sansCoursDeMarche(p));
+  const offertes = PERIODES_MARCHES.filter(p => PERIODES_COURS.includes(p)
+    ? aDesCours : releves[p].length > 0);
+  const periode = offertes.includes(choisie) ? choisie
+    : PERIODES_RELEVES.find(p => offertes.includes(p)) || null;
+  const base = { offertes, periode, famille: null, points: [], requis: [], generation: 0,
+                 montant: null, pct: null };
+  if (!periode) return { ...base, etat: offertes.length ? 'choisir' : 'vide' };
+  if (PERIODES_COURS.includes(periode)) {
+    const r = periode === '1j' ? jourMarches(maintenant, lire) : rejeuMarches(periode, maintenant, lire);
+    return { ...base, famille: 'cours', debut: debutPeriodeCours(periode, maintenant), ...r };
+  }
+  const pts = releves[periode];
+  const total = pts[pts.length - 1].valeur;
+  return { ...base, famille: 'releves', etat: 'trace', depuis: pts[0].label,
+           points: pts.map(p => ({ ...p, t: Date.parse(p.jour) })),
+           montant: total - pts[0].valeur };
+}
+
 function deltas() {
   const pts = historySeries({ includeNow: false });
   const t = nowTotals();

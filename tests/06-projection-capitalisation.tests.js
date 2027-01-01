@@ -763,7 +763,8 @@ suite('Fenêtre temporelle', () => {
     }
 
     eq(echelle().includes('2y'), false, '« 2 ans » n’est un cran sur aucune place');
-    eq(echelle().join(' '), 'ytd 1y 3y all', 'quatre crans : l’année en cours, un an, trois ans, tout l’historique');
+    eq(echelle().join(' '), 'ytd 1y all', 'trois crans : l’année en cours, un an, tout l’historique');
+    eq(echelle().includes('3y'), false, '« 3 ans » n’est plus un cran : il montrait « Max » sous un autre nom');
     eq(echelle()[0], 'ytd', 'du plus court au plus long');
     eq(echelle()[echelle().length - 1], 'all', '« Max » ferme la série');
     eq(rangeLabel('all'), trad('Max'), 'et se nomme comme une durée, pas comme un filtre');
@@ -780,8 +781,9 @@ suite('Fenêtre temporelle', () => {
       vrai(gardes.length >= 2, r.id + ' doit garder de quoi tracer une courbe');
       vrai(gardes.length <= 25, r.id + ' ne peut pas inventer de points');
     }
-    /* Sur vingt-cinq mois, "3 ans" et "Max" couvrent tout ; "1 an" non.
-       C'est ce qui prouve que les crans coupent vraiment. */
+    /* Sur vingt-cinq mois, "Max" couvre tout, comme une duree de trois ans
+       qu'un identifiant d'une session precedente peut encore porter ; "1 an"
+       non. C'est ce qui prouve que les crans coupent vraiment. */
     eq(limitRange(ecarts(), 'all').length, 25);
     eq(limitRange(ecarts(), '3y').length, 25);
     eq(limitRange(ecarts(), '1y').length, 13);

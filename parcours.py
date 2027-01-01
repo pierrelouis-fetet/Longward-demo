@@ -400,6 +400,16 @@ PARCOURS = [
                 || !proche(dessus[0].force, .3) || !proche(dessus[1].force, .07)
                 || !proche(dessous[0].force, .07) || !proche(dessous[1].force, .3))
               return 'l’aplat ne prend pas l’encre de la courbe au-dessus du départ et celle des baisses dessous';
+            /* Le repere du depart : une ligne de points, au niveau du premier
+               point, d'un bord a l'autre, posee apres les aplats et sous le trait. */
+            const repere = () => zone.querySelector('svg .spark-depart');
+            const avantLeTrait = () => !!(repere().compareDocumentPosition(zone.querySelector('svg polyline')) & Node.DOCUMENT_POSITION_FOLLOWING)
+              && moities().every(p => p.compareDocumentPosition(repere()) & Node.DOCUMENT_POSITION_FOLLOWING);
+            if (!repere() || !proche(nombre(repere(), 'y1'), 48) || !proche(nombre(repere(), 'y2'), 48)
+                || !proche(nombre(repere(), 'x1'), 0) || !proche(nombre(repere(), 'x2'), 300) || !avantLeTrait())
+              return 'le niveau de départ n’a pas son repère, d’un bord à l’autre, sous le trait';
+            if (!repere().getAttribute('stroke-dasharray') || Number(repere().getAttribute('stroke-opacity')) > .3)
+              return 'le repère du départ n’est pas un pointillé discret';
             if (lire(2, 'pointerdown') !== accent) return 'le curseur change d’encre sur un point sous le départ';
             if (lire(3, 'pointermove') !== accent) return 'le curseur change d’encre sur un point au-dessus du départ';
 
@@ -410,6 +420,7 @@ PARCOURS = [
               && zone.querySelector('svg polyline').getAttribute('stroke') === accent;
             dessiner([100, 130, 99.9, 160], { sousDepart: true });
             if (!commeAvant()) return 'un creux de moins d’un pixel change déjà l’aplat';
+            if (!repere() || !avantLeTrait()) return 'une courbe qui ne descend pas perd le repère de son départ';
 
             /* Sans relief, l'option ne fait rien : un trait d'une encre et
                l'aplat leger jusqu'au bas du cadre. */
@@ -419,11 +430,13 @@ PARCOURS = [
                 || !plat[0].getAttribute('points').startsWith('0,96 ') || plat[0].getAttribute('fill-opacity') !== '.12'
                 || zone.querySelector('svg polyline').getAttribute('stroke') !== plat[0].getAttribute('fill'))
               return 'sans relief, une courbe sous son départ ne garde pas son aplat léger';
+            if (repere()) return 'sans relief, la courbe porte un repère de départ';
 
             /* Sans l'option, la meme serie garde son relief jusqu'au bas du cadre. */
             dessiner([100, 120, 80, 110], {});
             if (!commeAvant() || point()?.getAttribute('fill') !== accent)
               return 'la courbe remplit le creux sans qu’on le lui demande';
+            if (repere()) return 'la courbe porte un repère de départ sans qu’on le lui demande';
           } finally {
             zone.remove();
           }
@@ -445,6 +458,219 @@ PARCOURS = [
           else localStorage.setItem('wealth-dashboard:lang', langue);
           window.matchMedia = reduit;
           Charts.sparkline = tracer;
+          Store.save = sauver;
+          Store.state = precedent;
+          posRole = role; posCompte = compte;
+          refreshAccounts(); render();
+        }
+        """,
+    ),
+    (
+        "Marchés sur mobile : les périodes de la courbe, leur attente, leur échec et leur retour",
+        "#/positions", "positions", 375,
+        r"""
+        const precedent = Store.state, sauver = Store.save, tracer = Charts.sparkline;
+        const periodeAvant = periodeMarches, fetchAvant = window.fetch;
+        const role = posRole, compte = posCompte;
+        const langue = localStorage.getItem('wealth-dashboard:lang');
+        const el = s => document.querySelector('#view ' + s);
+        const tous = s => [...document.querySelectorAll('#view ' + s)];
+        let recu = null;
+        /* Le reseau, simule : chaque appel a l'historique est compte, repond
+           apres `delai` millisecondes, et echoue quand `panne` est vrai. Rien
+           ne sort vers un fournisseur. */
+        const reseau = { appels: [], delai: 120, panne: false };
+        try {
+          await new Promise((ok, ko) => {
+            const script = document.createElement('script');
+            script.src = '/tests/fixture.js';
+            script.onload = ok; script.onerror = ko;
+            document.head.append(script);
+          });
+          Store.save = () => {};
+          Charts.sparkline = (zone, valeurs, opts) => {
+            if (zone && zone.id === 'ptfSpark') recu = { valeurs, opts };
+            return tracer(zone, valeurs, opts);
+          };
+          const maintenant = Date.now();
+          const minuit = new Date(maintenant); minuit.setHours(0, 0, 0, 0);
+          const depuisMinuit = maintenant - minuit.getTime();
+          if (depuisMinuit < 20000) return 'SAUTE';
+          const s = t => Math.floor(t / 1000);
+          const barres = (periode, prix) => periode === '1j'
+            ? [[s(minuit.getTime() + depuisMinuit / 2), prix * 0.98], [s(minuit.getTime() + depuisMinuit * 0.75), prix * 1.01]]
+            : [[s(maintenant - 40 * 86400e3), prix * 0.9], [s(maintenant - 3 * 86400e3), prix * 0.95],
+               [s(maintenant - 2 * 86400e3), prix * 0.97]];
+          window.fetch = (url, options) => {
+            const u = String(url);
+            if (!u.includes('/api/history')) return fetchAvant.call(window, url, options);
+            const q = new URL(u, location.href).searchParams;
+            const appel = { periode: q.get('periode'), symboles: q.get('symbols') };
+            reseau.appels.push(appel);
+            const panne = reseau.panne, delai = reseau.delai;
+            return new Promise(ok => setTimeout(() => ok(panne
+              ? new Response('{}', { status: 502 })
+              : new Response(JSON.stringify({ periode: appel.periode, at: Date.now() / 1000,
+                  series: appel.symboles.split(',').map(sym => ({ symbol: sym, currency: 'EUR',
+                    points: barres(appel.periode, Store.state.positions.find(p => p.symbol === sym).price) })) }),
+                  { status: 200, headers: { 'content-type': 'application/json' } })), delai));
+          };
+          const an = Number(todayISO().slice(0, 4)), mois = Number(todayISO().slice(5, 7));
+          const jour = d => d.toISOString().slice(0, 10);
+          Fixture.poser(e => {
+            const photo = e.monthly[0];
+            e.monthly = [
+              { ...photo, date: jour(new Date(Date.UTC(an - 1, mois - 1, 1))), v: { ...photo.v, c_pea: 7300 } },
+              { ...photo, date: jour(new Date(Date.UTC(an, mois - 7, 1))), v: { ...photo.v, c_pea: 9100 } },
+            ];
+            for (const p of e.positions) { p.quoteTime = s(maintenant) - 1; p.prevClose = p.price * 0.99; }
+          });
+          Quotes.oublierHistorique();
+          periodeMarches = '1y'; posRole = 'tous'; posCompte = 'tous';
+          render();
+
+          const choix = p => el(`[data-action="periode-marches"][data-periode="${p}"]`);
+          const allumes = () => tous('[data-action="periode-marches"][aria-pressed="true"]').map(b => b.dataset.periode).join(',');
+          const bloc = () => el('.ptf-graphique');
+          const appuyer = p => cliquerVisible(`[data-action="periode-marches"][data-periode="${p}"]`);
+          const tracee = () => !!el('#ptfSpark svg polyline') && bloc().getAttribute('aria-busy') !== 'true';
+          const total = stockTotals().balance;
+          const finitSurLeTotal = () => recu && Math.abs(recu.valeurs[recu.valeurs.length - 1] - total) < 0.005;
+
+          /* 1. L'arrivee : la periode des releves, sans un seul appel. */
+          if (reseau.appels.length) return 'le premier rendu demande déjà un historique de cours';
+          for (const p of ['1j', '1s', '1m', '1y', 'max']) if (!choix(p)) return 'la période ' + p + ' n’est pas offerte';
+          if (allumes() !== '1y') return 'la période allumée à l’arrivée n’est pas 1 an : ' + allumes();
+          if (!tracee() || !finitSurLeTotal()) return 'la courbe des relevés manque ou ne finit pas sur le total';
+          if (!bloc().querySelector('.ptf-periode .ptf-pv-val') || bloc().querySelector('.ptf-periode .ptf-pv-val').className.trim() !== 'ptf-pv-val')
+            return 'le montant d’une période de relevés manque, ou prend une couleur de gain';
+          if (/%/.test(bloc().querySelector('.ptf-periode').textContent)) return 'une période de relevés affiche un pourcentage';
+          if (!bloc().querySelector('.ptf-periode .hors-ecran')) return 'la période n’est pas dite au lecteur d’écran';
+          if (!el('#ptfSpark svg .spark-depart')) return 'le niveau de départ n’a pas son repère';
+          const j = dayPerformance();
+          if (!j.lignes.length || j.toutHorsSeance) return 'la fixture ne donne pas de chiffre du jour';
+          const montantJour = () => tous('.card.ptf .ptf-pv-val').filter(e => e.textContent.includes(fmtSigned(j.eur))).length;
+          if (montantJour() !== 1 || !el('.ptf-jour .ptf-pv-val')) return 'hors de 1 j, le chiffre du jour n’est pas dans sa section, une seule fois';
+          const ordre = ['.ptf-total', '.ptf-graphique', '.ptf-gain', '.ptf-compo', '.ptf-jour'].map(x => el(x).getBoundingClientRect().top);
+          if (ordre.some((y, i) => i && y < ordre[i - 1])) return 'la carte ne suit pas l’ordre total, graphique, gain, composition, jour';
+          const rangee = tous('[data-action="periode-marches"]').map(b => b.getBoundingClientRect());
+          if (rangee.some(r => Math.abs(r.top - rangee[0].top) > 1)) return 'les périodes passent sur deux lignes à 375 px';
+          if (rangee.some(r => r.height + 8 < 43.5 || r.width < 40)) return 'une période offre moins de 44 px au doigt';
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'Marchés déborde à 375 px avec le sélecteur';
+
+          /* 2. Un mois : l'attente se dit, puis la courbe arrive, et le focus reste. */
+          choix('1m').focus();
+          if (!appuyer('1m')) return 'la période 1 mois ne s’appuie pas';
+          if (bloc().getAttribute('aria-busy') !== 'true' || el('#ptfSpark') || !el('.ptf-courbe-muette'))
+            return 'pendant la demande, la carte ne dit pas qu’elle attend';
+          if (el('.ptf-courbe-muette').getBoundingClientRect().height < 96) return 'la zone d’attente est plus basse que la courbe';
+          if (!choix('1m') || allumes() !== '1m') return 'le sélecteur disparaît ou n’allume pas 1 mois pendant l’attente';
+          if (reseau.appels.length !== 1 || reseau.appels[0].periode !== '1m' || reseau.appels[0].symboles !== 'IWDA,GOLD')
+            return 'l’appui ne fait pas un appel, et un seul, pour les deux symboles : ' + JSON.stringify(reseau.appels);
+          if (!await attendre(tracee)) return 'la courbe d’un mois n’arrive pas';
+          if (!finitSurLeTotal()) return 'la courbe d’un mois ne finit pas sur le total';
+          const cm = courbeMarchesRendue;
+          const chiffre = bloc().querySelector('.ptf-periode .ptf-pv-val');
+          if (!chiffre || !chiffre.textContent.includes(fmtSigned(cm.montant)) || !chiffre.textContent.includes(fmtSignedPct(cm.pct)))
+            return 'le chiffre d’un mois n’est pas celui de la courbe';
+          if (!chiffre.classList.contains('up')) return 'un gain à positions constantes ne prend pas sa couleur';
+          if (!bloc().querySelector('.ptf-periode').textContent.includes(trad('à positions constantes')) || !bloc().querySelector('.ptf-periode .aide'))
+            return 'la portée d’une période de cours, ou son aide, manque';
+          if (document.activeElement !== choix('1m')) return 'après la réponse, le focus a quitté la période choisie';
+          if (montantJour() !== 1) return 'sous 1 mois, le chiffre du jour n’est plus dans sa section';
+          if (reseau.appels.length !== 1) return 'la réponse relance un appel';
+
+          /* 3. Un jour : le chiffre du jour monte au-dessus de la courbe, une seule fois. */
+          if (!appuyer('1j') || !await attendre(tracee)) return 'la courbe du jour n’arrive pas';
+          if (reseau.appels.length !== 2 || reseau.appels[1].periode !== '1j') return 'le jour ne fait pas son appel';
+          if (!finitSurLeTotal() || Math.abs(recu.valeurs[0] - (total - j.eur)) > 0.005)
+            return 'les deux bouts de la courbe du jour ne refont pas le chiffre du jour';
+          if (montantJour() !== 1 || el('.ptf-jour .ptf-pv-val') || !bloc().querySelector('.ptf-periode').textContent.includes(fmtSigned(j.eur)))
+            return 'sous 1 j, le chiffre du jour n’est pas au-dessus de la courbe, une seule fois';
+          if (!el('.ptf-jour .jour-plus') || !el('.ptf-jour[data-anchor="jour"]')) return 'la section du jour perd son détail ou son ancre';
+
+          /* 4. Un changement rapide : la reponse en retard ne reprend pas la main. */
+          reseau.delai = 500;
+          if (!appuyer('1s')) return 'la période 1 sem ne s’appuie pas';
+          if (!appuyer('1m') || !tracee() || allumes() !== '1m') return 'une période déjà en mémoire ne revient pas tout de suite';
+          const avantRetard = recu;
+          await pause(800);
+          if (allumes() !== '1m' || !tracee() || recu !== avantRetard) return 'la réponse d’une période quittée a redessiné la carte';
+          if (reseau.appels.length !== 3) return 'le changement rapide ne fait pas un appel, et un seul, pour la semaine';
+          if (!appuyer('1s') || !tracee() || reseau.appels.length !== 3) return 'la semaine, arrivée entre-temps, n’est pas servie de mémoire';
+
+          /* 5. Des cours neufs : l'historique du jour se redemande, pas les autres. */
+          reseau.delai = 120;
+          if (!appuyer('1j') || !tracee() || reseau.appels.length !== 3) return 'le jour n’est pas servi de mémoire';
+          Quotes.oublierHistorique('1j');
+          render();
+          if (bloc().getAttribute('aria-busy') !== 'true') return 'après des cours neufs, le jour ne se redemande pas';
+          if (!await attendre(tracee) || reseau.appels.length !== 4 || reseau.appels[3].periode !== '1j')
+            return 'le jour ne revient pas après des cours neufs';
+          if (!appuyer('1m') || !tracee() || reseau.appels.length !== 4) return 'des cours neufs ont jeté l’historique du mois';
+
+          /* 5 bis. Quitter Marches pendant la demande : la reponse ne redessine
+             pas une autre vue, et le retour trouve la serie en memoire. */
+          Quotes.oublierHistorique('1s');
+          reseau.delai = 400;
+          if (!appuyer('1s') || bloc().getAttribute('aria-busy') !== 'true') return 'la semaine, oubliée, ne se redemande pas';
+          const avantDepart = recu;
+          location.hash = '#/accounts';
+          if (!await attendre(() => currentView() === 'accounts' && !el('.ptf-graphique'))) return 'la vue ne quitte pas Marchés';
+          await pause(700);
+          if (currentView() !== 'accounts' || el('.ptf-graphique') || recu !== avantDepart)
+            return 'la réponse arrivée après le départ a redessiné la carte de Marchés';
+          if (reseau.appels.length !== 5) return 'le départ ne fait pas un appel, et un seul';
+          location.hash = '#/positions';
+          if (!await attendre(() => currentView() === 'positions' && !!el('.ptf-graphique') && tracee()))
+            return 'au retour, la semaine ne se trace pas';
+          if (allumes() !== '1s' || reseau.appels.length !== 5) return 'au retour, la semaine n’est pas servie de mémoire';
+          reseau.delai = 120;
+
+          /* 6. La panne : une phrase, pas de trace, et le selecteur ramene a une courbe. */
+          periodeMarches = '1m';
+          Quotes.oublierHistorique();
+          reseau.panne = true;
+          render();
+          if (!await attendre(() => bloc().getAttribute('aria-busy') !== 'true' && !!el('.ptf-courbe-muette'))) return 'la panne laisse la carte en attente';
+          if (el('#ptfSpark') || !el('.ptf-courbe-muette').textContent.includes(trad('Historique des cours indisponible')))
+            return 'sans historique, la carte ne dit pas qu’il est indisponible';
+          if (bloc().querySelector('.ptf-periode')) return 'sans historique, un mois affiche encore un chiffre';
+          const apresPanne = reseau.appels.length;
+          render();
+          await pause(250);
+          if (reseau.appels.length !== apresPanne) return 'un échec connu se redemande à chaque rendu';
+          if (!appuyer('1y') || !tracee() || allumes() !== '1y') return 'après une panne, le sélecteur ne ramène pas à la courbe des relevés';
+
+          /* 7. Sans releves comparables : le selecteur reste, et rien ne part. */
+          reseau.panne = false;
+          Quotes.oublierHistorique();
+          const avantChoix = reseau.appels.length;
+          periodeMarches = '1y';
+          Store.state.comptes.find(x => x.id === 'c_livret').cash.push({ montant: 500, affectation: 'investir' });
+          refreshAccounts(); render();
+          if (el('#ptfSpark') || allumes() !== '' || !el('.ptf-courbe-muette')
+              || !el('.ptf-courbe-muette').textContent.includes(trad('Choisis une période pour afficher les cours.')))
+            return 'sans période tracée d’office, la carte n’invite pas à choisir';
+          if (['ytd', '1y', 'max'].some(p => choix(p)) || !choix('1m')) return 'les périodes offertes ne suivent pas ce qui se trace';
+          await pause(200);
+          if (reseau.appels.length !== avantChoix) return 'un appel part sans que personne ait choisi';
+          if (!appuyer('1m') || !await attendre(tracee)) return 'une période de cours choisie ne se trace pas';
+
+          /* 8. En anglais, la rangee tient toujours. */
+          setLang('en'); render();
+          const rangeeEn = tous('[data-action="periode-marches"]').map(b => b.getBoundingClientRect());
+          if (rangeeEn.some(r => Math.abs(r.top - rangeeEn[0].top) > 1) || document.documentElement.scrollWidth > innerWidth + 1)
+            return 'en anglais, les périodes débordent ou passent sur deux lignes à 375 px';
+          if (!bloc().querySelector('.ptf-periode').textContent.includes('at constant holdings')) return 'la portée n’est pas traduite';
+          return true;
+        } finally {
+          if (langue == null) localStorage.removeItem('wealth-dashboard:lang');
+          else localStorage.setItem('wealth-dashboard:lang', langue);
+          window.fetch = fetchAvant;
+          Charts.sparkline = tracer;
+          Quotes.oublierHistorique();
+          periodeMarches = periodeAvant;
           Store.save = sauver;
           Store.state = precedent;
           posRole = role; posCompte = compte;

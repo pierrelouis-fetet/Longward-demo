@@ -350,8 +350,109 @@ function ligneListe({ action, index, icone = '', titre, sous, valeur, second, cl
    que `evoNet` juste a cote. */
 let jourDeplie = false;
 
+/* LA PERIODE DE LA COURBE DU PORTEFEUILLE. Une variable de vue, comme la plage
+   de l'historique : un rechargement retrouve "1 an", qui ne demande rien au
+   reseau. `courbeMarchesRendue` est ce que le dernier rendu a affiche : le
+   montage trace ces points-la et la section du jour s'y accorde, sans que
+   personne ne recalcule. */
+let periodeMarches = '1y';
+let courbeMarchesRendue = null;
+function libellePeriodeMarches(p) {
+  return { '1j': trad('1 j'), '1s': trad('1 sem'), '1m': trad('1 mois'), ytd: t('range.ytd'),
+           '1y': t('range.1y.court'), max: trad('Max') }[p];
+}
+
+const jourDitAuDessus = () => !!courbeMarchesRendue && courbeMarchesRendue.periode === '1j'
+  && courbeMarchesRendue.montant != null;
+
+/* LE BLOC DU GRAPHIQUE : le chiffre de la periode, la courbe, ses deux dates,
+   puis le choix de la periode. Tout vient de `courbeMarches()`, calculee une
+   fois par rendu.
+
+   LE CHIFFRE DIT CE QUE SA PERIODE SAIT MESURER. Sur les releves, un ecart de
+   valeur, versements et retraits compris : ni pourcentage ni couleur, ce
+   n'est pas un gain. Sur les cours, l'effet des cours sur les lignes du jour,
+   a positions constantes : la c'est un gain, il prend sa couleur et son
+   pourcentage. Sous "1 j" c'est le chiffre du jour, avec sa phrase.
+
+   QUAND IL N'Y A PAS DE TRACE, LA ZONE DIT POURQUOI, a la hauteur de la courbe
+   pour que le selecteur ne saute pas sous le doigt. Le selecteur reste : c'est
+   lui qui ramene a une periode qui se trace. Une seule periode offerte n'a pas
+   besoin de selecteur. */
+function blocCourbeMarches(cm) {
+  if (cm.etat === 'vide') return '';
+  const heure = t => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  const jour = t => fmtJourMois(isoLocal(new Date(t)));
+  const trace = cm.points.length >= 2;
+  const dernier = cm.points.length - 1;
+  cm.libelles = cm.points.map((p, i) => cm.famille !== 'cours' ? p.label
+    : cm.periode === '1j' ? heure(p.t)
+    : i === dernier ? trad('Auj.')
+    : cm.periode === '1s' ? `${jour(p.t)} ${heure(p.t)}` : jour(p.t));
+  const valeur = cm.montant == null ? ''
+    : cm.famille === 'releves' ? `<p class="ptf-pv-val">${fmtSigned(cm.montant)}</p>`
+    : `<p class="ptf-pv-val ${cls(cm.montant)}">${fmtSigned(cm.montant)}${
+        cm.pct == null ? '' : ` (${fmtSignedPct(cm.pct)})`}</p>`;
+  const pourLecteur = texte => `<span class="hors-ecran">${texte}, </span>`;
+  const portee = cm.montant == null ? ''
+    : cm.famille === 'releves'
+      ? `${pourLecteur(trad('depuis {mois}').replace('{mois}', esc(cm.depuis)))}${
+          trad('versements et retraits compris')}`
+    : cm.periode === '1j'
+      ? `${trad('sur ton portefeuille Marchés depuis la clôture d’hier')}${
+          cm.achatDuJour ? `, ${trad('ou depuis ton achat du jour')}` : ''}`
+    : `${pourLecteur(cm.periode === '1s' ? trad('sur 1 semaine') : trad('sur 1 mois'))}${
+        trad('à positions constantes')}${
+        cm.sansHistorique ? ` · ${trad('hors {n} sans historique').replace('{n}', cm.sansHistorique)}` : ''}${
+        aide(trad('Tes lignes d’aujourd’hui, rejouées aux cours passés, avec les quantités et les taux de change du jour. Un achat, une vente ou un versement fait pendant la période n’y apparaît pas, et l’effet des devises non plus.'))}`;
+  const muet = trace ? ''
+    : cm.etat === 'attente' ? trad('Chargement des cours…')
+    : cm.etat === 'indisponible' ? trad('Historique des cours indisponible')
+    : cm.etat === 'sans-reference' ? trad('Pas encore de clôture de la veille en mémoire.')
+    : trad('Choisis une période pour afficher les cours.');
+  const dates = !trace ? ''
+    : cm.famille !== 'cours' ? [esc(cm.points[0].label), trad('Aujourd’hui')]
+    : cm.periode === '1j' ? [heure(cm.debut), trad('Maintenant')]
+    : [jour(cm.debut), trad('Aujourd’hui')];
+  return `
+    <div class="hero-graphique ptf-graphique"${cm.etat === 'attente' ? ' aria-busy="true"' : ''}>
+      ${valeur ? `<div class="ptf-periode">${valeur}<p class="ptf-pv-sec">${portee}</p></div>` : ''}
+      ${trace ? `
+      <div class="hero-spark" id="ptfSpark"></div>
+      <div class="hero-dates" aria-hidden="true">
+        <span>${dates[0]}</span><span>${dates[1]}</span>
+      </div>` : `
+      <p class="ptf-courbe-muette" role="status">${muet}</p>`}
+      ${cm.offertes.length < 2 ? '' : `
+      <div class="plage ptf-periodes">
+        <div class="segmented seg-mini" role="group" aria-label="${esc(trad('Période de la courbe'))}">
+          ${cm.offertes.map(p => `<button type="button" data-action="periode-marches" data-periode="${p}"
+            class="${p === cm.periode ? 'on' : ''}" aria-pressed="${p === cm.periode ? 'true' : 'false'}"
+            >${esc(libellePeriodeMarches(p))}</button>`).join('')}
+        </div>
+      </div>`}
+    </div>`;
+}
+
+function demanderHistoriqueMarches(cm) {
+  const { periode, generation } = cm;
+  const requis = cm.requis.join(',');
+  Quotes.historique(periode, cm.requis).then(garde => {
+    const rendue = courbeMarchesRendue;
+    if (currentView() !== 'positions' || !$('#view .ptf-graphique')) return;
+    if (!rendue || rendue.etat !== 'attente' || rendue.periode !== periode) return;
+    if (rendue.requis.join(',') !== requis || garde.generation !== generation) return;
+    const actif = document.activeElement;
+    const choix = actif && actif.dataset && actif.dataset.action === 'periode-marches' ? actif.dataset.periode : null;
+    render();
+    const bouton = choix && $(`#view [data-action="periode-marches"][data-periode="${choix}"]`);
+    if (bouton) bouton.focus({ preventScroll: true });
+  }).catch(() => {});
+}
+
 function sectionJour() {
   const j = dayPerformance();
+  const auDessus = jourDitAuDessus();
   const tete = `<p class="ptf-pv-lab">${trad('Aujourd\'hui')}</p>`;
   if (!j.lignes.length) {
     return `
@@ -380,9 +481,10 @@ function sectionJour() {
   return `
     <div class="ptf-pv ptf-jour" data-anchor="jour">
       ${tete}
-      <p class="ptf-pv-val ${cls(j.eur)}">${fmtSigned(j.eur)} (${fmtSignedPct(j.pct)})</p>
+      ${auDessus ? '' : `
+      <p class="ptf-pv-val ${cls(j.eur)}">${fmtSigned(j.eur)}${j.pct == null ? '' : ` (${fmtSignedPct(j.pct)})`}</p>
       <p class="ptf-pv-sec">${trad('sur ton portefeuille Marchés depuis la clôture d’hier')}${
-        j.lignes.some(l => l.depuisAchat) ? `, ${trad('ou depuis ton achat du jour')}` : ''}</p>
+        j.lignes.some(l => l.depuisAchat) ? `, ${trad('ou depuis ton achat du jour')}` : ''}</p>`}
       <p class="ptf-pv-sec">${reserves}</p>
       <button type="button" class="jour-plus" data-action="jour-detail"
               aria-expanded="${jourDeplie ? 'true' : 'false'}">${jourDeplie
@@ -1055,16 +1157,17 @@ function viewPositions() {
     const pvVal = pnl.pct == null ? null
       : `${fmtSigned(pnl.pnl)} (${fmtSignedPct(pnl.pct)})`;
     if (!parts.length) return '';
-    const ptsMarches = pointsCourbeMarches();
+    const cm = courbeMarches(periodeMarches, Date.now(), Quotes.historiqueGarde);
+    courbeMarchesRendue = cm;
     return `
   <div class="card repart ptf">
     <div class="card-head"><h2>${trad('Portefeuille')}</h2></div>
     <p class="ptf-lab">${trad('Valeur du portefeuille')}</p>
     <p class="ptf-total">${fmtEUR(st.balance)}</p>
+    ${blocCourbeMarches(cm)}
     <div class="ptf-pv ptf-gain">
       <p class="ptf-pv-lab">${trad('Plus-value latente')}${aide(trad(
-        'Écart entre la valeur actuelle et le coût d’achat des positions que tu détiens encore. Les plus-values déjà réalisées lors de ventes n’y sont pas, et Longward ne suit aucun dividende.')
-        + (ptsMarches.length ? ` ${trad('La courbe suit la valeur des comptes de marché, versements et retraits compris.')}` : ''))}</p>
+        'Écart entre la valeur actuelle et le coût d’achat des positions que tu détiens encore. Les plus-values déjà réalisées lors de ventes n’y sont pas, et Longward ne suit aucun dividende.'))}</p>
       ${pvVal == null ? `
       <p class="ptf-pv-val muted">${trad('Indisponible')}</p>
       <p class="ptf-pv-sec">${trad('Aucun prix d’achat renseigné sur tes placements')}</p>`
@@ -1074,13 +1177,6 @@ function viewPositions() {
         : trad('sur les positions détenues, hors {n} sans prix d’achat')
             .replace('{n}', pnl.sansBase)}</p>`}
     </div>
-    ${!ptsMarches.length ? '' : `
-    <div class="hero-graphique ptf-graphique">
-      <div class="hero-spark" id="ptfSpark"></div>
-      <div class="hero-dates" aria-hidden="true">
-        <span>${esc(ptsMarches[0].label)}</span><span>${trad('Aujourd’hui')}</span>
-      </div>
-    </div>`}
     <dl class="ptf-compo">${parts.map(x => `
       <dt><button type="button" class="ptf-compo-lien" data-action="apercu"
                   data-apercu="${esc(x.apercu)}"
@@ -1468,16 +1564,18 @@ function mountPositions() {
 
   if (!Store.state.positions.length) return;
   mountReperes();
-  /* La courbe du portefeuille, sur les points que la carte a rendus. `mount()`
-     sort en silence quand le conteneur n'est pas la, donc une serie vide ou
-     un portefeuille sans part ne demandent aucune garde ici. `format` : le
-     total de cette carte porte ses centimes, la bulle du jour aussi. */
-  const ptsMarches = pointsCourbeMarches();
-  if (ptsMarches.length) {
-    Charts.sparkline($('#ptfSpark'), ptsMarches.map(p => p.valeur),
-      { labels: ptsMarches.map(p => p.label), height: 96, relief: true, sousDepart: true, format: fmtEUR,
-        positions: ptsMarches.map(p => Date.parse(p.jour)) });
+  /* La courbe du portefeuille, sur les points que la carte a rendus : rien ne
+     se recalcule ici. `mount()` sort en silence quand le conteneur n'est pas
+     la. `format` : le total de cette carte porte ses centimes, la bulle du
+     jour aussi. Une courbe qui attend son historique le demande ici, apres le
+     rendu, et jamais pour la periode par defaut. */
+  const cm = courbeMarchesRendue;
+  if (cm && cm.points.length >= 2 && $('#ptfSpark')) {
+    Charts.sparkline($('#ptfSpark'), cm.points.map(p => p.valeur),
+      { labels: cm.libelles, height: 96, relief: true, sousDepart: true, format: fmtEUR,
+        positions: cm.points.map(p => p.t) });
   }
+  if (cm && cm.etat === 'attente' && $('#view .ptf-graphique')) demanderHistoriqueMarches(cm);
 }
 
 partieChargee('assets/app-03-positions.js');

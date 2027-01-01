@@ -214,6 +214,74 @@ async function quote(symbol) {
   return { symbol: s, error: errors.join(' · ') };
 }
 
+/* L'HISTORIQUE QUI REJOUE LES LIGNES DU JOUR : trois fenetres, et pas une de
+   plus. La table est fermee. Ni l'intervalle ni la plage ne se lisent dans
+   l'adresse : la route serait sinon un relais libre vers le fournisseur.
+   Chaque plage deborde de la fenetre affichee, pour que la valeur au debut de
+   la fenetre se lise sur une barre anterieure.
+
+   UNE BARRE NE COMPTE QUE CLOSE. Un point rendu est `[instant, cloture]`, et
+   l'instant est, en SECONDES, celui ou la cloture est connue : le debut de la
+   barre plus son pas. La barre en cours n'est pas rendue, le cours du moment
+   appartient a la cotation. Pour une barre journaliere, le pas est la duree
+   de la seance reguliere que la place declare aujourd'hui, appliquee aux
+   seances passees : une seance ecourtee est datee a quelques heures pres.
+
+   LA REPONSE PORTE SA PROPRE HEURE. Elle peut sortir d'un cache : jugee a
+   l'heure de la requete, une barre encore ouverte quand le fournisseur a
+   repondu passerait pour close, avec son cours provisoire. L'heure du
+   dernier echange que la reponse declare la borne donc aussi : une barre
+   n'est close que si elle finit a cette heure ou avant, et elle ne le
+   devient qu'avec une reponse neuve. Sans cette heure, rien n'est sur.
+
+   Un seul fournisseur : le second ne publie pas de serie. Un symbole qu'il
+   ne connait pas rend `error`, et sa ligne se dit sans historique. */
+const HISTORIQUE = {
+  '1j': { intervalle: '5m', plage: '5d', pas: 300, cache: 60 },
+  '1s': { intervalle: '1h', plage: '1mo', pas: 3600, cache: 900 },
+  '1m': { intervalle: '1d', plage: '3mo', pas: null, cache: 3600 },
+};
+const HISTORIQUE_POINTS_MAX = 2000;
+
+function serieHistorique(symbol, data, reglage, maintenant) {
+  const chart = (data && data.chart) || {};
+  if (chart.error) throw new Error(chart.error.description || 'symbole inconnu');
+  const r = (chart.result || [])[0];
+  if (!r) throw new Error('symbole inconnu');
+  const meta = r.meta || {};
+  const debuts = r.timestamp || [];
+  const clotures = (((r.indicators || {}).quote || [])[0] || {}).close || [];
+  const seance = (meta.currentTradingPeriod || {}).regular || {};
+  const duree = Number(seance.end) - Number(seance.start);
+  const pas = reglage.pas ?? (duree > 0 && duree <= 86400 ? duree : 86400);
+  const pence = meta.currency === 'GBp';           // Londres cote en pence
+  const marche = meta.regularMarketTime;
+  if (typeof marche !== 'number' || !Number.isFinite(marche)) throw new Error('heure de cotation absente');
+  const limite = Math.min(maintenant, marche);
+  const points = [];
+  for (let i = 0; i < debuts.length; i++) {
+    const debut = debuts[i], cloture = clotures[i];
+    if (typeof debut !== 'number' || typeof cloture !== 'number') continue;
+    if (!Number.isFinite(debut) || !Number.isFinite(cloture) || !(cloture > 0)) continue;
+    if (debut + pas > limite) continue;
+    points.push([debut + pas, pence ? cloture / 100 : cloture]);
+  }
+  if (!points.length) throw new Error('aucune barre close');
+  points.sort((a, b) => a[0] - b[0]);
+  return { symbol, currency: pence ? 'GBP' : (meta.currency || ''),
+           points: points.slice(-HISTORIQUE_POINTS_MAX) };
+}
+
+async function historique(symbol, periode) {
+  const s = (symbol || '').trim();
+  if (!s) return { symbol: s, error: 'symbole vide' };
+  const reglage = HISTORIQUE[periode];
+  const url = 'https://query1.finance.yahoo.com/v8/finance/chart/'
+            + `${encodeURIComponent(s)}?interval=${reglage.intervalle}&range=${reglage.plage}`;
+  try { return serieHistorique(s, await getJson(url, reglage.cache), reglage, Date.now() / 1000); }
+  catch (e) { return { symbol: s, error: e.message }; }
+}
+
 async function search(query) {
   const url = 'https://query1.finance.yahoo.com/v1/finance/search?q='
             + `${encodeURIComponent(query)}&quotesCount=25&newsCount=0`;
@@ -811,7 +879,7 @@ async function compteur(env, seau, plafond, fenetre, poids = 1) {
 const clientIp = request => request.headers.get('CF-Connecting-IP') || 'ip-inconnue';
 
 const FREIN_MARCHE = { plafond: 900, fenetre: 60 };
-const COUT_MARCHE = { cotation: 3, recherche: 1, isin: 13 };
+const COUT_MARCHE = { cotation: 3, historique: 1, recherche: 1, isin: 13 };
 const FREIN_MEMOIRE_MAX = 5000;
 const FREIN_PURGE_MS = 10 * 60 * 1000;
 const freinMemoire = new Map();
@@ -821,7 +889,8 @@ function poidsMarche(path, url) {
   if (path === '/api/isin') return COUT_MARCHE.isin;
   if (path === '/api/search') return COUT_MARCHE.recherche;
   const n = (url.searchParams.get('symbols') || '').split(',').map(s => s.trim()).filter(Boolean).length;
-  return COUT_MARCHE.cotation * Math.max(1, Math.min(40, n));
+  const cout = path === '/api/history' ? COUT_MARCHE.historique : COUT_MARCHE.cotation;
+  return cout * Math.max(1, Math.min(40, n));
 }
 
 function faireDeLaPlace(maintenant, plafond) {
@@ -1662,7 +1731,7 @@ export default {
         return json(DemoVivante.calculer(DemoVivante.jourBorne(url.searchParams.get('jour'))));
       }
 
-      if (path === '/api/quotes' || path === '/api/isin' || path === '/api/search') {
+      if (path === '/api/quotes' || path === '/api/history' || path === '/api/isin' || path === '/api/search') {
         const frein = await freinMarche(env, request, path, url);
         if (!frein.permis) {
           return json({ error: 'trop de requêtes' }, 429, { 'Retry-After': String(frein.attente) });
@@ -1674,6 +1743,16 @@ export default {
         const symbols = raw.split(',').map(s => s.trim()).filter(Boolean).slice(0, 40);
         if (!symbols.length) return json({ error: 'aucun symbole' }, 400);
         return json({ quotes: await Promise.all(symbols.map(quote)), at: Date.now() / 1000 });
+      }
+
+      if (path === '/api/history') {
+        const periode = url.searchParams.get('periode') || '';
+        if (!Object.hasOwn(HISTORIQUE, periode)) return json({ error: 'période inconnue' }, 400);
+        const raw = url.searchParams.get('symbols') || '';
+        const symbols = raw.split(',').map(s => s.trim()).filter(Boolean).slice(0, 40);
+        if (!symbols.length) return json({ error: 'aucun symbole' }, 400);
+        return json({ periode, series: await Promise.all(symbols.map(s => historique(s, periode))),
+                      at: Date.now() / 1000 });
       }
 
       if (path === '/api/isin') {

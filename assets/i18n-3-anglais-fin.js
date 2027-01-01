@@ -294,6 +294,22 @@ Object.assign(I18N.en, {
     "lignes détenues": "holdings",
     "sur ton portefeuille Marchés depuis la clôture d’hier": "on your Markets portfolio since yesterday’s close",
     "ou depuis ton achat du jour": "or since today’s purchase",
+    "1 j": "1D",
+    "1 sem": "1W",
+    "1 mois": "1M",
+    "Maintenant": "Now",
+    "Période de la courbe": "Chart period",
+    "depuis {mois}": "since {mois}",
+    "versements et retraits compris": "deposits and withdrawals included",
+    "sur 1 semaine": "over 1 week",
+    "sur 1 mois": "over 1 month",
+    "à positions constantes": "at constant holdings",
+    "hors {n} sans historique": "excluding {n} without history",
+    "Tes lignes d’aujourd’hui, rejouées aux cours passés, avec les quantités et les taux de change du jour. Un achat, une vente ou un versement fait pendant la période n’y apparaît pas, et l’effet des devises non plus.":
+      "Today’s holdings, replayed at past prices with today’s quantities and exchange rates. A purchase, a sale or a deposit made during the period does not show, and neither does the currency effect.",
+    "Chargement des cours…": "Loading prices…",
+    "Historique des cours indisponible": "Price history unavailable",
+    "Choisis une période pour afficher les cours.": "Pick a period to show prices.",
 
     "Entrées": "Inflows",
     "Sorties": "Outflows",
@@ -1310,6 +1326,7 @@ Object.assign(I18N.en, {
 
     'range.ytd': 'YTD',
     'range.1y': '1 year',
+    'range.1y.court': '1Y',
     'range.all': 'Max',
     'range.other': 'Other range',
     'range.years': '{n} years',
@@ -1985,6 +2002,7 @@ const FR = {
 
   'range.ytd': 'YTD',
   'range.1y': '1 an',
+  'range.1y.court': '1 an',
   'range.all': 'Max',
   'range.other': 'Autre durée',
   'range.years': '{n} ans',

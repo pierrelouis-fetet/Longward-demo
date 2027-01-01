@@ -1505,13 +1505,25 @@ const Charts = (() => {
          Une seule forme, la courbe refermee sur le niveau du depart, posee
          deux fois et rognee de part et d'autre de ce niveau. Chaque moitie
          prend son degrade, en coordonnees du dessin : dense loin du depart,
-         presque eteint contre lui, pour que le bord plat reste leger. Rien ne
-         change tant que la courbe ne descend pas d'un pixel sous son depart,
-         ni sur une courbe sans relief. */
+         presque eteint contre lui, pour que le bord plat reste leger. Les
+         aplats ne changent pas tant que la courbe ne descend pas d'un pixel
+         sous son depart, ni sur une courbe sans relief.
+
+         LE NIVEAU DE DEPART A SON REPERE, ET IL SE FAIT OUBLIER : une suite de
+         points tres espaces, dans l'encre du texte a peine visible, d'un bord
+         a l'autre. Il dit ou la periode a commence meme quand la courbe n'y
+         repasse jamais, et c'est ce qui permet de lire une hausse comme une
+         hausse sans axe ni graduation. Il se pose apres les aplats et avant
+         le trait, qui passe donc dessus. Meme condition que le creux, sauf le
+         creux lui-meme : une courbe qui ne descend pas le porte aussi. */
       const baisse = cssv('--critical');
       const yDepart = y(values[0]);
       const sousDepart = !!opts.sousDepart && !!opts.relief && !!baisse
         && values.some(v => y(v) - yDepart >= 1);
+      const repereDepart = !opts.sousDepart || !opts.relief ? ''
+        : `<line class="spark-depart" x1="0" y1="${yDepart}" x2="${W}" y2="${yDepart}"
+            stroke="${cssv('--text-primary') || 'currentColor'}" stroke-opacity=".22" stroke-width="1.5"
+            stroke-linecap="round" stroke-dasharray="0 7"/>`;
       const yHaut = Math.min(...values.map(y)), yBas = Math.max(...values.map(y));
       const creux = `0,${yDepart} ${pts} ${W},${yDepart}`;
       const relief = !sousDepart
@@ -1536,7 +1548,7 @@ const Charts = (() => {
       el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
         ${opts.relief ? relief
         : `<polygon points="0,${H} ${pts} ${W},${H}" fill="${col}" fill-opacity=".12"/>`}
-
+        ${repereDepart}
         <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
         ${arrivee ? `<circle class="spark-halo" cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>` : ''}
         <circle cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>

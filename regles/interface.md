@@ -209,17 +209,31 @@ Les règles de mise en page et de composant, apprises écran par écran.
   titres suivent aussitôt. Elle remplace la précédente, qui faisait ouvrir la
   page par une carte du jour à part. Une règle générale ne défait pas une
   décision prise ; on la lit avant de proposer.
-  Dans cette carte, l'ordre est le total, le gain, la courbe de la valeur, puis
-  la composition. La courbe est celle de l'Aperçu, même composant et même
-  fenêtre, et elle ne se trace que si elle finit sur le total écrit au-dessus
-  d'elle : `pointsCourbeMarches()` rend une série vide dès que les relevés ne
-  suivent pas le périmètre du total du jour. Le sous-total des lignes ne se dit
-  que sous un filtre qui en retire : sans filtre, il redirait « Placements ».
+  Dans cette carte, l'ordre est le total, le bloc du graphique (le chiffre de
+  la période, la courbe, ses deux dates, le choix de la période), la plus-value
+  latente, puis la composition. La courbe est le composant de l'Aperçu et elle
+  finit toujours sur le total écrit au-dessus d'elle. Le sous-total des lignes
+  ne se dit que sous un filtre qui en retire : sans filtre, il redirait
+  « Placements ».
+- **La courbe de Marchés a six périodes, et chacune ne trace que ce qu'elle
+  sait.** `courbeMarches()` rend tout ce que la carte affiche, une fois par
+  rendu. YTD, 1 an et Max suivent les relevés : la valeur des comptes de
+  marché, versements et retraits compris, donc un montant sans pourcentage ni
+  couleur de gain, et seulement si les relevés suivent le périmètre du total du
+  jour. 1 j, 1 sem et 1 mois rejouent les lignes d'aujourd'hui aux cours
+  passés, quantités et change du jour figés : le libellé dit « à positions
+  constantes », et une ligne sans historique reste à plat et se compte à côté
+  du chiffre. Sous « 1 j », le chiffre est celui du jour et la section du jour
+  ne le redit pas. Une période qui ne se trace pas n'est pas offerte ; une
+  période de cours sans historique dit « indisponible » et garde le sélecteur.
+  Aucun appel réseau ne part tant que personne n'a choisi une période de cours.
 - **Sous son niveau de départ, une petite courbe remplit le creux.** Le trait
   garde son encre d'un bout à l'autre. L'aplat s'ancre au niveau du premier
   point de la période : au-dessus dans l'encre de la courbe, dessous dans la
-  couleur des baisses. Aucune ligne de repère : le bord plat de l'aplat est ce
-  niveau (`sousDepart`, dans `Charts.sparkline`).
+  couleur des baisses (`sousDepart`, dans `Charts.sparkline`). Ce niveau porte
+  un repère, et un seul : des points très espacés dans l'encre du texte, à
+  peine visibles, posés sous le trait. Il vaut pour la courbe de l'Aperçu comme
+  pour celle de Marchés, qu'elle descende sous son départ ou non.
 - **Une page qui ne peut rien montrer dit ce qui la remplirait**, et ne montre
   rien d'autre. Allocation répartissait 0 € entre sept classes, Projection étalait
   des zéros sur cinquante ans : commenter chaque carte aurait remplacé six zéros

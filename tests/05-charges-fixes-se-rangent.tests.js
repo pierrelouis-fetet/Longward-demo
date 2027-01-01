@@ -1317,9 +1317,10 @@ suite('Pièges de source', () => {
        ecran, serait le doublon que ce test interdit. */
     eq((source.match(/Charts\.sparkline/g) || []).length, 2,
       'une petite courbe par écran qui en porte, et une seule montée chacune');
-    vrai(/Charts\.sparkline\(\$\('#ptfSpark'\), ptsMarches\.map\(p => p\.valeur\)/.test(source)
-      && /const ptsMarches = pointsCourbeMarches\(\);/.test(source),
-      'celle de Marchés trace la série du modèle, qui finit sur le total de sa carte');
+    vrai(/Charts\.sparkline\(\$\('#ptfSpark'\), cm\.points\.map\(p => p\.valeur\)/.test(source)
+      && /const cm = courbeMarchesRendue;/.test(source)
+      && /const cm = courbeMarches\(periodeMarches, Date\.now\(\), Quotes\.historiqueGarde\);/.test(source),
+      'celle de Marchés trace les points que le modèle a rendus à la carte, qui finissent sur son total');
     vrai(/pointsAn\(varAn\.depuis, evoNet\)/.test(source),
       'sa fenêtre est celle de la variation annoncée à côté, jamais une autre');
     vrai(/const pts = pointsAn\(v\.depuis, evoNet\);/.test(source),

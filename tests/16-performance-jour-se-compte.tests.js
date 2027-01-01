@@ -85,8 +85,8 @@ suite('La performance du jour se compte sur le portefeuille entier', () => {
     Fixture.poser(e => { e.positions = []; e.comptes = []; e.etabs = []; e.monthly = []; });
     const j = dayPerformance();
     pres(j.base, 0, 'aucune base');
-    pres(j.pct, 0, 'zéro pour cent, et non NaN');
-    vrai(Number.isFinite(j.pct), 'le nombre reste fini');
+    eq(j.pct, null, 'aucun pourcentage, et non NaN : zéro n’est pas une base');
+    pres(j.eur, 0, 'le montant, lui, reste un nombre');
   });
 
   test('une ligne sans cours de veille n’entre dans aucun des deux termes', () => {

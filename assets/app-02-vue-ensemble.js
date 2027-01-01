@@ -144,7 +144,7 @@ function viewOverview() {
      s'espacent selon leur date, si bien que les quelques jours entre le
      dernier releve et aujourd'hui ne prennent que leur largeur. La carte du
      dessous, elle, ne trace que des releves et porte sa propre plage -- YTD,
-     un an, trois ans, tout -- et son axe.
+     un an, tout -- et son axe.
 
      Deux points au moins et une duree entre eux, sinon rien
      (`courbeAnTracable`) : le releve de la variation et la photo du jour font
@@ -543,7 +543,7 @@ function carteTitresResume() {
         <button type="button" class="pf-mesure" data-action="apercu" data-apercu="jourTitres">
           <span class="pf-lab">${trad('Aujourd’hui')}</span>
           <span class="pf-val"><b class="${cls(j.eur)}">${fmtSigned(j.eur)}</b>
-            <span class="pf-pct ${cls(j.eur)}">${fmtSignedPct(j.pct)}</span></span>
+            ${j.pct == null ? '' : `<span class="pf-pct ${cls(j.eur)}">${fmtSignedPct(j.pct)}</span>`}</span>
         </button>`;
         })()}
       </div>

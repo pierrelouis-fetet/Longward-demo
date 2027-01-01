@@ -204,6 +204,7 @@ const Quotes = (() => {
        estampille plus fraiche que celle du telephone sur lequel on a
        reellement saisi. */
     Store.save({ derive: true });
+    oublierHistorique('1j');
     return { changes, fx, resolved };
   }
 
@@ -306,6 +307,95 @@ const Quotes = (() => {
     cacheReperes.clear();
   }
 
+  /* --- L'HISTORIQUE DES COURS, POUR LA COURBE DE MARCHES ---------------------
+
+     Trois periodes courtes, servies par /api/history : "1j" en barres de cinq
+     minutes, "1s" en barres d'une heure, "1m" en clotures de seance. Une serie
+     se garde par (periode, symbole), le temps que sa derniere barre reste la
+     derniere : une minute, un quart d'heure, une heure. Un echec se garde une
+     minute : un symbole que le fournisseur ne sert pas ne redemande pas a
+     chaque rendu.
+
+     `historiqueGarde` repond tout de suite, sans reseau : ce que la memoire
+     porte encore, et si c'est tout ce qu'il faut. Une serie y vaut `null`
+     quand son echec est connu, et manque quand rien n'a encore ete demande.
+     `historique` va chercher ce qui manque, par lots de quarante symboles, la
+     limite de la route ; un lot en echec ne retire rien aux autres, et deux
+     demandes de la meme serie partagent le meme appel.
+
+     Chaque periode porte sa `generation`, qui avance a chaque oubli. Une
+     reponse partie avant l'oubli ne s'ecrit pas dans la memoire d'apres, et
+     l'appelant qui a note la generation de sa demande reconnait une reponse
+     qui ne vaut plus. */
+  const DUREE_HISTORIQUE = { '1j': 60, '1s': 900, '1m': 3600 };
+  const ECHEC_HISTORIQUE = 60;
+  const LOT_HISTORIQUE = 40;
+  const cacheHistorique = new Map();
+  const volsHistorique = new Map();
+  const generationHistorique = { '1j': 0, '1s': 0, '1m': 0 };
+  const cleHistorique = (periode, symbole) => `${periode}|${String(symbole).toUpperCase()}`;
+
+  function lireHistorique(periode, symbole) {
+    const garde = cacheHistorique.get(cleHistorique(periode, symbole));
+    if (!garde) return null;
+    const duree = garde.serie ? DUREE_HISTORIQUE[periode] : ECHEC_HISTORIQUE;
+    return (Date.now() - garde.at) / 1000 < duree ? garde : null;
+  }
+
+  function historiqueGarde(periode, symboles) {
+    const series = {};
+    let complet = true;
+    for (const s of symboles) {
+      const garde = lireHistorique(periode, s);
+      if (garde) series[String(s).toUpperCase()] = garde.serie;
+      else complet = false;
+    }
+    return { complet, series, generation: generationHistorique[periode] };
+  }
+
+  async function historique(periode, symboles) {
+    if (!Object.hasOwn(DUREE_HISTORIQUE, periode)) throw new Error('periode inconnue');
+    const generation = generationHistorique[periode];
+    const uniques = [...new Set(symboles.map(s => String(s).toUpperCase()))];
+    const manquants = uniques.filter(s =>
+      !lireHistorique(periode, s) && !volsHistorique.has(cleHistorique(periode, s)));
+    for (let i = 0; i < manquants.length; i += LOT_HISTORIQUE) {
+      const lot = manquants.slice(i, i + LOT_HISTORIQUE);
+      const vol = fetch(`${BASE}/api/history?periode=${encodeURIComponent(periode)}&symbols=${
+        encodeURIComponent(lot.join(','))}`, { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then(d => {
+          if (generation !== generationHistorique[periode]) return;
+          const recues = (d && Array.isArray(d.series)) ? d.series : [];
+          lot.forEach((s, k) => {
+            const x = recues[k];
+            const lisible = x && !x.error && Array.isArray(x.points) && x.points.length;
+            cacheHistorique.set(cleHistorique(periode, s), { at: Date.now(),
+              serie: lisible ? { devise: x.currency || '', points: x.points } : null });
+          });
+        })
+        .finally(() => {
+          for (const s of lot) {
+            const cle = cleHistorique(periode, s);
+            if (volsHistorique.get(cle) === vol) volsHistorique.delete(cle);
+          }
+        });
+      for (const s of lot) volsHistorique.set(cleHistorique(periode, s), vol);
+    }
+    await Promise.all([...new Set(uniques
+      .map(s => volsHistorique.get(cleHistorique(periode, s))).filter(Boolean))]);
+    return historiqueGarde(periode, uniques);
+  }
+
+  function oublierHistorique(periode) {
+    const visees = Object.keys(generationHistorique).filter(p => !periode || p === periode);
+    for (const p of visees) generationHistorique[p]++;
+    for (const carte of [cacheHistorique, volsHistorique])
+      for (const cle of [...carte.keys()])
+        if (visees.includes(cle.split('|')[0])) carte.delete(cle);
+  }
+
   /* Ce qui est en route, pour que l'ecran ne dise pas "jamais actualises"
      pendant qu'une actualisation tourne. `suivre` compte aussi une attente qui
      precede l'appel, celle de la sonde de la passerelle. */
@@ -317,6 +407,7 @@ const Quotes = (() => {
 
   return { health, healthData, isOnline, refresh: (...a) => suivre(refresh(...a)),
            suivre, enCours: () => enVol > 0, search, plan, resolveIsin, resolveMissing,
-           reperes, oublierReperes, famillesReperes: () => FAMILLES_REPERES.map(([cle, nom]) => [cle, nom]),
+           reperes, oublierReperes, historique, historiqueGarde, oublierHistorique,
+           famillesReperes: () => FAMILLES_REPERES.map(([cle, nom]) => [cle, nom]),
            familleParDefaut: FAMILLE_PAR_DEFAUT, BASE };
 })();

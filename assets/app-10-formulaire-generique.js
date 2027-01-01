@@ -1811,6 +1811,7 @@ const APERCUS = {
       total: j.eur,
       totalNote: j.toutHorsSeance
         ? trad('aucune de tes lignes n’a coté depuis minuit')
+        : j.pct == null ? trad('sur la clôture précédente')
         : `${fmtSignedPct(j.pct)} ${trad('sur la clôture précédente')}`,
       lignes: j.lignes.map(l => ({
         label: l.name,

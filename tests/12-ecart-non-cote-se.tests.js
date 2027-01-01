@@ -1170,8 +1170,11 @@ suite('Aujourd’hui montre ce qui a bougé, pas l’inventaire', () => {
     const code = src.slice(debut, src.indexOf('\n}\n', debut) + 2);
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const cls = v => (v > 0 ? 'up' : v < 0 ? 'down' : 'flat');
-    const section = new Function('esc', 'cls', 'aide', 'jourDeplie', 'enteteLignesJour', 'trierJour',
-      code + '\nreturn sectionJour;')(esc, cls, () => '', false, () => '', l => l);
+    /* `auDessus` : le chiffre du jour est-il deja ecrit au-dessus de la
+       courbe ? Faux partout, sauf au dernier controle. */
+    let auDessus = false;
+    const section = new Function('esc', 'cls', 'aide', 'jourDeplie', 'enteteLignesJour', 'trierJour', 'jourDitAuDessus',
+      code + '\nreturn sectionJour;')(esc, cls, () => '', false, () => '', l => l, () => auDessus);
     const midi = Math.floor(new Date(todayISO() + 'T12:00:00').getTime() / 1000);
     const cotee = (p, prev, hier) => Object.assign(p, { prevClose: prev, quoteTime: midi - (hier ? 86400 : 0) });
 
@@ -1202,6 +1205,15 @@ suite('Aujourd’hui montre ce qui a bougé, pas l’inventaire', () => {
     vrai(h.includes('>' + trad('Voir les {n} lignes').replace('{n}', j.lignes.length) + '<'),
       'le bouton compte toutes les lignes du jour');
     vrai(!/class="jour-ligne"/.test(h), 'replié, aucune rangée');
+
+    /* Sous la periode "1 j", le chiffre vit au-dessus de la courbe : la section
+       garde ses reserves, son detail et son ancre, sans le redire. */
+    auDessus = true;
+    h = section();
+    vrai(!h.includes(fmtSigned(j.eur)) && !/ptf-pv-val/.test(h), 'le total du jour n’est pas redit');
+    vrai(!h.includes(trad('sur ton portefeuille Marchés depuis la clôture d’hier')), 'ni sa portée');
+    vrai(h.includes(trad('sans cours du jour')) && /jour-plus/.test(h) && /data-anchor="jour"/.test(h),
+      'les réserves, le détail et l’ancre restent');
   });
 
   test('chaque angle de la répartition a son ancre, et l’ancre ouvre son angle', () => {
