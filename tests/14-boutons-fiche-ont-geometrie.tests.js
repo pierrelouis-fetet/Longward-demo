@@ -493,12 +493,12 @@ suite('L’interface tient ses seuils', () => {
     vrai(!/>✕/.test(bouton), 'le bouton ne se réduit plus à une croix');
     vrai(/trad\('Retirer'\)/.test(bouton), 'il porte son verbe');
     vrai(/ghost danger/.test(bouton),
-      'rouge en liseré et non en aplat : un compte peut déclarer trois parts');
+      'rouge par son encre et non en aplat : un compte peut déclarer trois parts');
   });
 
   /* -- La hierarchie typographique --------------------------------- */
 
-  test('deux boutons du même geste mesurent pareil', () => {
+  test('deux boutons du même geste mesurent pareil dans une fenêtre', () => {
     /* "- Vendre" et "+ Vente passee" forment une paire : tombees une par une
        dans l'en-tete souple, a deux largeurs, l'une au-dessus de l'autre, elles se
        liraient comme deux commandes sans rapport. La paire en fait un seul element
@@ -535,6 +535,35 @@ suite('L’interface tient ses seuils', () => {
         'et la paire finit là où finit son dernier bouton');
     } finally {
       boite.remove();
+    }
+  });
+
+  test('dans une page, deux boutons du même geste sont deux mots sur une ligne', () => {
+    /* Sans cadre, des colonnes egales centreraient chaque mot dans une case que
+       rien ne dessine. La paire garde ce qui compte : un seul element, donc un
+       seul point de rupture, et aucun retour a la ligne entre ses deux mots. */
+    const page = document.createElement('div');
+    const dejaLa = document.getElementById('view');
+    if (!dejaLa) page.id = 'view';
+    page.style.width = '600px';
+    page.innerHTML = '<div class="card"><div class="card-head"><h2>Journal</h2>'
+      + '<span class="paire-btn">'
+      + '<button class="btn sm ghost">+ Rentrée</button>'
+      + '<button class="btn sm ghost">+ Dépense exceptionnelle</button>'
+      + '</span></div></div>';
+    (dejaLa || document.body).appendChild(page);
+    try {
+      const paire = page.querySelector('.paire-btn');
+      const b = [...paire.children].map(x => x.getBoundingClientRect());
+      vrai(b[0].width < b[1].width - 40,
+        'chaque mot à sa largeur : ' + b.map(r => Math.round(r.width)).join(' / '));
+      eq(new Set(b.map(r => Math.round(r.top))).size, 1, 'sur une seule ligne');
+      eq(getComputedStyle(paire.children[0]).backgroundColor, 'rgba(0, 0, 0, 0)', 'sans fond');
+      eq(getComputedStyle(paire.children[0]).borderTopColor, 'rgba(0, 0, 0, 0)', 'ni cadre');
+      eq(Math.round(b[1].right - paire.getBoundingClientRect().right), 12,
+        'et le dernier mot rend son remplissage au bord de la rangée');
+    } finally {
+      page.remove();
     }
   });
 

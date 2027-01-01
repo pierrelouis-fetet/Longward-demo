@@ -1550,6 +1550,11 @@ suite('Un mois se corrige au doigt, ou dans un tableau', () => {
       'de largeur égale, celle du libellé le plus long');
     vrai(!/wrap/.test(regle),
       'et rien n’y passe à la ligne : c’est tout le point de la mettre ensemble');
+    /* Dans une page, les boutons sont des mots : la paire les laisse a leur
+       largeur, et reste d'un bloc. */
+    const enPage = (css.match(/:where\(#view\) \.paire-btn \{[^}]*\}/) || [''])[0];
+    vrai(/display: flex/.test(enPage), 'dans une page, les deux mots se suivent à leur largeur');
+    vrai(!/wrap/.test(enPage), 'et la paire n’y passe pas davantage à la ligne');
   });
 
   test('un tableau défile en largeur, jamais en hauteur', () => {

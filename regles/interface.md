@@ -13,8 +13,8 @@ Les règles de mise en page et de composant, apprises écran par écran.
   qui porte la marge latérale, 30 px au bureau et 20 px au téléphone, et
   `--marge-carte` n'a pas de composante horizontale. Deux sections côte à côte
   sont séparées par `--ecart-colonnes`, jamais par un filet. Ce qui flotte garde
-  son cadre : fenêtres, menus, infobulles, barre du bas, champs, boutons, et les
-  bandeaux qui signalent (alerte). L'en-tête d'un groupe de comptes est un titre
+  son cadre : fenêtres, menus, infobulles, barre du bas, champs, le bouton qui
+  conclut une fenêtre ou une fiche, et les bandeaux qui signalent (alerte). L'en-tête d'un groupe de comptes est un titre
   collé, sur le fond de la page, sans cadre ni aplat. La classe
   s'appelle toujours `.card` ; dans les règles qui suivent, « carte » veut dire
   section.
@@ -47,16 +47,20 @@ Les règles de mise en page et de composant, apprises écran par écran.
   Bénéfice de bord : plus de bouton désactivé. Sans ligne à vendre, la fenêtre
   s'ouvre sur le repli au lieu de refuser de s'ouvrir, et un `disabled` dont la
   raison vit dans une infobulle ne se lit pas au doigt.
-- **Deux boutons du même geste passent à la ligne ensemble, et mesurent pareil.**
-  `.paire-btn` en fait un seul élément de flex — donc un seul point de rupture —
-  et une grille à colonnes `1fr` leur donne la largeur du libellé le plus long.
+- **Deux boutons du même geste passent à la ligne ensemble ; dans une fenêtre,
+  ils mesurent pareil.** `.paire-btn` en fait un seul élément de flex — donc un
+  seul point de rupture. Dans une fenêtre, une grille à colonnes `1fr` leur
+  donne la largeur du libellé le plus long :
   « − Vendre » et « + Vente passée » finissaient à 77 et 120 px, l'une au-dessus
-  de l'autre : deux commandes de la même paire lues comme deux commandes sans
-  rapport. Toute paire de ce genre porte la classe, pas seulement la première.
+  de l'autre, deux commandes de la même paire lues comme deux commandes sans
+  rapport. Dans une page, où ce sont deux mots, ils se suivent à leur largeur,
+  sans retour à la ligne entre eux. Toute paire de ce genre porte la classe,
+  pas seulement la première.
 - **Une rangée de boutons a la géométrie de sa voisine, et ça se mesure.** Deux
   rangées dans une même carte, l'une en `btn` justifiée à droite et l'autre en
   `btn sm` à gauche, se lisent comme un oubli. La hiérarchie se dit par le
-  remplissage — plein, fantôme, rouge — jamais par la taille. Et « même
+  remplissage — plein, fantôme, rouge — et, dans une page où les boutons sont
+  des mots, par la graisse et l'encre ; jamais par la taille. Et « même
   géométrie » ne veut pas dire « même classe » : en flex, la longueur du libellé
   décide de la largeur, donc `Archiver` faisait 79 px quand « Clôturer et
   supprimer » en faisait 157, dans deux rangées qui se voulaient jumelles.
@@ -108,6 +112,17 @@ Les règles de mise en page et de composant, apprises écran par écran.
 - **Un en-tête de carte ne mélange pas un lien et des boutons.** Un renvoi vers un
   autre écran prend `btn sm ghost` comme ses voisins ; `.btn` retire le
   soulignement pour qu'un `<a>` puisse la porter.
+- **Dans une page, un bouton est un mot.** Ni cadre ni fond : un geste s'écrit
+  dans l'encre des liens, en rouge s'il retire quelque chose. L'aplat reste à
+  l'action qui conclut une fenêtre ou une fiche (`.primary`) et au bouton en
+  pleine largeur (`.pleine`). Un filtre de vue (`.seg-mini` : Net / Brut, les
+  périodes, un tri, les angles de la répartition) est une suite de mots : le
+  choix en cours en encre pleine, les autres estompés, un trait fin entre deux
+  voisins. Le geste principal d'une section est plus gras que son voisin
+  fantôme. Le survol souligne le mot, il ne l'estompe pas : l'encre doit garder
+  son contraste. La boîte et la cible du doigt gardent leur taille ; au vrai
+  bord d'une rangée, et là seulement, une marge négative aligne le mot sur le
+  texte qui l'entoure.
 - **Un bouton qui passe à la ligne reste à droite.** `justify-content:
   space-between` distribue ligne par ligne : seul sur la seconde, un bouton partait
   à gauche pendant que la carte voisine, dont le titre est plus court, gardait le

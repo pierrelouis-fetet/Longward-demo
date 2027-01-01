@@ -204,13 +204,13 @@ suite('Budget vierge : une explication, une action, pas de tableau vide', () => 
     vrai(avant.length > 0, 'tranche trouvée');
   });
 
-  test('une seule action pleine : les revenus se proposent en second', () => {
+  test('une seule action principale : les revenus se proposent en second', () => {
     const src = lireSource('assets/app.js');
     vrai(/function invitePremierPas\(cle, \{ secondaire = false \} = \{\}\)/.test(src), 'l’invite sait se faire discrète');
     vrai(/class="btn sm\$\{secondaire \? ' ghost' : ''\}"/.test(src), 'par la forme fantôme, celle des gestes secondaires');
     vrai(/if \(!f\.income\) return invitePremierPas\('revenus', \{ secondaire: true \}\);/.test(src),
       'sur Budget, « Entrer ton salaire net » passe en second derrière « Saisir les dépenses du mois »');
-    vrai(/invitePremierPas\('revenus'\)\}/.test(src), 'ailleurs, l’invite garde sa forme pleine');
+    vrai(/invitePremierPas\('revenus'\)\}/.test(src), 'ailleurs, l’invite garde sa forme principale');
   });
 });
 
@@ -359,7 +359,7 @@ suite('Données se lit comme un centre de données', () => {
     const v = vue();
     const json = v.indexOf('data-action="export-json"'), xlsx = v.indexOf('data-action="export-xlsx-all"');
     vrai(json > 0 && xlsx > json, 'le JSON, qui restaure, vient avant l’Excel, qui se lit');
-    vrai(/<button class="btn" data-action="export-json">/.test(v), 'la sauvegarde est le bouton plein');
+    vrai(/<button class="btn" data-action="export-json">/.test(v), 'la sauvegarde est le geste principal');
     vrai(/<button class="btn ghost" data-action="export-xlsx-all">/.test(v), 'l’export de lecture est fantôme');
     vrai(v.indexOf("trad('Exporter pour analyse')") > json, 'et il a sa propre section');
     vrai(/trad\('Le JSON permet de restaurer entièrement Longward\.'\)\}\$\{aide\(/.test(v),

@@ -980,11 +980,39 @@ a[href^="tel:"], a[x-apple-data-detectors] {
    propre attenuation, celle de la synchronisation qui tourne. */
 .btn:disabled { cursor: not-allowed; }
 .btn:disabled:not(.en-cours) { opacity: .45; }
-.btn.ghost { background: var(--surface-1); color: var(--text-primary); border-color: var(--border-strong); }
-@media (hover: hover) { .btn.ghost:hover:not(:disabled) { background: var(--surface-2); opacity: 1; } }
+.btn.ghost { background: transparent; color: var(--accent); border-color: transparent; }
+@media (hover: hover) { .btn.ghost:hover:not(:disabled) { opacity: 1; text-decoration: underline; text-underline-offset: 3px; } }
 .btn.sm { padding: 6px 11px; font-size: var(--font-sm); }
 .btn.pleine { display: block; width: 100%; padding: 11px 14px; font-size: var(--font-md); }
 .btn.danger { background: color-mix(in oklab, var(--critical) 90%, #000); color: #fff; }
+/* DANS UNE PAGE, AUCUN BOUTON N'A D'APLAT : un geste y est un mot, dans
+   l'encre des liens, ou dans celle des baisses s'il retire quelque chose.
+   L'aplat reste a l'action qui conclut une fenetre ou une fiche (`.primary`),
+   et au bouton en pleine largeur, qui fait a lui seul le travail de son
+   ecran. `:where` laisse a la regle le poids de deux classes : elle suit
+   `.btn.danger` et gagne a l'ordre, sans peser plus lourd que les regles
+   propres a un composant. */
+:where(#view) .btn:not(.ghost, .icon, .pleine, .primary) { background: transparent; color: var(--accent); border-color: transparent; font-weight: 650; }
+:where(#view) .btn.danger:not(.ghost, .icon, .pleine, .primary) { color: var(--critical); }
+@media (hover: hover) { :where(#view) .btn:not(.ghost, .icon, .pleine, .primary):hover:not(:disabled) { opacity: 1; text-decoration: underline; text-underline-offset: 3px; } }
+/* UN MOT S'ALIGNE PAR SON TEXTE, PAS PAR SA BOITE. Sans cadre, le remplissage
+   d'un bouton ne se voit plus : en tete ou en bout de rangee, il se lirait
+   comme un retrait de douze pixels que rien n'explique. La marge negative
+   rend ce remplissage au bord, et la boite, donc la cible, garde sa taille.
+   Quinze et douze : le remplissage du bouton et de sa version `sm`, bordure
+   comprise.
+
+   Seulement au vrai bord d'une rangee : le premier ou le dernier enfant d'un
+   conteneur qui touche la marge de la page. Une paire n'y figure que la ou
+   elle ouvre ou ferme sa rangee -- au milieu, son bouton deborderait sur le
+   voisin, a huit pixels de la. */
+:where(#view) :is(.row, .row > .paire-btn:first-child, .card-head > .paire-btn, .donnees-section > .paire-btn) > .btn:not(.icon, .pleine, .primary):first-child,
+:where(#view) :is(.card, .donnees-section) > .btn:not(.icon, .pleine, .primary) { margin-left: -15px; }
+:where(#view) .cpt-entete :is(.maj-solde, .maj-valeur) { margin-left: -12px; }
+:where(#view) :is(.row, .row > .paire-btn:first-child, .card-head > .paire-btn, .donnees-section > .paire-btn) > .btn.sm:not(.icon, .pleine, .primary):first-child,
+:where(#view) :is(.card, .donnees-section) > .btn.sm:not(.icon, .pleine, .primary) { margin-left: -12px; }
+:where(#view) :is(.card-head, .card-head > .paire-btn:last-child, .hero-actes, .cpt-gtitre, .carte-meta, .row, .frise-ligne, .controle, .barre-recherche, .donnees-section) > .btn:not(.icon, .pleine, .primary):last-child { margin-right: -15px; }
+:where(#view) :is(.card-head, .card-head > .paire-btn:last-child, .hero-actes, .cpt-gtitre, .carte-meta, .row, .frise-ligne, .controle, .barre-recherche, .donnees-section) > .btn.sm:not(.icon, .pleine, .primary):last-child { margin-right: -12px; }
 .btn.icon { padding: 4px 8px; background: transparent; color: var(--muted); border-color: transparent; font-size: var(--font-base); }
 @media (hover: hover) { .btn.icon:hover:not(:disabled) { color: var(--critical); background: var(--surface-2); } }
 /* La cible du doigt, plus grande que le dessin. Un bouton-icone mesure 22 a
@@ -1239,6 +1267,7 @@ table .field :is(input, select) { max-width: none; }
   .carte-filtres:has(> :nth-child(2)) > select { flex: 1 1 auto; }
   .carte-filtres:has(> :nth-child(2)) > .seg-mini { display: flex; }
   .carte-filtres:has(> :nth-child(2)) > .seg-mini > button { flex: 1 1 0; }
+  :where(#view) .carte-filtres:has(> :nth-child(2)) > .seg-mini.segmented { margin-inline: 0; }
 }
 
 /* Deux boutons du meme geste passent a la ligne ensemble, ou pas du tout, et
@@ -1259,6 +1288,7 @@ table .field :is(input, select) { max-width: none; }
 .paire-btn {
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px;
 }
+:where(#view) .paire-btn { display: flex; }
 
 .sous-titre-carte {
   margin: 22px 0 10px; font-size: var(--font-md); font-weight: 600;

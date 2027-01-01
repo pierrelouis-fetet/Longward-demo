@@ -829,6 +829,9 @@ td > .ic-charge svg { width: 16px; height: 16px; }
 }
 .plc-ligne:has(+ .fiche-actes.apres-champs) { border-bottom: none; }
 .retour-page { align-self: flex-start; }
+@media (max-width: 767px) {
+  .fiche-actes:not(:has(.primary)) .btn.ghost { justify-content: flex-start; padding-inline: 0; }
+}
 @media (min-width: 768px) {
   .fiche-actes {
     grid-template-columns: repeat(2, minmax(0, 14em));

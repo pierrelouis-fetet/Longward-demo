@@ -1113,18 +1113,14 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .tag.mob-bloque   { color: var(--serious); border-color: color-mix(in oklab, var(--serious) 40%, transparent); }
 .rw-hors { opacity: .72; }
 
-/* Variante sobre du bouton rouge : la couleur passe dans le texte et le
-   lisere, pas en aplat. Elle est limitee a `.ghost` : sans ce filtre, elle
+/* Variante sobre du bouton rouge : la couleur passe dans le texte, sans
+   aplat ni lisere. Elle est limitee a `.ghost` : sans ce filtre, elle
    atteindrait aussi le bouton plein et en repeindrait le texte en rouge sur
-   un fond lui aussi rouge, illisible. */
-.btn.ghost.danger {
-  background: var(--surface-1); color: var(--critical); font-weight: 600;
-  border-color: color-mix(in oklab, var(--critical) 75%, transparent);
-}
-@media (hover: hover) { .btn.ghost.danger:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--critical) 12%, var(--surface-1));
-  color: var(--critical);
-} }
+   un fond lui aussi rouge, illisible. Le fond est rendu transparent ici :
+   `.btn.danger`, ecrite apres `.btn.ghost`, poserait sinon son aplat rouge
+   sous ce texte rouge. Une suppression se voit a son encre, elle ne se
+   propose pas comme l'action evidente de la page. */
+.btn.ghost.danger { background: transparent; color: var(--critical); font-weight: 600; }
 
 .repart:not(:has(> .card-head)) { padding-block: 10px; }
 .repart-ligne {

@@ -1041,24 +1041,40 @@ td .empty, th .empty { background: none; border: none; }
    qui les fait gagner. Ecrites plus haut, elles perdraient sans bruit, et seul un
    `letter-spacing` sans concurrent s'appliquerait encore.
 
-   La pilule fait 25 px et le controle 31, contre 36 pour un segmente
-   ordinaire. Deux pixels de remplissage donneraient des pilules de 17 px de
+   La boite d'un mot fait 25 px et le controle 31, contre 36 pour un segmente
+   ordinaire. Deux pixels de remplissage donneraient des boites de 17 px de
    haut, quand la regle de la maison en demande 24 au doigt.
 
    Et la cible du doigt est plus grande que le dessin, comme pour les
    boutons-icones et les pastilles d'aide : quatre pixels tout autour, poses en
    absolu, qui n'occupent aucune place et ne peignent rien. Trente-trois pixels
    sous le pouce pour vingt-cinq a l'oeil. */
-.seg-mini { padding: 2px; border-color: transparent; }
+.seg-mini { padding: 2px; border-color: transparent; background: none; }
 .seg-mini button {
   font-size: var(--font-sm); letter-spacing: .01em; padding: 5px 12px;
   border-radius: var(--radius-xs); position: relative;
   /* Posee pour la meme raison que celle de la navigation : une boite de ligne
      en `normal` depend de ce que la pilule contient. */
   line-height: 1.25;
+  color: var(--muted);
+}
+/* UN FILTRE DE VUE EST UNE SUITE DE MOTS : ni rail ni pilule. Le choix en
+   cours se lit a son encre, pleine contre estompee, et un trait fin separe
+   deux voisins. Le trait est un fond et non une bordure : il ne prend aucune
+   place, et sa hauteur ne suit pas celle de la cible du doigt.
+   `:nth-child(n)` donne a ces deux regles le poids de `.segmented button.on` :
+   sans lui, le fond du choix en cours effacerait son trait. */
+.seg-mini button.on { box-shadow: none; color: var(--text-primary); }
+.seg-mini button:nth-child(n) { background: none; }
+.seg-mini button:nth-child(n + 2) {
+  background: linear-gradient(var(--border-strong), var(--border-strong)) left center / 1px 11px no-repeat;
 }
 @media (max-width: 900px) { .seg-mini button { padding: 7px 12px; } }
 .seg-mini button::after { content: ''; position: absolute; inset: -4px; }
+:where(#view) :not(.card-head, .hero-label) > .seg-mini:first-child,
+:where(#view) .pli-journal > summary + .seg-mini { margin-left: -14px; }
+:where(#view) .seg-mini:last-child { margin-right: -14px; }
+:where(#view) .seg-mini.alloc-angles { margin-inline: 0; }
 
 .choix-hypothese {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
@@ -1147,7 +1163,7 @@ td .empty, th .empty { background: none; border: none; }
    `.segmented` de l'application, Net / Brut ou le filtre de role, se
    dimensionnent sur leur texte : 46 et 50 pixels. Un deplacement par index y
    tomberait a cote, et il faudrait mesurer en JavaScript a chaque rendu. Ils
-   gardent donc leur fond par bouton.
+   n'ont donc pas de lavis : leur choix en cours se lit a son encre.
 
    Le nombre de cellules se lit dans le DOM plutot que d'etre passe par le
    gabarit : `:nth-child(3):last-child` veut dire "le troisieme est le dernier",
@@ -1740,6 +1756,7 @@ td .empty, th .empty { background: none; border: none; }
 .alloc-angle .tete-legende .aide { margin-block: -2px; }
 @media (max-width: 560px) {
   .segmented.alloc-angles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .segmented.alloc-angles button:nth-child(odd) { background: none; }
 }
 .ventes-filtres {
   display: grid;
@@ -1785,7 +1802,7 @@ td .empty, th .empty { background: none; border: none; }
 .ventes-mois table { width: 100%; }
 .ventes-mois td { text-align: right; }
 .ventes-extremes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 8px; margin: 8px 0 12px; }
-.ventes-extremes .ventes-extreme { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; text-align: left; min-height: 44px; }
+.ventes-extremes .ventes-extreme { display: flex; width: 100%; padding-inline: 0; justify-content: space-between; align-items: center; gap: 8px; text-align: left; min-height: 44px; }
 .ventes-extreme span { min-width: 0; overflow-wrap: anywhere; }
 .hero-graphique { min-width: 0; }
 .hero-dates {
