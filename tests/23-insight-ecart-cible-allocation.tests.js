@@ -602,16 +602,16 @@ suite('À retenir : trois au maximum, et rien quand il n’y a rien', () => {
     }
   });
 
-  test('la section vit entre la situation et le détail', () => {
-    /* Par defaut : l'accueil se range, et l'ordre vit dans CARTES_APERCU. */
+  test('la section suit le patrimoine quand on la remonte, et ferme la page par défaut', () => {
+    /* L'accueil se range, et l'ordre vit dans CARTES_APERCU. */
     const a = app();
     const depart = a.indexOf('function viewOverview()');
     const hero = a.indexOf('<div class="hero">', depart);
     const retenir = a.indexOf('${cartes.tete}', depart);
-    vrai(hero > depart && retenir > hero, 'elle suit le patrimoine');
-    vrai(CARTES_APERCU.indexOf('repartition') > CARTES_APERCU.indexOf('retenir'),
-      'et passe avant la répartition, qui détaille');
-    vrai(CARTES_APERCU.indexOf('titres') > CARTES_APERCU.indexOf('retenir'), 'et avant le détail des positions');
+    vrai(hero > depart && retenir > hero, 'en tête, elle suit le patrimoine');
+    vrai(CARTES_APERCU.indexOf('repartition') === 0, 'par défaut la répartition ouvre les cartes');
+    vrai(CARTES_APERCU.every(id => id === 'retenir' || CARTES_APERCU.indexOf(id) < CARTES_APERCU.indexOf('retenir')),
+      'et les points à retenir viennent après tout ce qui se lit');
   });
 
   test('la section se lit, elle n’alerte pas', () => {
@@ -744,7 +744,7 @@ suite('À retenir se replie, se retire, et s’en souvient', () => {
     const acte = a.slice(a.indexOf("'regl-retenir'()"), a.indexOf("'retenir-plier'()"));
     vrai(/Store\.state\.meta\.retenirMasquee = !Store\.state\.meta\.retenirMasquee;/.test(acte),
       'elle écrit la même clef, dans les deux sens');
-    for (const c of ['À retenir sur l’Aperçu', 'Une lecture courte de ta situation, en haut de l’Aperçu.',
+    for (const c of ['À retenir sur l’Aperçu', 'Une lecture courte de ta situation, sur l’Aperçu.',
                      'Masquer cette section', 'Section À retenir',
                      'Tu pourras la réafficher depuis Préférences.',
                      'Options de la section', '1 insight', '{n} insights']) {
@@ -1729,7 +1729,7 @@ suite('L’Aperçu se personnalise, et le patrimoine reste en tête', () => {
     vrai(!('apercu' in meta), 'aucune migration ne pose la clef');
     Store.migrate();
     vrai(!('apercu' in Store.state.meta), 'même jouée deux fois');
-    eq(CARTES_APERCU[CARTES_APERCU.length - 1], 'objectif', 'l’objectif ferme la page');
+    eq(CARTES_APERCU[CARTES_APERCU.length - 1], 'retenir', 'les points à retenir ferment la page');
     vrai(CARTES_APERCU.indexOf('objectif') > CARTES_APERCU.indexOf('evolution')
       && CARTES_APERCU.indexOf('objectif') > CARTES_APERCU.indexOf('reserve'),
       'après le graphique et les cartes de suivi');
@@ -1741,7 +1741,7 @@ suite('L’Aperçu se personnalise, et le patrimoine reste en tête', () => {
                                             masquees: ['titres', 'hero', 'retenir'] } });
     eq(d.ordre.length, CARTES_APERCU.length, 'toutes les cartes, une fois chacune');
     vrai(d.ordre.indexOf('objectif') < d.ordre.indexOf('titres'), 'l’ordre enregistré est respecté');
-    eq(d.ordre.join(','), 'retenir,repartition,evolution,changements,objectif,titres,accumulation,reserve',
+    eq(d.ordre.join(','), 'repartition,evolution,changements,objectif,retenir,titres,accumulation,reserve',
       'et les cartes qu’il ne nomme pas reprennent leur place par défaut');
     vrai(!d.ordre.includes('inconnue') && !d.ordre.includes(42), 'l’inconnu s’ignore');
     eq(d.masquees.join(','), 'titres', 'la visibilité d’« À retenir » ne se lit pas ici, et l’inconnu non plus');
@@ -1750,7 +1750,7 @@ suite('L’Aperçu se personnalise, et le patrimoine reste en tête', () => {
     const sans = dispositionApercu({ apercu: { ordre: CARTES_APERCU.filter(id => id !== 'changements') } });
     eq(sans.ordre.join(','), CARTES_APERCU.join(','), 'une carte oubliée revient à sa place');
     const tete = dispositionApercu({ apercu: { ordre: ['reserve'] } });
-    eq(tete.ordre[0], 'retenir', 'une carte sans prédécesseur connu revient en tête');
+    eq(tete.ordre[0], 'repartition', 'une carte sans prédécesseur connu revient en tête');
     eq(tete.ordre.length, CARTES_APERCU.length, 'et rien ne manque');
     for (const brut of [null, 'x', 3, [], { ordre: 'x', masquees: {} }])
       eq(dispositionApercu({ apercu: brut }).ordre.join(','), CARTES_APERCU.join(','), `${JSON.stringify(brut)} rend le défaut`);
@@ -1759,8 +1759,8 @@ suite('L’Aperçu se personnalise, et le patrimoine reste en tête', () => {
   test('monter, descendre, masquer, réafficher, rétablir', () => {
     const meta = neuf();
     vrai(deplacerCarteApercu('objectif', -1), 'l’objectif monte d’un cran');
-    eq(dispositionApercu().ordre.slice(-2).join(','), 'objectif,reserve', 'il passe devant la réserve');
-    eq(deplacerCarteApercu('retenir', -1), false, 'en tête, monter ne fait rien');
+    eq(dispositionApercu().ordre.slice(-3).join(','), 'objectif,reserve,retenir', 'il passe devant la réserve');
+    eq(deplacerCarteApercu('repartition', -1), false, 'en tête, monter ne fait rien');
     eq(deplacerCarteApercu('inconnue', 1), false, 'une carte inconnue ne bouge rien');
     for (let i = 0; i < 10; i++) deplacerCarteApercu('objectif', -1);
     eq(dispositionApercu().ordre[0], 'objectif', 'l’objectif peut remonter jusqu’en tête');

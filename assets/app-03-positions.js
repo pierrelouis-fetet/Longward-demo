@@ -137,7 +137,7 @@ function periodeTransactions() {
   return anneeParDefautTransactions();
 }
 /* "Toutes les annees" pour 'all' : sur cette barre, on choisit des annees.
-   `rangeLabel` garde son "Tout" pour les autres plages. */
+   `rangeLabel` garde son "Max" pour les autres plages. */
 const libellePeriodeTransactions = p => (p === 'all' ? trad('Toutes les années') : String(p));
 
 let triVentes = 'date';

@@ -39,10 +39,10 @@ suite('Premier écran : le patrimoine d’abord, et rien de vide', () => {
     const retenir = v.indexOf('${cartes.tete}');
     const repart = v.indexOf('${cartes.suite}');
     vrai(hero > 0 && guideDerriere > hero, 'les repères existent, dans l’ordre connu');
-    /* Et apres le point a retenir : un releve a prendre reste visible, mais ce
-       n'est pas ce qu'on vient lire en premier. */
-    vrai(retenir > guideDerriere && releve > retenir, 'le point à retenir passe avant les bandeaux');
-    vrai(CARTES_APERCU[0] === 'retenir', 'et il ouvre la page par défaut');
+    /* Et apres le point a retenir, quand on l'a remonte en tete : un releve a
+       prendre reste visible, mais ce n'est pas ce qu'on vient lire en premier. */
+    vrai(retenir > guideDerriere && releve > retenir, 'remonté en tête, le point à retenir passe avant les bandeaux');
+    vrai(CARTES_APERCU[CARTES_APERCU.length - 1] === 'retenir', 'et par défaut il ferme la page');
     vrai(releve > guideDerriere && depenses > releve,
       'le relevé puis les dépenses, tous deux après le guide replié');
     vrai(depenses < repart, 'et avant tout ce qui commente le chiffre');

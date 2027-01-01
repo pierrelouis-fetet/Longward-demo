@@ -1569,6 +1569,18 @@ table .field :is(input, select) { max-width: none; }
    specifique que la classe seule. */
 .hero-delta b .hero-pct { font-size: inherit; font-weight: 500; color: inherit;
                           margin-left: 7px; letter-spacing: 0; }
+/* Le chiffre qui porte son explication. Rien ne le signale au repos : la
+   premiere ligne de la page reste un montant. Il s'ouvre a l'appui, au survol
+   et au clavier, et l'anneau de l'application le montre quand le clavier
+   l'atteint, comme tout ce qui se focalise. `align-self` le ramene a la
+   largeur de son texte : la colonne l'etirerait sur toute la ligne, et un
+   appui dans le vide a sa droite ouvrirait la bulle. */
+.hero-delta b[data-aide] { align-self: flex-start; cursor: help; border-radius: 4px; }
+.hero-delta b[data-aide]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 900px), (pointer: coarse) {
+  .hero-delta b[data-aide] { position: relative; }
+  .hero-delta b[data-aide]::after { content: ''; position: absolute; left: 0; right: 0; top: -20px; bottom: -3px; }
+}
 
 .up { color: var(--good-text); }
 .down { color: var(--critical); }

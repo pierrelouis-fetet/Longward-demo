@@ -306,7 +306,7 @@ const I18N = {
     'Tu pourras la réafficher depuis Préférences.': 'You can bring it back from Preferences.',
     'Masquer cette section': 'Hide this section',
     'À retenir sur l’Aperçu': 'Worth noting on Overview',
-    'Une lecture courte de ta situation, en haut de l’Aperçu.': 'A short read of your situation, at the top of Overview.',
+    'Une lecture courte de ta situation, sur l’Aperçu.': 'A short read of your situation, on Overview.',
     'Évolution de ta trésorerie': 'Your cash over time',
     'de dépenses couvertes par ta trésorerie': 'of spending covered by your cash',
     'contre {b} il y a trois mois, à dépenses constantes': 'against {b} three months ago, at constant spending',

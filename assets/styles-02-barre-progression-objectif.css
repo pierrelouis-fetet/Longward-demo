@@ -67,18 +67,14 @@ tr.mois-attendu > td.sticky-col { box-shadow: inset 3px 0 0 var(--warning); }
 .plan-cols h3 {
   margin: 0 0 6px; font-size: var(--font-sm); font-weight: 500; color: var(--muted);
 }
-.plan-cols ul { margin: 0; padding-left: 16px; line-height: 1.85; font-size: var(--font-md); }
-.card-head .plan-ok { color: var(--good-text); }
-.card.plan.plan-seul > .card-head { margin-bottom: 0; }
-.versement-champ { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
-.versement-champ label { margin: 0; }
-.versement-champ input { width: 9em; flex: none; }
-.versement-liste { list-style: none; margin: 10px 0 0; padding: 0; font-size: var(--font-md); }
-.versement-liste li {
+.plan-cols ul { list-style: none; margin: 0; padding: 0; font-size: var(--font-md); }
+.plan-cols li {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding: 9px 0; border-bottom: 1px solid var(--grid);
 }
-.versement-liste li:last-child { border-bottom: none; padding-bottom: 2px; }
+.plan-cols li:last-child { border-bottom: none; padding-bottom: 2px; }
+.card-head .plan-ok { color: var(--good-text); }
+.card.plan.plan-seul > .card-head { margin-bottom: 0; }
 
 .perimetre {
   margin: 0 0 12px; font-size: var(--font-sm); line-height: 1.6;

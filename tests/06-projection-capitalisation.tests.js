@@ -734,7 +734,7 @@ suite('Fenêtre temporelle', () => {
     }
   });
 
-  test('« Tout » ne coupe rien', () => {
+  test('« Max » ne coupe rien', () => {
     eq(limitRange(ecarts(), 'all', { ecarts: true }).length, 25);
   });
 
@@ -763,15 +763,16 @@ suite('Fenêtre temporelle', () => {
     }
 
     eq(echelle().includes('2y'), false, '« 2 ans » n’est un cran sur aucune place');
-    eq(echelle().length <= 5, true, 'cinq boutons au plus, sinon ça déborde à 375 px');
+    eq(echelle().join(' '), 'ytd 1y 3y all', 'quatre crans : l’année en cours, un an, trois ans, tout l’historique');
     eq(echelle()[0], 'ytd', 'du plus court au plus long');
-    eq(echelle()[echelle().length - 1], 'all', '« Tout » ferme la série');
+    eq(echelle()[echelle().length - 1], 'all', '« Max » ferme la série');
+    eq(rangeLabel('all'), trad('Max'), 'et se nomme comme une durée, pas comme un filtre');
   });
 
   test('chaque cran de l’échelle sait se nommer et se découper', () => {
     /* Un cran ajoute sans libelle afficherait "undefined" dans un bouton, et
        un cran que limitRange ne sait pas lire ne couperait rien du tout, donc
-       donnerait "Tout" sous un autre nom. */
+       donnerait "Max" sous un autre nom. */
     for (const r of HISTORY_RANGES) {
       vrai(rangeLabel(r.id), r.id + ' doit avoir un libellé');
       eq(rangeLabel(r.id), r.label, r.id + ' : le libellé doit venir de l’échelle');
@@ -779,7 +780,7 @@ suite('Fenêtre temporelle', () => {
       vrai(gardes.length >= 2, r.id + ' doit garder de quoi tracer une courbe');
       vrai(gardes.length <= 25, r.id + ' ne peut pas inventer de points');
     }
-    /* Sur vingt-cinq mois, "3 ans" et "Tout" couvrent tout ; "1 an" non.
+    /* Sur vingt-cinq mois, "3 ans" et "Max" couvrent tout ; "1 an" non.
        C'est ce qui prouve que les crans coupent vraiment. */
     eq(limitRange(ecarts(), 'all').length, 25);
     eq(limitRange(ecarts(), '3y').length, 25);

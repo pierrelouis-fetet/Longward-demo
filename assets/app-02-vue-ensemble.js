@@ -99,7 +99,10 @@ function viewOverview() {
      sous une comparaison qui en couvre quinze serait le meme mensonge que
      l'ecrire sous quatre. Le releve de depart se nomme donc par son mois, et
      le nombre de mois reste interpole depuis le moteur : "depuis le releve
-     de sept. 25 . 12 mois", ou quinze quand il en a quinze.
+     de sept. 25 . 12 mois", ou quinze quand il en a quinze. La phrase se
+     montre quand aucune courbe ne date la variation ; avec la courbe, ce sont
+     ses deux libelles qui la datent a l'oeil, et la phrase reste pour les
+     lecteurs d'ecran.
 
      CE N'EST PAS UN RENDEMENT, et la bulle le dit en toutes lettres. Un
      pourcentage pose a cote d'un montant se lit spontanement comme une
@@ -116,15 +119,19 @@ function viewOverview() {
      variation n'en porte pas non plus -- `fmtSigned` formate a zero decimale
      -- et le pourcentage garde la sienne. */
   const varAn = variationAn(todayISO(), evoNet);
+  const pointsHero = varAn ? pointsAn(varAn.depuis, evoNet) : [];
+  const courbeHero = courbeAnTracable(pointsHero);
+  const reserveVariation = trad(evoNet
+    ? 'Variation de ton patrimoine net entre aujourd’hui et le relevé le plus proche d’il y a un an. Elle inclut les versements, les retraits, le remboursement du capital des crédits et l’évolution de la valeur des actifs : ce n’est pas la performance de tes placements.'
+    : 'Variation de ton patrimoine brut entre aujourd’hui et le relevé le plus proche d’il y a un an. Elle inclut les versements, les retraits et l’évolution de la valeur des actifs : ce n’est pas la performance de tes placements.');
   const blocVariation = !varAn ? '' : `
     <div class="hero-deltas">
       <div class="hero-delta">
-        <b class="${cls(varAn.eur)}">${fmtSigned(varAn.eur)}${varAn.pct == null ? ''
+        <b class="${cls(varAn.eur)}"${courbeHero
+          ? ` role="button" tabindex="0" data-aide="${esc(reserveVariation)}"` : ''}>${fmtSigned(varAn.eur)}${varAn.pct == null ? ''
           : `<span class="hero-pct">· ${fmtSignedPct(varAn.pct, 1)}</span>`}</b>
-        <span>${eliderDe(trad('depuis le relevé de {m}').replace('{m}', esc(fmtMonth(varAn.depuis))))} · ${
-          varAn.mois} ${trad('mois')}${aide(trad(evoNet
-            ? 'Variation de ton patrimoine net entre aujourd’hui et le relevé le plus proche d’il y a un an. Elle inclut les versements, les retraits, le remboursement du capital des crédits et l’évolution de la valeur des actifs : ce n’est pas la performance de tes placements.'
-            : 'Variation de ton patrimoine brut entre aujourd’hui et le relevé le plus proche d’il y a un an. Elle inclut les versements, les retraits et l’évolution de la valeur des actifs : ce n’est pas la performance de tes placements.'))}</span>
+        <span${courbeHero ? ' class="hors-ecran"' : ''}>${eliderDe(trad('depuis le relevé de {m}').replace('{m}', esc(fmtMonth(varAn.depuis))))} · ${
+          varAn.mois} ${trad('mois')}${courbeHero ? '' : aide(reserveVariation)}</span>
       </div>
     </div>`;
 
@@ -145,11 +152,11 @@ function viewOverview() {
 
      Elle porte les dates aux extremites, sans graduation ni choix de
      periode : l'infobulle au doigt dit ce qu'on
-     avait a ce moment-la sans quitter l'apercu. Le trace reste `aria-hidden` :
-     le montant, la variation et la periode sont ecrits en toutes lettres trois
-     lignes plus haut, et l'onglet Historique donne l'acces detaille. */
-  const pointsHero = varAn ? pointsAn(varAn.depuis, evoNet) : [];
-  const blocSpark = !courbeAnTracable(pointsHero) ? ''
+     avait a ce moment-la sans quitter l'apercu. Le trace et ses dates restent
+     `aria-hidden` : le montant et la variation sont ecrits trois lignes plus
+     haut, la periode y reste en toutes lettres pour les lecteurs d'ecran, et
+     l'onglet Historique donne l'acces detaille. */
+  const blocSpark = !courbeHero ? ''
     : `<div class="hero-graphique">
       <div class="hero-spark" id="heroSpark"></div>
       <div class="hero-dates" aria-hidden="true">
@@ -271,7 +278,6 @@ function viewOverview() {
    exemple des points a retenir comme vus. Sans `presente`, la carte parait
    toujours. */
 const CARTES_APERCU_VUE = {
-  retenir:      { nom: () => trad('À retenir'), rendu: () => carteARetenir() },
   repartition:  { nom: () => trad('Répartition'), rendu: () => carteRepartitionResume() },
   evolution:    { nom: () => trad('Évolution du patrimoine'), rendu: () => carteEvolution() },
   changements:  { nom: () => trad('Ce qui a changé'), rendu: () => carteVariation(), compacte: true,
@@ -283,6 +289,7 @@ const CARTES_APERCU_VUE = {
   reserve:      { nom: () => trad('Réserve de sécurité'), rendu: () => carteReserveResume(), compacte: true },
   objectif:     { nom: () => trad('Objectif à fin') + ' ' + Store.state.meta.objectiveYear,
                   rendu: () => carteObjectif(), compacte: true },
+  retenir:      { nom: () => trad('À retenir'), rendu: () => carteARetenir() },
 };
 
 const ANCRES_CARTES_APERCU = { evolution: 'evolution', variation: 'changements',
@@ -637,11 +644,11 @@ function monterRythme() {
 /* `goto` = "vue:ancre", rend la tuile cliquable et emmene a l'endroit
    ou ce chiffre se modifie reellement. */
 
-/* Les memes cinq boutons partout, dans le meme ordre, quelle que soit la
+/* Les memes quatre boutons partout, dans le meme ordre, quelle que soit la
    profondeur des donnees. Les graphiques d'historique qui s'en servent passent
    tous par ici : le geste est le meme partout.
 
-   Un cran plus long que l'historique trace la meme courbe que "Tout". On le
+   Un cran plus long que l'historique trace la meme courbe que "Max". On le
    laisse quand meme, comme le font les applications boursieres : une echelle
    dont les boutons apparaissent et disparaissent avec le temps ne s'apprend
    pas. `limitRange` elargit d'elle-meme quand une fenetre ne retient qu'un
@@ -944,7 +951,7 @@ function viewSettings() {
       ${ligneReglage({ action: 'regl-devise', label: trad('Devise principale'),
           valeur: trad((DEVISES_BASE.find(([id]) => id === deviseBase()) || DEVISES_BASE[0])[1]) })}
       ${ligneBascule({ action: 'regl-retenir', label: trad('À retenir sur l’Aperçu'),
-          sous: trad('Une lecture courte de ta situation, en haut de l’Aperçu.'),
+          sous: trad('Une lecture courte de ta situation, sur l’Aperçu.'),
           on: !retenirMasquee() })}
     </div>
   </section>

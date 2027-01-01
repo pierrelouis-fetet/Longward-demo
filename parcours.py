@@ -97,7 +97,7 @@ const aidesLisibles = () => {
     setLang(code);
     render();
     const aides = tous('[data-aide]');
-    if (aides.length < 4) return 'la page Cible ne porte plus ses quatre aides (' + code + ')';
+    if (aides.length < 3) return 'la page Cible ne porte plus ses trois aides (' + code + ')';
     for (const b of aides) {
       const v = lisible(b);
       if (v !== true) return 'une aide ' + v + ' (' + code + ', ' + innerWidth + ' x ' + innerHeight + ') : ' + b.dataset.aide.slice(0, 40);
@@ -204,6 +204,21 @@ PARCOURS = [
           if (hero().querySelectorAll('.hero-value').length !== 1 || !montant.textContent.includes(fmtEUR0Texte(nowTotals().total)))
             return 'le patrimoine net manque ou est dupliqué';
           if (hero().querySelectorAll('.hero-dates span').length !== 2) return 'les dates de la courbe manquent';
+          /* La courbe date la variation : rien ne s'ecrit sous le montant, et
+             le chiffre porte lui-meme son explication. */
+          const variation = hero().querySelector('.hero-delta');
+          const chiffre = variation?.querySelector('b[data-aide][tabindex="0"]');
+          if (!chiffre || variation.querySelector(':scope > span:not(.hors-ecran)'))
+            return 'avec la courbe, la variation montre encore sa fenêtre ou ne porte plus son explication';
+          /* Les dates de la courbe sont masquees aux lecteurs d'ecran : la
+             periode leur reste dite, hors de l'ecran. */
+          if (!/\d/.test(variation.querySelector(':scope > span.hors-ecran')?.textContent || ''))
+            return 'la période de la variation n’est plus dite aux lecteurs d’écran';
+          /* Sous le doigt, 44 px de haut, sans mordre sur la courbe qui repond
+             elle aussi au doigt. */
+          const c = chiffre.getBoundingClientRect(), halo = getComputedStyle(chiffre, '::after');
+          const haut = c.top + parseFloat(halo.top), bas = c.bottom - parseFloat(halo.bottom);
+          if (!(bas - haut >= 43.5) || bas > g.top) return `la zone du chiffre fait ${Math.round(bas - haut)} px de haut ou mord sur la courbe`;
           const repartition = document.querySelector('#view .repart-synthese');
           if (!repartition || !repartition.querySelector('.hero-barre') ||
               document.querySelectorAll('#view .hero-barre').length !== 1)
@@ -478,14 +493,21 @@ PARCOURS = [
             return 'une ligne dans sa marge écrit encore son état';
           if (el('.perimetre-tete') || el('.reeq-pied') || el('[data-action="retirer-classe-cible"]'))
             return 'le paragraphe de périmètre, le tableau du pied ou la croix d’une ligne sont revenus';
-          if (!el('label[for="versementCible"]') || !tous('#versementRepartition ul.versement-liste li').length)
-            return 'le versement perd son intitulé ou sa liste';
+          if (el('#versementCible') || el('.versement-liste'))
+            return 'une seconde liste de montants par classe est revenue sous le plan';
 
           /* 2. Un ecart se dit toujours, sur sa ligne et dans le plan. */
           poser({ classes: { actions: 60, metaux: 27 }, cashToInvest: 13 });
-          if (tous('.reeq-classes .reeq-ecart.a-faire').length < 2 || !el('.card.plan .plan-cols')
-              || !etat() || etat().classList.contains('plan-ok') || !/\d/.test(etat().textContent))
-            return 'un écart hors marge ne s’écrit plus';
+          if (tous('.reeq-classes .reeq-ecart.a-faire').length < 2 || !el('.card.plan .plan-cols') || etat())
+            return 'un écart hors marge ne s’écrit plus, ou le titre compte encore les lignes du plan';
+          /* Une jambe tient en deux mots, la classe et son montant, et les
+             montants forment une colonne a droite. */
+          const jambes = tous('.card.plan .plan-cols li');
+          if (!jambes.length || jambes.some(li => li.children.length !== 2 || !li.querySelector('.montant-plan')
+              || li.textContent.includes('%')))
+            return 'une jambe du plan écrit autre chose que sa classe et son montant';
+          const droites = jambes.map(li => Math.round(li.querySelector('.montant-plan').getBoundingClientRect().right));
+          if (new Set(droites).size !== 1) return 'les montants du plan ne forment pas une colonne';
 
           /* 3. Une marge franchie dont les mouvements s'arrondissent a zero :
              ni coche, ni plan. */

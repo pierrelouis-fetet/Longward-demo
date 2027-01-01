@@ -1489,7 +1489,7 @@ suite('Un seul sélecteur d’année pour les transactions', () => {
     /* Compare au libelle que la table porte, pas a une traduction faite maintenant :
        la table se traduit au chargement, et l'integration continue passe en
        anglais apres. Deux traductions faites a deux moments ne se comparent pas. */
-    eq(rangeLabel('all'), HISTORY_RANGES.find(r => r.id === 'all').label, '« Tout » reste le mot des autres plages');
+    eq(rangeLabel('all'), HISTORY_RANGES.find(r => r.id === 'all').label, '« Max » reste le mot des autres plages');
     vrai(rangeLabel('all') !== trad('Toutes les années'), 'et « Toutes les années » n’appartient qu’au menu des transactions');
   });
 });

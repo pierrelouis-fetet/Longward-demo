@@ -690,12 +690,12 @@ suite('La carte de répartition se lit au niveau du patrimoine', () => {
     vrai(/tabular-nums/.test(pct), 'mais sa colonne tombe droit');
   });
 
-  test('la carte se nomme, maintenant qu’elle ne suit plus le hero', () => {
+  test('la carte se nomme, où qu’on la range', () => {
     const c = carte();
-    /* Elle etait sans titre parce que le hero, juste au-dessus, la presentait.
-       Le point a retenir et l'objectif s'intercalent desormais : sans nom, elle
-       se lirait comme leur suite. Son en-tete porte aussi le renvoi a la page
-       qui la detaille. */
+    /* Sous le hero, son titre pourrait sembler de trop. Mais l'ordre des cartes
+       se choisit : une autre peut s'intercaler, et sans nom la repartition se
+       lirait comme sa suite. Son en-tete porte aussi le renvoi a la page qui
+       la detaille. */
     vrai(/<h2>\$\{trad\('Répartition'\)\}<\/h2>/.test(c), 'elle se nomme');
     vrai(/href="#\/allocation">\$\{trad\('Voir toute l’allocation'\)\}<span class="lien-chev" aria-hidden="true">›<\/span><\/a>/.test(c), 'et mène à Allocation');
     vrai(!!I18N.en['Voir toute l’allocation'], 'dans les deux langues');
@@ -819,9 +819,11 @@ suite('Aucun commentaire ne part dans le balisage', () => {
    performance. */
 suite('Le hero dit sa fenêtre et ce qu’elle n’est pas', () => {
   const vue = () => lireSource('assets/app.js');
+  /* Le texte de la bulle se declare juste avant le bloc qui le porte : les
+     deux se lisent ensemble. */
   const bloc = () => {
     const a = vue();
-    const i = a.indexOf('const blocVariation = !varAn');
+    const i = a.indexOf('const reserveVariation = trad(evoNet');
     return a.slice(i, a.indexOf('`;', a.indexOf('</div>`', i)));
   };
 
@@ -898,7 +900,7 @@ suite('Le hero dit sa fenêtre et ce qu’elle n’est pas', () => {
     /* ET LE MOT EST RETOURNE, jamais pose. */
     vrai(/ce n’est pas la performance de tes placements/.test(b),
       'la bulle lève la confusion explicitement');
-    const face = b.slice(0, b.indexOf('aide('));
+    const face = b.slice(b.indexOf('const blocVariation = !varAn'));
     vrai(!/performance|rendement/i.test(face), 'mais la face ne nomme rien de tel');
   });
 
@@ -1068,7 +1070,7 @@ suite('Le hero illustre sa variation, ses points espacés selon leur date', () =
        et le dessin se tait de son cote sans duree : un point seul, ou deux au
        meme jour, ne font pas une lecture. */
     const a = app();
-    vrai(/const blocSpark = !courbeAnTracable\(pointsHero\) \? ''/.test(a),
+    vrai(/const courbeHero = courbeAnTracable\(pointsHero\);/.test(a) && /const blocSpark = !courbeHero \? ''/.test(a),
       'sans durée, la vue ne pose même pas le conteneur');
     vrai(/positions: pts\.map\(p => Date\.parse\(p\.jour\)\)/.test(a), 'et la vue passe les jours à la courbe');
     const c = lireSource('assets/charts.js');

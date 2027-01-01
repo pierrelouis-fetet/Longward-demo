@@ -1,10 +1,10 @@
 partieDeTests('tests/36-cibles-debutant.tests.js');
 /* ------------------------------------------------------------------
    L'onglet Cible : sans cible, partir d'un modele ; incompletes, aucun
-   mouvement ; completes, un plan qui s'equilibre, une marge de tolerance et
-   la repartition d'un versement sans rien vendre. Montants fictifs.
+   mouvement ; completes, un plan qui s'equilibre et une marge de tolerance.
+   Montants fictifs.
    ------------------------------------------------------------------ */
-suite('Cibles : modèles, marge, versement', () => {
+suite('Cibles : modèles, marge, plan', () => {
   const app = () => (lireSource('assets/app.js') || '').replace(/\/\*[\s\S]*?\*\//g, '');
   const cibles = (classes, cash = 0, extra = {}) => Fixture.poser(s => {
     s.targets = { classes, cashToInvest: cash, exclues: [], ...extra };
@@ -77,7 +77,7 @@ suite('Cibles : modèles, marge, versement', () => {
     const m = mouvementsDuPlan(r);
     eq(m.length, 4, 'le plan complet');
     eq(m.reduce((s, x) => s + x.montant, 0), 0, 'qui s’équilibre');
-    vrai(m.every(x => x.dansLaMarge), 'chaque jambe dit qu’elle était dans sa marge');
+    vrai(m.every(x => !horsMarge(x)), 'chaque jambe reste au plan, bien que dans sa marge');
   });
 
   test('une marge franchie sans jambe d’un euro entier ne se dit pas « dans la marge »', () => {
@@ -109,38 +109,6 @@ suite('Cibles : modèles, marge, versement', () => {
     eq(mouvementsDuPlan(r).length, 0, 'à 98 %, aucun mouvement');
     cibles({});
     eq(mouvementsDuPlan(r).length, 0, 'sans cible, aucun mouvement');
-  });
-
-  test('un versement va à ce qui est sous sa cible, au prorata, sans rien vendre', () => {
-    cibles({ actions: 50, obligations: 30, metaux: 20 });
-    const base = 1000;
-    const r = { base, cash: null, classes: [ligne('actions', 400, 50, base), ligne('obligations', 300, 30, base),
-                                           ligne('metaux', 300, 20, base)] };
-    const p = repartirVersement(r, 101);
-    eq(p.reduce((s, x) => s + x.montant, 0), 101, 'la somme fait exactement le montant');
-    vrai(p.every(x => x.montant > 0), 'rien de négatif');
-    vrai(!p.some(x => x.cle === 'classes.metaux'), 'rien pour ce qui dépasse sa cible');
-    eq(p.map(x => x.montant).join(','), '84,17', 'au prorata des déficits, plus grands restes');
-    eq(repartirVersement(r, 0).length, 0, 'sans montant, rien');
-    eq(repartirVersement(r, 10.9).reduce((s, x) => s + x.montant, 0), 10, '10,90 : dix euros répartis');
-    const avant = JSON.stringify(repartirVersement(r, 101));
-    cibles({ actions: 50, obligations: 30, metaux: 18 });
-    eq(JSON.stringify(repartirVersement(r, 101)), avant, 'mêmes arguments, même répartition, quel que soit l’état');
-    vrai(/const parts = planEquilibre\(r\) \? repartirVersement\(r, montant\) : \[\];/.test(app()),
-      'c’est la page qui demande un plan possible');
-  });
-
-  test('les centimes d’un versement se disent, le montant de la Projection se garde', () => {
-    const s = app();
-    vrai(/const montant = Math\.max\(0, round2\(num\(projectionSettings\(\)\.monthly\)\)\);/.test(s),
-      'le champ part du montant de la Projection, centimes compris');
-    vrai(/id="versementCible"/.test(s) && /step="0\.01"[^>]*id="versementCible"/.test(s), 'et les accepte');
-    vrai(/const centimes = num\(montant\) - entier > 0\.004;[\s\S]{0,400}if \(!parts\.length\) return avis \|\|/.test(s),
-      'moins d’un euro saisi : l’avis, pas « indique un montant »');
-    vrai(/const centimes = num\(montant\) - entier > 0\.004;/.test(s)
-      && /trad\('En euros entiers : \{v\} répartis, les centimes restent de côté\.'\)/.test(s),
-      'la carte dit quand des centimes restent de côté');
-    vrai(!!I18N.en['En euros entiers : {v} répartis, les centimes restent de côté.'], 'traduit');
   });
 
   test('tant que le plan ne s’écrit pas, une ligne constate sans consigne', () => {
@@ -237,17 +205,21 @@ suite('Cibles : modèles, marge, versement', () => {
     vrai(!!I18N.en['avant un modèle de cibles'], 'celle d’un modèle de cibles a sa clef');
   });
 
-  test('la page : modèles sans cible, plan, versement, total, gestes', () => {
+  test('la page : modèles sans cible, plan, total, gestes', () => {
     const s = app();
     vrai(/\$\{etat === 'aucune' \? choixModelesCible\(true\)/.test(s), 'sans cible, les modèles');
-    vrai(/\$\{!equilibre \? '' : carteVersementCible\(r\)\}/.test(s), 'le versement seulement avec un plan possible');
+    /* Un seul plan sur la page : repartir un versement a part redirait, sous
+       une autre forme, les classes a renforcer que la liste nomme deja. */
+    vrai(!/carteVersementCible|listeVersement|repartirVersement/.test(s), 'aucune seconde liste de montants par classe');
+    vrai(/`<li><span>\$\{esc\(c\.label\)\}<\/span> <span class="montant-plan/.test(s),
+      'une jambe tient en deux mots : la classe et son montant');
     vrai(/const mouvements = mouvementsDuPlan\(r\);/.test(s), 'le plan vient du modèle');
     vrai(/trad\('Total des cibles : \{v\} % · il en manque \{x\}'\)/.test(s), 'le total au pied des menus');
     vrai(/data-action="choisir-modele-cible"/.test(s) && /async 'appliquer-modele-cible'\(btn\)/.test(s)
       && /'garder-cibles-origine'\(\)/.test(s), 'les gestes existent');
     vrai(/if \(etatCibles\(\) !== 'aucune'\) \{[\s\S]{0,700}askConfirm\(/.test(s),
       'sur des cibles posées, un modèle se confirme');
-    for (const k of ['Choisis un point de départ', 'Partir d’un modèle', 'Ton prochain versement', 'dans la marge',
+    for (const k of ['Choisis un point de départ', 'Partir d’un modèle',
                      'La marge vaut un quart de la cible, avec un minimum de 1 point et un maximum de 5 points.',
                      'Des exemples courants, pas un conseil : tu choisis, et chaque pourcentage reste modifiable.'])
       vrai(!!I18N.en[k], `« ${k.slice(0, 40)} » a sa traduction`);

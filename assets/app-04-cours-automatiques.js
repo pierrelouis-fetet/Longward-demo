@@ -805,15 +805,10 @@ function viewRebalance() {
   const mouvements = mouvementsDuPlan(r);
   const alleger   = mouvements.filter(c => c.montant < 0).sort((x, y) => x.montant - y.montant);
   const renforcer = mouvements.filter(c => c.montant > 0).sort((x, y) => y.montant - x.montant);
-  const totalAchat = renforcer.reduce((s, c) => s + c.montant, 0);
-  const tresoPlan = mouvements.find(c => c.cle === CLE_TRESORERIE);
-  const dispo = tresoPlan && tresoPlan.montant < 0 ? -tresoPlan.montant : 0;
 
   const listeMvt = (lignes, sens) => lignes.map(c =>
-    `<li><b>${esc(c.label)}</b> <span class="montant-plan${sens > 0 ? ' renfort' : ''}">${
-      sens > 0 ? '+' : '−'}${fmtEUR0(Math.abs(c.montant))}</span>
-      <span class="muted">${trad('pour atteindre')} ${fmtPct(c.targetPct, 0)}${
-        c.dansLaMarge ? ` · ${trad('dans la marge')}` : ''}</span></li>`).join('');
+    `<li><span>${esc(c.label)}</span> <span class="montant-plan${sens > 0 ? ' renfort' : ''}">${
+      sens > 0 ? '+' : '−'}${fmtEUR0(Math.abs(c.montant))}</span></li>`).join('');
 
   const ligneReeq = (row, key, base) => {
     const part = Math.max(0, Math.min(100, row.pct));
@@ -893,7 +888,7 @@ function viewRebalance() {
     <div class="card-head"><h2>${etat === 'aucune'
       ? `${trad('Choisis un point de départ')}${aide(aidePerimetre)}`
       : `${trad('Ce qu’il y a à faire')}${aide(`${trad("Les mouvements qui ramènent chaque classe à sa cible. Quand tes pourcentages totalisent 100 %, ce qu’il faut vendre finance exactement ce qu’il faut acheter.")} ${trad(PHRASE_MARGE)} ${aidePerimetre}`)}`}</h2>
-      ${mouvements.length ? `<span class="hint">${mouvements.length} ${mouvements.length > 1 ? trad('mouvements') : trad('mouvement')}</span>`
+      ${mouvements.length ? ''
         : etat === 'aucune' ? `<span class="hint">${trad('cibles à fixer')}</span>`
         : !equilibre ? `<span class="hint">${trad('cibles à compléter')}</span>`
         : declenche ? `<span class="hint">${trad('Écarts inférieurs à 1 {dev}')}</span>`
@@ -912,13 +907,9 @@ function viewRebalance() {
         ${renforcer.length ? `<div>
           <h3>${trad('À renforcer')}</h3>
           <ul>${listeMvt(renforcer, 1)}</ul>
-          ${dispo && !alleger.every(c => c.cle === 'cashToInvest')
-            ? `<p class="hint" style="margin:8px 0 0">${trad('Ta trésorerie disponible en couvre')} ${fmtEUR0(Math.min(dispo, totalAchat))} ${trad('sans rien vendre.')}</p>` : ''}
         </div>` : ''}
       </div>`}
   </div>
-
-  ${!equilibre ? '' : carteVersementCible(r)}
 
   ${etat !== 'incomplete' || sumT === 100 ? '' : `
   <div class="note" style="background:color-mix(in oklab, var(--${sumT > 100 ? 'critical' : 'warning'}) 12%, var(--surface-1));
@@ -1022,11 +1013,6 @@ function viewRebalance() {
 }
 
 function mountRebalance() {
-  const champ = $('#versementCible');
-  if (champ) champ.addEventListener('input', () => {
-    const cible = $('#versementRepartition');
-    if (cible) cible.innerHTML = listeVersement(rebalanceRows(), champ.value);
-  });
 }
 
 const PHRASE_MARGE = 'La marge vaut un quart de la cible, avec un minimum de 1 point et un maximum de 5 points.';
@@ -1065,28 +1051,6 @@ function inviteCiblesOrigine() {
       <button type="button" class="btn sm ghost" data-action="choisir-modele-cible">${trad('Partir d’un modèle')}</button>
     </span></span>
   </div>`;
-}
-
-function carteVersementCible(r) {
-  const montant = Math.max(0, round2(num(projectionSettings().monthly)));
-  return `
-  <div class="card">
-    <div class="card-head"><h2>${trad('Ton prochain versement')}${aide(trad('Une répartition par classe, qui rapproche tes parts de tes cibles sans rien vendre. Elle ne choisit aucun titre et n’exécute rien.'))}</h2></div>
-    <div class="field versement-champ"><label for="versementCible">${trad('Montant à investir ({dev})')}</label>
-      <input type="number" step="0.01" min="0" inputmode="decimal" id="versementCible"
-             value="${montant || ''}" placeholder="0"></div>
-    <div id="versementRepartition">${listeVersement(r, montant)}</div>
-  </div>`;
-}
-function listeVersement(r, montant) {
-  const entier = Math.floor(num(montant));
-  const centimes = num(montant) - entier > 0.004;
-  const avis = centimes ? `<p class="hint" style="margin:0 0 8px">${trad('En euros entiers : {v} répartis, les centimes restent de côté.')
-      .replace('{v}', fmtEUR0(Math.max(0, entier)))}</p>` : '';
-  const parts = planEquilibre(r) ? repartirVersement(r, montant) : [];
-  if (!parts.length) return avis || `<p class="hint" style="margin:0">${trad('Indique un montant : sa répartition s’affiche ici.')}</p>`;
-  return `${avis}<ul class="versement-liste">${parts.map(p => `
-    <li><span>${esc(p.label)}</span> <span class="montant-plan renfort">+${fmtEUR0(p.montant)}</span></li>`).join('')}</ul>`;
 }
 
 function phraseSorties(per) {

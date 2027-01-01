@@ -1930,15 +1930,15 @@ suite('Une page s’ouvre sur son sujet, et se corrige à la fin', () => {
       'et la carte des notes est partie : le journal les porte, ligne par ligne');
   });
 
-  test('Aperçu : le patrimoine, un point, la répartition, la courbe, le suivi, puis l’objectif', () => {
+  test('Aperçu : le patrimoine, la répartition, la courbe, le suivi, l’objectif, puis les points à retenir', () => {
     /* L'ordre de l'accueil est une donnee depuis qu'il se personnalise, et
        c'est l'ordre PAR DEFAUT que ce controle garde. La carte du portefeuille
        suit les poches, dont elle est le detail : elle porte le seul chiffre de
-       la page qui bouge le jour meme. L'objectif ferme la page : c'est une
-       affaire de mois, et sur telephone il ne doit plus occuper le premier
-       ecran juste apres le point a retenir. */
+       la page qui bouge le jour meme. L'objectif vient apres le suivi : c'est
+       une affaire de mois. Les points a retenir ferment la page : le premier
+       ecran montre le patrimoine et sa repartition, sans commentaire. */
     eq(CARTES_APERCU.join(' < '),
-      'retenir < repartition < evolution < changements < titres < accumulation < reserve < objectif',
+      'repartition < evolution < changements < titres < accumulation < reserve < objectif < retenir',
       'l’ordre par défaut');
     const src = lireSource('assets/app.js');
     const vue = src.slice(src.indexOf('function viewOverview()'),

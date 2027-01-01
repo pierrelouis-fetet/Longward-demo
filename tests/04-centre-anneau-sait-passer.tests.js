@@ -1510,7 +1510,7 @@ suite('Bandeau de l’Aperçu : net ou brut, jusqu’au bout', () => {
     /* `cls` vit dans la vue, que le harnais ne charge pas : la regle se lit
        donc a la source, et la palette dans la feuille de style. */
     const app = vue();
-    vrai(/<b class="\$\{cls\(varAn\.eur\)\}">/.test(app), 'le signe commande la classe');
+    vrai(/<b class="\$\{cls\(varAn\.eur\)\}"/.test(app), 'le signe commande la classe');
     const css = lireSource('assets/styles.css');
     for (const r of [/^\.up \{ color: var\(--good-text\); \}/m,
                      /^\.down \{ color: var\(--critical\); \}/m,
@@ -1532,7 +1532,7 @@ suite('Bandeau de l’Aperçu : net ou brut, jusqu’au bout', () => {
     /* L'infobulle nomme ce qui fait bouger le chiffre, et le mot qui ne doit
        pas y etre n'y est pas : ce nombre n'est pas une performance. */
     const app = vue();
-    const i = app.indexOf('const blocVariation = !varAn');
+    const i = app.indexOf('const reserveVariation = trad(evoNet');
     const bloc = app.slice(i, app.indexOf('`;', app.indexOf('</div>`', i)));
     vrai(/remboursement du capital des crédits/.test(bloc),
       'le net cite le remboursement du capital');
@@ -1631,11 +1631,16 @@ suite('Variation du patrimoine : douze mois glissants, ou rien', () => {
        dans l'infobulle, ou elle se lit en entier quand on se la demande, au
        lieu d'etre servie a tout le monde en permanence. */
     const app = lireSource('assets/app.js');
-    const i = app.indexOf('const blocVariation = !varAn');
+    const i = app.indexOf('const reserveVariation = trad(evoNet');
     const bloc = app.slice(i, app.indexOf('`;', app.indexOf('</div>`', i)));
     vrai(/fmtSignedPct\(varAn\.pct, 1\)/.test(bloc), 'le pourcentage est là, à une décimale');
     vrai(/varAn\.pct == null \? ''/.test(bloc), 'et il s’efface quand il ne veut rien dire');
-    vrai(/aide\(trad\(evoNet/.test(bloc), 'la pastille suit la grandeur choisie');
+    vrai(/const reserveVariation = trad\(evoNet/.test(bloc), 'la bulle suit la grandeur choisie');
+    /* Un seul texte, deux porteurs : le chiffre quand la courbe date la
+       variation, le "?" apres la fenetre ecrite quand aucune courbe ne se
+       trace. */
+    vrai(/data-aide="\$\{esc\(reserveVariation\)\}"/.test(bloc) && /: aide\(reserveVariation\)/.test(bloc),
+      'le chiffre ou la pastille la portent, avec le même texte');
     vrai(!/apports inclus/.test(bloc), 'la réserve n’est plus sur la face');
     /* Ce nombre melange ce qu'on a verse et ce que les marches ont fait : le
        nommer performance serait promettre une mesure que rien ne calcule. */
@@ -1646,7 +1651,7 @@ suite('Variation du patrimoine : douze mois glissants, ou rien', () => {
        se lit spontanement comme un rendement de placement.
        La distinction vit dans la bulle, jamais sur la face de la carte : un
        second intitule encombrerait le seul chiffre qu'on vient lire. */
-    const face = bloc.slice(0, bloc.indexOf('aide('));
+    const face = bloc.slice(bloc.indexOf('const blocVariation = !varAn'));
     vrai(!/performance|rendement/i.test(face), 'la face ne nomme aucune performance');
     vrai(/ce n’est pas la performance de tes placements/.test(bloc),
       'et la bulle dit explicitement que ce n’en est pas une');
@@ -1669,12 +1674,19 @@ suite('Variation du patrimoine : douze mois glissants, ou rien', () => {
     /* Le pourcentage vit DANS le `b`, et pas a cote : `.hero-delta span` grise
        ce qui suit le montant, et un pourcentage gris contre un montant vert
        dirait deux choses du meme mouvement. */
-    vrai(/<b class="\$\{cls\(varAn\.eur\)\}">[\s\S]*hero-pct[\s\S]*<\/b>/.test(bloc),
+    vrai(/<b class="\$\{cls\(varAn\.eur\)\}"[\s\S]*hero-pct[\s\S]*<\/b>/.test(bloc),
       'le pourcentage est dans le montant, donc de sa couleur');
     const css = lireSource('assets/styles.css');
     vrai(/\.hero-delta b \.hero-pct \{[^}]*color: inherit/.test(css),
       'et la règle le dit explicitement');
-    eq((bloc.match(/<span>/g) || []).length, 1, 'la fenêtre est le seul span de second rang');
+    eq((bloc.match(/<span[>$]/g) || []).length, 1, 'la fenêtre est le seul span de second rang');
+    /* LA COURBE DATE DEJA LA VARIATION : son premier libelle nomme le releve
+       de depart. La fenetre ne se montre donc sous le montant que sans
+       courbe ; avec elle, la phrase reste pour les lecteurs d'ecran, a qui le
+       trace et ses dates sont masques. */
+    vrai(/<span\$\{courbeHero \? ' class="hors-ecran"' : ''\}>\$\{eliderDe\(trad\('depuis le relevé de \{m\}'\)/.test(bloc),
+      'et elle ne se montre que lorsqu’aucune courbe ne la date');
+    vrai(/\$\{courbeHero \? '' : aide\(reserveVariation\)\}<\/span>/.test(bloc), 'le « ? » la suit alors, et alors seulement');
   });
 
   test('une seule écriture, et les deux fenêtres se traduisent', () => {

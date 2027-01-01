@@ -927,7 +927,7 @@ Object.assign(I18N.en, {
     "Monétaire": "Money market",
     "1 an": "1 year",
     "3 ans": "3 years",
-    "5 ans": "5 years",
+    "Max": "Max",
     "Tout": "All",
     "ans": "years",
     "Épargne de précaution": "Emergency fund",

@@ -709,8 +709,11 @@ function syntheseRepartition(parts, n = CATEGORIES_EN_TETE) {
    defaut. Le patrimoine n'y figure pas : il ouvre toujours la page. Les
    rappels de saisie et les alertes non plus : ils demandent un geste, ils ne
    se lisent pas, et un rappel qu'on aurait range en bas de page ne rappelle
-   plus rien. L'objectif ferme la page : c'est une affaire de mois, lue apres
-   la situation, la courbe et les cartes de suivi.
+   plus rien. L'objectif vient apres la situation, la courbe et les cartes de
+   suivi : c'est une affaire de mois. Les points a retenir ferment la page : le
+   premier ecran montre le patrimoine et sa repartition, sans commentaire, et
+   la lecture qu'en fait l'application se trouve au bout, pour qui descend
+   jusque-la. Qui la veut en tete la remonte d'un geste.
 
    L'ETAT NE PORTE QUE L'ECART AU DEFAUT. Rien n'est ecrit tant que personne
    n'a rien change, et revenir a l'ordre par defaut efface la clef : un profil
@@ -719,8 +722,8 @@ function syntheseRepartition(parts, n = CATEGORIES_EN_TETE) {
    "A retenir" se masque aussi par son menu et par les Preferences, et sa
    visibilite vit sur `meta.retenirMasquee` seule : trois portes, un seul
    fait, et aucune ne peut contredire les autres. */
-const CARTES_APERCU = ['retenir', 'repartition', 'evolution', 'changements', 'titres',
-                       'accumulation', 'reserve', 'objectif'];
+const CARTES_APERCU = ['repartition', 'evolution', 'changements', 'titres',
+                       'accumulation', 'reserve', 'objectif', 'retenir'];
 
 function dispositionApercu(meta = Store.state && Store.state.meta) {
   const { ordre, cachees } = lireDisposition(meta && meta.apercu, CARTES_APERCU, ['retenir']);

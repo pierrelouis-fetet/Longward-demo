@@ -496,8 +496,7 @@ const HISTORY_RANGES = [
   { id: 'ytd', label: 'YTD' },
   { id: '1y',  label: trad('1 an') },
   { id: '3y',  label: trad('3 ans') },
-  { id: '5y',  label: trad('5 ans') },
-  { id: 'all', label: trad('Tout') },
+  { id: 'all', label: trad('Max') },
 ];
 
 const estAnnee = id => /^\d{4}$/.test(String(id || ''));
@@ -513,7 +512,7 @@ function rangeLabel(id) {
   if (fixe) return fixe.label;
   if (id === 'ytd') return 'YTD';
   const m = String(id || '').match(/^(\d+)y$/);
-  return m ? (m[1] === '1' ? trad('1 an') : `${m[1]} ${trad('ans')}`) : trad('Tout');
+  return m ? (m[1] === '1' ? trad('1 an') : `${m[1]} ${trad('ans')}`) : trad('Max');
 }
 
 function rangeBornes(range) {
@@ -1692,36 +1691,15 @@ function planDeclenche(r = rebalanceRows()) {
 /* Les mouvements du plan : TOUTES ses jambes, arrondies ensemble, et non les
    seules lignes hors marge. Filtrer ligne par ligne casserait l'equilibre :
    6 points a vendre contre 5 a acheter, avec des cibles a 100 %. Les jambes
-   encore dans leur marge restent, marquees comme telles. Un plan declenche
+   encore dans leur marge restent donc au plan. Un plan declenche
    peut rendre une liste vide quand aucune jambe ne fait un euro entier : la
    page le distingue de "chaque classe est dans sa marge" par `planDeclenche`. */
 function mouvementsDuPlan(r = rebalanceRows()) {
   if (!planDeclenche(r)) return [];
   const lignes = lignesDuPlan(r);
   const euros = arrondirEnEquilibre(lignes.map(l => num(l.delta)));
-  return lignes.map((l, i) => ({ ...l, montant: euros[i], dansLaMarge: !horsMarge(l) }))
+  return lignes.map((l, i) => ({ ...l, montant: euros[i] }))
     .filter(m => m.montant !== 0);
-}
-
-/* OU METTRE UN VERSEMENT, sans rien vendre : chaque ligne recoit sa part du
-   montant au prorata de son deficit sur la base augmentee du versement. Avec
-   des cibles a 100 %, les deficits couvrent toujours au moins le versement,
-   donc tout le montant va a ce qui est sous sa cible. En euros entiers, dont
-   la somme fait exactement la partie entiere du montant saisi ; la page dit
-   quand des centimes restent de cote (`listeVersement`). Elle ne lit que ses
-   arguments : c'est l'appelant qui verifie que le plan peut s'ecrire
-   (`planEquilibre`), comme pour la carte qui la porte. */
-function repartirVersement(r, montant) {
-  const v = Math.floor(num(montant));
-  if (!(v > 0)) return [];
-  const lignes = lignesDuPlan(r);
-  const base = num(r.base) + v;
-  const deficits = lignes.map(l => Math.max(0, base * num(l.targetPct) / 100 - num(l.value)));
-  const total = deficits.reduce((s, d) => s + d, 0);
-  if (!(total > 0)) return [];
-  const euros = arrondirEnEquilibre(deficits.map(d => d / total * v));
-  return lignes.map((l, i) => ({ cle: l.cle, label: l.label, montant: euros[i] }))
-    .filter(x => x.montant > 0);
 }
 
 const MODELES_CIBLES = [
