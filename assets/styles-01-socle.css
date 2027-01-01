@@ -1579,7 +1579,10 @@ table .field :is(input, select) { max-width: none; }
 .hero-delta b[data-aide]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 900px), (pointer: coarse) {
   .hero-delta b[data-aide] { position: relative; }
-  .hero-delta b[data-aide]::after { content: ''; position: absolute; left: 0; right: 0; top: -20px; bottom: -3px; }
+  .hero-delta b[data-aide]::after {
+    content: ''; position: absolute; left: 0; right: 0;
+    top: min(0px, calc(100% - 41px)); bottom: -3px;
+  }
 }
 
 .up { color: var(--good-text); }
