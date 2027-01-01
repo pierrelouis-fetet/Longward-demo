@@ -1493,51 +1493,53 @@ const Charts = (() => {
         : values[values.length - 1] >= values[0] ? cssv('--good') : cssv('--critical'));
       const arrivee = !!(el.closest && el.closest('.vue-entre'));
       const fin = { cx: x(values.length - 1), cy: y(values[values.length - 1]) };
-      /* SOUS SON NIVEAU DE DEPART, LA COURBE CHANGE D'ENCRE (`opts.sousDepart`).
+      /* SOUS SON NIVEAU DE DEPART, LA COURBE REMPLIT LE CREUX (`opts.sousDepart`).
          Le depart est le premier point : ce qui passe dessous vaut moins qu'au
-         debut de la periode, et se trace dans la couleur des baisses. Aucune
-         ligne de repere n'est posee : la frontiere se lit a l'endroit ou
-         l'encre change, et un trait de plus chargerait un dessin qui n'a ni axe
-         ni graduation.
+         debut de la periode. Le trait garde son encre d'un bout a l'autre ;
+         c'est l'aplat qui le dit. Il ne descend plus au bas du cadre, il
+         s'ancre au niveau du depart : au-dessus dans l'encre de la courbe,
+         dessous dans la couleur des baisses. Aucune ligne de repere n'est
+         posee : le bord plat de l'aplat est ce niveau, et un trait de plus
+         chargerait un dessin qui n'a ni axe ni graduation.
 
-         Un degrade vertical a arret franc, en coordonnees du dessin : la
-         frontiere est une ordonnee, donc une seule coupe horizontale colore le
-         trait et son relief d'un coup, sans decouper la courbe en segments.
-         Rien ne change tant que la courbe ne descend pas d'un pixel sous son
-         depart. Une fois l'encre posee, un seul seuil vaut pour tout le
-         dessin : le degrade coupe au niveau du depart, donc un point se peint
-         comme le trait qui y arrive, en baisse des qu'il vaut moins que le
-         premier. */
+         Une seule forme, la courbe refermee sur le niveau du depart, posee
+         deux fois et rognee de part et d'autre de ce niveau. Chaque moitie
+         prend son degrade, en coordonnees du dessin : dense loin du depart,
+         presque eteint contre lui, pour que le bord plat reste leger. Rien ne
+         change tant que la courbe ne descend pas d'un pixel sous son depart,
+         ni sur une courbe sans relief. */
       const baisse = cssv('--critical');
       const yDepart = y(values[0]);
-      const sousDepart = !!opts.sousDepart && !!baisse && values.some(v => y(v) - yDepart >= 1);
-      const encre = v => (sousDepart && v < values[0] ? baisse : col);
-      const colFin = encre(values[values.length - 1]);
-      const yHaut = Math.min(...values.map(y));
-      const coupe = Math.max(0, Math.min(1, (yDepart - yHaut) / ((H - yHaut) || 1)));
-      const fondu = 0.26 * (1 - coupe);
+      const sousDepart = !!opts.sousDepart && !!opts.relief && !!baisse
+        && values.some(v => y(v) - yDepart >= 1);
+      const yHaut = Math.min(...values.map(y)), yBas = Math.max(...values.map(y));
+      const creux = `0,${yDepart} ${pts} ${W},${yDepart}`;
       const relief = !sousDepart
         ? `<defs><linearGradient id="degradePatrimoine" x2="0" y2="1">
           <stop stop-color="${col}" stop-opacity=".26"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
-        </linearGradient></defs>`
-        : `<defs><linearGradient id="degradePatrimoine" x2="0" y2="1">
-          <stop stop-color="${col}" stop-opacity=".26"/>
-          <stop offset="${coupe}" stop-color="${col}" stop-opacity="${fondu}"/>
-          <stop offset="${coupe}" stop-color="${baisse}" stop-opacity="${fondu}"/>
-          <stop offset="1" stop-color="${baisse}" stop-opacity="0"/>
-        </linearGradient></defs>`;
-      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
-        ${sousDepart ? `<defs><linearGradient id="traitSousDepart" gradientUnits="userSpaceOnUse"
-            x1="0" y1="0" x2="0" y2="${H}">
-          <stop offset="${yDepart / H}" stop-color="${col}"/><stop offset="${yDepart / H}" stop-color="${baisse}"/>
-        </linearGradient></defs>` : ''}
-        ${opts.relief ? `${relief}
+        </linearGradient></defs>
         <polygon points="0,${H} ${pts} ${W},${H}" fill="url(#degradePatrimoine)"/>`
+        : `<defs>
+          <clipPath id="coupeDessus"><rect x="0" y="0" width="${W}" height="${yDepart}"/></clipPath>
+          <clipPath id="coupeDessous"><rect x="0" y="${yDepart}" width="${W}" height="${H - yDepart}"/></clipPath>
+          <linearGradient id="degradePatrimoine" gradientUnits="userSpaceOnUse"
+              x1="0" y1="${yHaut}" x2="0" y2="${yDepart}">
+            <stop stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity=".07"/>
+          </linearGradient>
+          <linearGradient id="degradeSousDepart" gradientUnits="userSpaceOnUse"
+              x1="0" y1="${yDepart}" x2="0" y2="${yBas}">
+            <stop stop-color="${baisse}" stop-opacity=".07"/><stop offset="1" stop-color="${baisse}" stop-opacity=".3"/>
+          </linearGradient>
+        </defs>
+        <polygon points="${creux}" fill="url(#degradePatrimoine)" clip-path="url(#coupeDessus)"/>
+        <polygon points="${creux}" fill="url(#degradeSousDepart)" clip-path="url(#coupeDessous)"/>`;
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+        ${opts.relief ? relief
         : `<polygon points="0,${H} ${pts} ${W},${H}" fill="${col}" fill-opacity=".12"/>`}
 
-        <polyline points="${pts}" fill="none" stroke="${sousDepart ? 'url(#traitSousDepart)' : col}" stroke-width="2" stroke-linejoin="round"/>
-        ${arrivee ? `<circle class="spark-halo" cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${colFin}"/>` : ''}
-        <circle cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${colFin}"/>
+        <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+        ${arrivee ? `<circle class="spark-halo" cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>` : ''}
+        <circle cx="${fin.cx}" cy="${fin.cy}" r="3" fill="${col}"/>
         <circle class="spark-curseur" r="4" fill="${col}" stroke="${cssv('--page') || '#fff'}"
                 stroke-width="2" style="display:none"/>
       </svg>`;
@@ -1556,7 +1558,6 @@ const Charts = (() => {
         curseur.style.display = '';
         curseur.setAttribute('cx', x(i));
         curseur.setAttribute('cy', y(values[i]));
-        curseur.setAttribute('fill', encre(values[i]));
         /* LA DATE AU-DESSUS, LE MONTANT EN DESSOUS. En ligne, separes d'un point
            median, les deux se disputeraient la meme lecture et la date
            gagnerait -- elle finirait la phrase. Empiles, l'oeil prend le montant

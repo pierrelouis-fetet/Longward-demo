@@ -1139,7 +1139,7 @@ suite('Le hero illustre sa variation, ses points espacés selon leur date', () =
     vrai(/stroke-width="2"/.test(f), 'trait fin');
     vrai(/fill-opacity="\.12"/.test(f), 'remplissage très léger');
     vrai(/const relief = !sousDepart\s+\? `<defs><linearGradient id="degradePatrimoine"/.test(f)
-      && /\$\{opts\.relief \? `\$\{relief\}/.test(f) && f.includes("cssv('--accent')"),
+      && /\$\{opts\.relief \? relief\b/.test(f) && f.includes("cssv('--accent')"),
       'le dégradé reprend l’accent et reste réservé aux courbes qui le demandent');
     for (const interdit of ['filter:', 'drop-shadow', 'animate']) {
       vrai(!f.includes(interdit), `aucun ${interdit}`);

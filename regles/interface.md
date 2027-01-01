@@ -196,10 +196,11 @@ Les règles de mise en page et de composant, apprises écran par écran.
   d'elle : `pointsCourbeMarches()` rend une série vide dès que les relevés ne
   suivent pas le périmètre du total du jour. Le sous-total des lignes ne se dit
   que sous un filtre qui en retire : sans filtre, il redirait « Placements ».
-- **Sous son niveau de départ, une petite courbe change d'encre.** La partie qui
-  passe sous le premier point de la période se trace dans la couleur des
-  baisses, sans ligne de repère : la frontière se lit là où l'encre change
-  (`sousDepart`, dans `Charts.sparkline`).
+- **Sous son niveau de départ, une petite courbe remplit le creux.** Le trait
+  garde son encre d'un bout à l'autre. L'aplat s'ancre au niveau du premier
+  point de la période : au-dessus dans l'encre de la courbe, dessous dans la
+  couleur des baisses. Aucune ligne de repère : le bord plat de l'aplat est ce
+  niveau (`sousDepart`, dans `Charts.sparkline`).
 - **Une page qui ne peut rien montrer dit ce qui la remplirait**, et ne montre
   rien d'autre. Allocation répartissait 0 € entre sept classes, Projection étalait
   des zéros sur cinquante ans : commenter chaque carte aurait remplacé six zéros

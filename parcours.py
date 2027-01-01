@@ -227,7 +227,7 @@ PARCOURS = [
         """,
     ),
     (
-        "Marchés sur mobile : la courbe du portefeuille, son encre et le sous-total",
+        "Marchés sur mobile : la courbe du portefeuille, son aplat et le sous-total",
         "#/positions", "positions", 375,
         r"""
         const precedent = Store.state, sauver = Store.save, tracer = Charts.sparkline;
@@ -282,8 +282,8 @@ PARCOURS = [
           if (!(g.top >= t.bottom && c.top >= g.bottom && g.height >= 90))
             return 'la courbe ne tient pas entre le total et la composition';
           if (document.querySelectorAll('#view .ptf-graphique .hero-dates span').length !== 2) return 'les dates de la courbe manquent';
-          if (svg.querySelector('#traitSousDepart') || dernierPoint()?.getAttribute('fill') === baisse)
-            return 'une courbe qui monte ne porte aucune encre de baisse';
+          if (svg.querySelector('#degradeSousDepart') || svg.querySelector('clipPath'))
+            return 'une courbe qui monte ne porte aucun aplat de baisse';
           if (document.documentElement.scrollWidth > innerWidth + 1) return 'Marchés déborde à 375 px';
           if (el('.total-vus')) return 'le sous-total redit le portefeuille quand la liste montre tout';
 
@@ -297,12 +297,23 @@ PARCOURS = [
           if (!filtrerCore() || posRole !== 'core') return 'le filtre de rôle manque ou ne filtre pas';
           if (el('.total-vus')) return 'un filtre qui garde toutes les lignes pose encore un sous-total';
 
-          /* Un depart au-dessus du jour : toute la suite se trace en baisse. */
+          /* Un depart au-dessus du jour : le creux se remplit, le trait et
+             son dernier point gardent leur encre. */
           poser(20000);
-          if (!el('#ptfSpark svg #traitSousDepart')
-              || el('#ptfSpark svg polyline').getAttribute('stroke') !== 'url(#traitSousDepart)'
-              || dernierPoint()?.getAttribute('fill') !== baisse)
-            return 'sous son niveau de départ, la courbe ne change pas d’encre';
+          const encreCourbe = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+          if (!el('#ptfSpark svg #degradeSousDepart')
+              || el('#ptfSpark svg polyline').getAttribute('stroke') !== encreCourbe
+              || dernierPoint()?.getAttribute('fill') !== encreCourbe)
+            return 'sous son niveau de départ, la courbe ne remplit pas le creux, ou son trait change d’encre';
+          /* Ici la courbe ne fait que descendre : rien ne depasse le depart,
+             la moitie du dessus est vide et celle du dessous porte tout. */
+          const formes = [...document.querySelectorAll('#ptfSpark svg polygon')];
+          const traitPtf = el('#ptfSpark svg polyline').getAttribute('points');
+          const yDep = traitPtf.split(' ')[0].split(',')[1];
+          if (formes.length !== 2 || formes.some(p => !p.getAttribute('points').startsWith('0,' + yDep + ' ' + traitPtf + ' '))
+              || formes[1].getAttribute('fill') !== 'url(#degradeSousDepart)'
+              || formes[1].getBoundingClientRect().height < 1)
+            return 'une courbe qui ne fait que descendre ne remplit pas son creux depuis le niveau de départ';
 
           /* Du cash a investir hors des comptes de marche : le total ne se
              compare plus aux releves, la carte se passe de courbe. */
@@ -339,34 +350,65 @@ PARCOURS = [
               return zone.querySelector('.spark-curseur').getAttribute('fill');
             };
 
+            /* Les deux moities de l'aplat : la meme forme, refermee sur le
+               niveau du depart, rognee au-dessus puis au-dessous de lui. */
+            const nombre = (e, a) => Number(e.getAttribute(a));
+            const rognage = id => zone.querySelector('#' + id + ' rect');
+            const moities = () => [...zone.querySelectorAll('svg polygon')];
+            /* La forme est le trait lui-meme, referme sur le niveau du depart. */
+            const ancre = () => moities().every(p => p.getAttribute('points')
+              === '0,48 ' + zone.querySelector('svg polyline').getAttribute('points') + ' 300,48');
+
             dessiner([100, 120, 80, 110], { sousDepart: true });
-            const trait = arrets('traitSousDepart'), relief = arrets('degradePatrimoine');
-            if (trait.length !== 2 || !proche(trait[0].ou, 48 / 96) || !proche(trait[1].ou, 48 / 96)
-                || trait[0].encre !== accent || trait[1].encre !== baisse)
-              return 'le trait ne change pas d’encre au niveau de son départ';
-            const coupe = 44 / 92;
-            if (relief.length !== 4 || !proche(relief[1].ou, coupe) || !proche(relief[2].ou, coupe)
-                || relief[0].encre !== accent || relief[1].encre !== accent
-                || relief[2].encre !== baisse || relief[3].encre !== baisse
-                || !proche(relief[0].force, .26) || !proche(relief[1].force, .26 * (1 - coupe))
-                || !proche(relief[2].force, .26 * (1 - coupe)) || relief[3].force !== 0)
-              return 'le relief ne coupe pas au niveau du départ, ou change d’opacité en changeant d’encre';
-            if (point()?.getAttribute('fill') !== accent) return 'revenu au-dessus de son départ, le dernier point garde l’encre de baisse';
-            if (lire(2, 'pointerdown') !== baisse) return 'le curseur ne prend pas l’encre de baisse sur un point sous le départ';
-            if (lire(3, 'pointermove') !== accent) return 'le curseur garde l’encre de baisse sur un point au-dessus du départ';
+            const dessus = arrets('degradePatrimoine'), dessous = arrets('degradeSousDepart');
+            if (zone.querySelector('svg polyline').getAttribute('stroke') !== accent
+                || point()?.getAttribute('fill') !== accent)
+              return 'sous son départ, le trait ou son dernier point change d’encre';
+            if (moities().length !== 2 || !ancre()
+                || moities()[0].getAttribute('clip-path') !== 'url(#coupeDessus)'
+                || moities()[1].getAttribute('clip-path') !== 'url(#coupeDessous)'
+                || moities()[0].getAttribute('fill') !== 'url(#degradePatrimoine)'
+                || moities()[1].getAttribute('fill') !== 'url(#degradeSousDepart)')
+              return 'l’aplat ne s’ancre pas au niveau du départ, en deux moitiés';
+            if (!rognage('coupeDessus') || !rognage('coupeDessous')
+                || !proche(nombre(rognage('coupeDessus'), 'y'), 0) || !proche(nombre(rognage('coupeDessus'), 'height'), 48)
+                || !proche(nombre(rognage('coupeDessous'), 'y'), 48) || !proche(nombre(rognage('coupeDessous'), 'height'), 48))
+              return 'les deux moitiés de l’aplat ne se coupent pas au niveau du départ';
+            /* Le sommet est a 4 px, le creux a 92 px : chaque degrade court de
+               son extremite au niveau du depart, dense au loin, leger contre lui. */
+            const gh = zone.querySelector('#degradePatrimoine'), gb = zone.querySelector('#degradeSousDepart');
+            if (!proche(nombre(gh, 'y1'), 4) || !proche(nombre(gh, 'y2'), 48)
+                || !proche(nombre(gb, 'y1'), 48) || !proche(nombre(gb, 'y2'), 92))
+              return 'les dégradés de l’aplat ne vont pas de la courbe au niveau du départ';
+            if (dessus.length !== 2 || dessous.length !== 2
+                || dessus.some(a => a.encre !== accent) || dessous.some(a => a.encre !== baisse)
+                || !proche(dessus[0].force, .3) || !proche(dessus[1].force, .07)
+                || !proche(dessous[0].force, .07) || !proche(dessous[1].force, .3))
+              return 'l’aplat ne prend pas l’encre de la courbe au-dessus du départ et celle des baisses dessous';
+            if (lire(2, 'pointerdown') !== accent) return 'le curseur change d’encre sur un point sous le départ';
+            if (lire(3, 'pointermove') !== accent) return 'le curseur change d’encre sur un point au-dessus du départ';
 
             /* Moins d'un pixel sous le depart : rien ne change. */
+            const commeAvant = () => !zone.querySelector('clipPath') && !arrets('degradeSousDepart').length
+              && arrets('degradePatrimoine').length === 2 && moities().length === 1
+              && moities()[0].getAttribute('points').startsWith('0,96 ')
+              && zone.querySelector('svg polyline').getAttribute('stroke') === accent;
             dessiner([100, 130, 99.9, 160], { sousDepart: true });
-            if (arrets('traitSousDepart').length || arrets('degradePatrimoine').length !== 2
-                || zone.querySelector('svg polyline').getAttribute('stroke') !== accent
-                || lire(2, 'pointerdown') !== accent)
-              return 'un creux de moins d’un pixel change déjà l’encre';
+            if (!commeAvant()) return 'un creux de moins d’un pixel change déjà l’aplat';
 
-            /* Sans l'option, la meme serie garde une seule encre. */
+            /* Sans relief, l'option ne fait rien : un trait d'une encre et
+               l'aplat leger jusqu'au bas du cadre. */
+            tracer(zone, [100, 120, 80, 110], { labels: ['a', 'b', 'c', 'd'], height: 96, sousDepart: true });
+            const plat = moities();
+            if (zone.querySelector('clipPath') || zone.querySelector('linearGradient') || plat.length !== 1
+                || !plat[0].getAttribute('points').startsWith('0,96 ') || plat[0].getAttribute('fill-opacity') !== '.12'
+                || zone.querySelector('svg polyline').getAttribute('stroke') !== plat[0].getAttribute('fill'))
+              return 'sans relief, une courbe sous son départ ne garde pas son aplat léger';
+
+            /* Sans l'option, la meme serie garde son relief jusqu'au bas du cadre. */
             dessiner([100, 120, 80, 110], {});
-            if (arrets('traitSousDepart').length || arrets('degradePatrimoine').length !== 2
-                || point()?.getAttribute('fill') !== accent)
-              return 'la courbe change d’encre sans qu’on le lui demande';
+            if (!commeAvant() || point()?.getAttribute('fill') !== accent)
+              return 'la courbe remplit le creux sans qu’on le lui demande';
           } finally {
             zone.remove();
           }
