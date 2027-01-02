@@ -437,6 +437,43 @@ PARCOURS = [
             if (!commeAvant() || point()?.getAttribute('fill') !== accent)
               return 'la courbe remplit le creux sans qu’on le lui demande';
             if (repere()) return 'la courbe porte un repère de départ sans qu’on le lui demande';
+
+            /* UNE GRANDEUR SIGNEE (`zero`) : le niveau est zero, pas le premier
+               point. Sur 96 px, [100, 200, 150] pose zero a 92 px, le bas du
+               cadre ; [-100, -200, -50] le pose a 4 px, le haut ; une serie
+               qui traverse le pose entre les deux. L'aplat s'y ancre toujours,
+               et l'encre suit le signe du dernier point. */
+            const encre = nom => getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+            const hausse = encre('--good'), neutre = encre('--muted');
+            const trait = () => zone.querySelector('svg polyline');
+            const auNiveau = niveau => moities().length === 2
+              && moities().every(p => p.getAttribute('points') === `0,${niveau} ${trait().getAttribute('points')} 300,${niveau}`)
+              && proche(nombre(rognage('coupeDessus'), 'height'), niveau) && proche(nombre(rognage('coupeDessous'), 'y'), niveau)
+              && proche(nombre(rognage('coupeDessous'), 'height'), 96 - niveau)
+              && repere() && proche(nombre(repere(), 'y1'), niveau) && proche(nombre(repere(), 'y2'), niveau) && avantLeTrait();
+            const ordonnees = () => trait().getAttribute('points').split(' ').map(p => Number(p.split(',')[1]));
+            dessiner([100, 200, 150], { zero: true });
+            if (!auNiveau(92) || !proche(ordonnees()[0], 48) || !proche(ordonnees()[1], 4))
+              return 'un gain toujours positif ne s’ancre pas sur zéro, au bas du cadre';
+            if (trait().getAttribute('stroke') !== hausse || point()?.getAttribute('fill') !== hausse)
+              return 'un gain positif ne se trace pas dans l’encre des hausses';
+            if (arrets('degradePatrimoine').some(a => a.encre !== hausse)) return 'l’aplat d’un gain n’a pas l’encre des hausses';
+            dessiner([-100, -200, -50], { zero: true });
+            if (!auNiveau(4) || !proche(ordonnees()[1], 92)) return 'une perte ne s’ancre pas sur zéro, en haut du cadre';
+            if (trait().getAttribute('stroke') !== baisse) return 'une perte ne se trace pas dans l’encre des baisses';
+            if (arrets('degradeSousDepart').some(a => a.encre !== baisse)) return 'l’aplat d’une perte n’a pas l’encre des baisses';
+            dessiner([-100, 100], { zero: true });
+            if (!auNiveau(48) || trait().getAttribute('stroke') !== hausse) return 'une perte redevenue un gain ne coupe pas son aplat à zéro, dans l’encre des hausses';
+            dessiner([100, -100], { zero: true });
+            if (!auNiveau(48) || trait().getAttribute('stroke') !== baisse) return 'un gain devenu une perte ne prend pas l’encre des baisses';
+            if (arrets('degradePatrimoine').some(a => a.encre !== hausse)) return 'sous une courbe qui finit en perte, le gain passé perd l’encre des hausses';
+            dessiner([0, 0, 0], { zero: true });
+            if (!auNiveau(48) || ordonnees().some(v => !proche(v, 48)) || trait().getAttribute('stroke') !== neutre)
+              return 'un gain nul ne se pose pas sur son repère, sans aplat et dans l’encre neutre';
+            /* Le premier point ne sert plus de niveau : une serie positive
+               qui baisse ne peint rien sous son depart. */
+            dessiner([200, 100, 150], { zero: true, sousDepart: true });
+            if (!auNiveau(92)) return 'sous `zero`, l’aplat se recale encore sur le premier point';
           } finally {
             zone.remove();
           }
@@ -687,6 +724,220 @@ PARCOURS = [
           Store.save = sauver;
           Store.state = precedent;
           posRole = role; posCompte = compte;
+          refreshAccounts(); render();
+        }
+        """,
+    ),
+    (
+        "Marchés sur mobile : un relevé garde le gain du jour, et la courbe se choisit dès qu'elle se trace",
+        "#/history", "overview", 375,
+        r"""
+        const precedent = Store.state, sauver = Store.save, tracer = Charts.sparkline;
+        const langue = localStorage.getItem('wealth-dashboard:lang');
+        const el = s => document.querySelector('#view ' + s);
+        const tous = s => [...document.querySelectorAll('#view ' + s)];
+        let recu = null;
+        try {
+          await new Promise((ok, ko) => {
+            const script = document.createElement('script');
+            script.src = '/tests/fixture.js';
+            script.onload = ok; script.onerror = ko;
+            document.head.append(script);
+          });
+          Store.save = () => {};
+          Charts.sparkline = (zone, valeurs, opts) => {
+            if (zone && zone.id === 'ptfSpark') recu = { valeurs, opts };
+            return tracer(zone, valeurs, opts);
+          };
+          /* Deux releves anciens, sans photo du gain : l'etat de quelqu'un qui
+             n'a encore jamais releve son gain. Le plus ancien date du milieu
+             de l'annee passee, loin d'une fin d'annee quel que soit le jour
+             ou le parcours se joue. */
+          const an = Number(todayISO().slice(0, 4)), mois = Number(todayISO().slice(5, 7));
+          const jour = d => d.toISOString().slice(0, 10);
+          const ancien = jour(new Date(Date.UTC(an - 1, 5, 1)));
+          Fixture.poser(e => {
+            const modele = e.monthly[0];
+            e.monthly = [
+              { ...modele, date: ancien, v: { ...modele.v, c_pea: 7300 } },
+              { ...modele, date: jour(new Date(Date.UTC(an, mois - 3, 1))), v: { ...modele.v, c_pea: 9100 } },
+            ];
+          });
+          render();
+          const gain = gainHorsVersements();
+          if (gain.centimes == null || gain.sansBase || gain.ventesEcartees) return 'la fixture ne donne pas un gain sans réserve';
+
+          const cle = currentMonthKey();
+          const ligne = () => Store.state.monthly.find(x => x.date === cle);
+          const ouvrirReleve = async (photographier = true) => {
+            if (!cliquerVisible('[data-action="ajouter-releve"]')) return 'aucun bouton visible n’ouvre le relevé';
+            if (!await attendre(() => document.querySelector('#relOk') || confirmeOuverte())) return 'ni le relevé ni son étape ne s’ouvrent';
+            if (!document.querySelector('#relOk')) {
+              document.querySelector('#confirmYes').click();
+              if (!await attendre(() => document.querySelector('#relOk'))) return 'la fenêtre du relevé ne s’ouvre pas';
+            }
+            if (!photographier) return '';
+            if (!document.querySelector('#relPhoto')) return 'le bouton Préremplir manque';
+            document.querySelector('#relPhoto').click();
+            await pause(80);
+            return '';
+          };
+          const fermerReleve = async () => {
+            const fete = document.querySelector('#fete');
+            if (fete && !fete.hidden && document.querySelector('#feteOk')) document.querySelector('#feteOk').click();
+            if (document.querySelector('#relFermer') && !document.querySelector('#modal').hidden) document.querySelector('#relFermer').click();
+            return attendre(() => document.querySelector('#modal').hidden);
+          };
+
+          /* 0. La photo prise, puis la fenetre fermee sans enregistrer : rien
+             ne s'ecrit, ni montant ni gain. */
+          let refus = await ouvrirReleve();
+          if (refus) return refus;
+          document.querySelector('#relFermer').click();
+          if (!await attendre(() => confirmeOuverte())) return 'fermer un relevé prérempli ne pose pas sa question';
+          document.querySelector('#confirmNo').click();
+          if (!await attendre(() => document.querySelector('#modal').hidden)) return 'le relevé ne se ferme pas sans enregistrer';
+          if (Store.state.monthly.some(x => x.gainMarches) || (ligne() && !rowIsEmpty(ligne())))
+            return 'fermer sans enregistrer a gardé la photo';
+
+          /* 1. Le releve du mois, pris par le bouton : la ligne garde le gain
+             que Marches affiche ce jour-la. */
+          refus = await ouvrirReleve();
+          if (refus) return refus;
+          /* Un cours bouge entre la photo et l'enregistrement : le gain garde
+             est celui de l'instant de la photo, comme les montants. */
+          const cours = Store.state.positions[0].price;
+          Store.state.positions[0].price = cours + 5;
+          const apresClic = gainHorsVersements().centimes;
+          if (apresClic === gain.centimes) return 'le cours changé ne déplace pas le gain de la fixture';
+          document.querySelector('#relOk').click();
+          if (!await attendre(() => ligne() && !rowIsEmpty(ligne()))) return 'le relevé du mois reste vide';
+          const photo = ligne().gainMarches;
+          if (!photo) return 'le relevé pris par le bouton ne garde pas le gain du jour';
+          if (photo.centimes === apresClic) return 'le gain gardé est celui de l’enregistrement, pas celui de la photo';
+          if (photo.le !== todayISO() || photo.centimes !== gain.centimes || photo.devise !== deviseBase())
+            return 'la photo du gain ne porte pas le jour, le montant et la devise de la photo';
+          if (!await fermerReleve()) return 'le relevé enregistré ne se ferme pas';
+
+          /* Une correction ordinaire, sans reprendre de photo : la note change,
+             la photo du gain reste, champ pour champ, alors que le gain du
+             jour n'est plus le meme. */
+          const gardee = JSON.stringify(photo);
+          refus = await ouvrirReleve(false);
+          if (refus) return refus;
+          const note = document.querySelector('#relNote');
+          note.value = 'Note fictive';
+          note.dispatchEvent(new Event('input', { bubbles: true }));
+          document.querySelector('#relOk').click();
+          if (!await attendre(() => ligne().comment === 'Note fictive')) return 'la correction du relevé ne s’enregistre pas';
+          if (JSON.stringify(ligne().gainMarches) !== gardee) return 'une correction sans photo a touché la photo du gain';
+          if (!await fermerReleve()) return 'le relevé corrigé ne se ferme pas';
+          Store.state.positions[0].price = cours;
+
+          /* 2. Le jour meme, Marches ne change pas : une photo du jour n'est
+             pas un second point, la courbe de valeur reste seule et sans choix. */
+          location.hash = '#/positions';
+          if (!await attendre(() => el('.card.ptf'))) return 'Marchés ne se rend pas';
+          if (!await attendre(() => el('#ptfSpark svg polyline'))) return 'la courbe de valeur ne se trace pas';
+          if (tous('[data-action="courbe-marches"]').length) return 'le jour même du premier relevé, la carte propose déjà un choix';
+          if (!el('.ptf-legende').textContent.includes(trad('Valeur du portefeuille, versements compris')))
+            return 'sans courbe du gain, la légende n’est plus celle de la valeur';
+          if (el('.ptf-evol') || el('.ptf-pause')) return 'sans courbe du gain, la carte porte déjà ses lignes ou une phrase de pause';
+
+          /* 3. Une photo d'un jour anterieur : les deux mots paraissent, la
+             valeur reste devant, et rien d'autre ne bouge. */
+          const le = ancien.slice(0, 8) + '15';
+          Store.state.monthly.find(x => x.date === ancien).gainMarches = { le, centimes: 60000, devise: deviseBase(),
+            convention: CONVENTION_GAIN_MARCHES, sansBase: 0, ventesEcartees: 0 };
+          recu = null;
+          render();
+          const mots = () => tous('.ptf-graphique [data-action="courbe-marches"]');
+          if (mots().length !== 2) return 'avec une photo d’un autre jour, les deux mots ne paraissent pas';
+          if (mots().map(b => b.dataset.courbe + ':' + b.getAttribute('aria-pressed')).join(' ') !== 'valeur:true gain:false')
+            return 'la valeur n’est pas la mesure montrée par défaut';
+          if (!recu || recu.opts.zero) return 'par défaut, la courbe tracée n’est pas celle de la valeur';
+          const deborde = () => document.documentElement.scrollWidth > innerWidth + 1
+            || tous('.ptf-graphique .segmented, .ptf-graphique p, .ptf-evol dt, .ptf-evol dd, .card.ptf > .ptf-gain > p')
+                 .some(x => x.getBoundingClientRect().right > innerWidth + 1);
+          if (deborde()) return 'les deux mots font déborder Marchés à 375 px';
+          if (mots().some(b => b.getBoundingClientRect().height < 28)) return 'les deux mots sont trop bas pour un doigt';
+
+          /* 4. Le gain choisi : sa courbe autour de zero, sa legende, deux
+             lignes qui refont le chiffre ecrit au-dessus, et le choix garde. */
+          recu = null;
+          mots()[1].click();
+          if (!await attendre(() => mots().length === 2 && mots()[1].getAttribute('aria-pressed') === 'true'))
+            return 'toucher « Gain » ne le choisit pas';
+          if (Store.state.meta.courbeMarches !== 'gain') return 'le choix du gain ne s’enregistre pas';
+          if (document.activeElement !== mots()[1]) return 'après le choix, le focus ne revient pas sur le mot touché';
+          if (!el('.ptf-legende').textContent.includes(trad('Gain hors versements, relevé par relevé')))
+            return 'la légende ne dit pas que la courbe trace le gain';
+          if (!recu || !recu.opts.zero || recu.valeurs.length !== 2) return 'la courbe du gain ne relie pas la photo au jour, autour de zéro';
+          if (Math.abs(recu.valeurs[0] - 600) > 0.005 || Math.abs(recu.valeurs[1] - gain.centimes / 100) > 0.005)
+            return 'la courbe du gain ne part pas de la photo ou ne finit pas sur le chiffre de la carte';
+          if (!el('#ptfSpark svg polyline') || !el('#ptfSpark svg .spark-depart')) return 'la courbe du gain n’a pas son trait ou son repère à zéro';
+          const dates = tous('.ptf-graphique .hero-dates span').map(x => x.textContent);
+          if (dates.length !== 2 || dates[0] !== fmtJourMoisAn(le)) return 'la courbe du gain ne nomme pas le jour de sa première photo';
+          const titres = tous('.ptf-evol dt').map(x => x.textContent.trim()), montants = tous('.ptf-evol dd');
+          if (titres.length !== 2) return 'les variations ne tiennent pas en deux lignes : ' + titres.length;
+          if (titres[0] !== trad('Depuis le {d}').replace('{d}', fmtJourMoisAn(le)) || titres[1] !== trad('Gain au {d}').replace('{d}', fmtJourMoisAn(le)))
+            return 'les deux lignes ne nomment pas le jour de la photo';
+          if (!montants[0].textContent.includes(fmtSigned((gain.centimes - 60000) / 100)) || !montants[1].textContent.includes(fmtSigned(600)))
+            return 'les deux lignes ne refont pas le gain du jour';
+          if (!montants[0].classList.contains(cls(gain.centimes - 60000)) || !montants[1].classList.contains('stock'))
+            return 'la variation n’a pas sa couleur, ou le stock en porte une';
+          if (tous('.ptf-evol dd').some(x => x.textContent.includes('%'))) return 'une variation du gain porte un pourcentage';
+          if (!el('.card.ptf > .ptf-gain .ptf-pv-val').textContent.includes(fmtSigned(gain.montant))) return 'le chiffre du haut a changé avec la courbe';
+          const phraseReleves = trad('Chaque relevé pris avec les montants du jour garde ce chiffre, et la courbe relie ces relevés. Une vente saisie plus tard, un prix d’achat corrigé ou une ligne ajoutée le font bouger le jour de la saisie, pas à leur date. Les relevés antérieurs ne sont pas reconstruits.');
+          if (!el('.card.ptf > .ptf-gain .aide').getAttribute('data-aide').includes(phraseReleves.split('. ').pop()))
+            return 'l’aide du gain ne dit pas que le passé n’est pas reconstruit';
+          if (deborde()) return 'la courbe du gain déborde à 375 px';
+
+          /* 5. Des montants longs, puis l'anglais : chaque ligne tient. */
+          Store.state.positions[0].qty = 1200000;
+          render();
+          if (tous('.ptf-evol dt').length !== 2) return 'des montants longs font perdre les variations';
+          if (deborde()) return 'des variations longues débordent à 375 px';
+          setLang('en'); render();
+          if (!el('.ptf-legende').textContent.includes('Gain excluding deposits, statement by statement')) return 'la légende du gain n’est pas traduite';
+          if (!el('.ptf-evol-titre').textContent.includes('Change in the recorded gain') || !tous('.ptf-evol dt')[0].textContent.startsWith('Since '))
+            return 'les variations ne sont pas traduites';
+          if (mots().map(b => b.textContent.trim()).join('|') !== 'Value|Gain') return 'les deux mots ne sont pas traduits';
+          if (deborde()) return 'en anglais, la courbe du gain déborde à 375 px';
+          if (langue == null) localStorage.removeItem('wealth-dashboard:lang');
+          else localStorage.setItem('wealth-dashboard:lang', langue);
+          setLang(langue || 'fr');
+
+          /* 6. Le chiffre du jour prend une reserve : la courbe du gain se met
+             en pause, la valeur revient avec une phrase, et la preference
+             reste pour le jour ou elle se tracera de nouveau. */
+          Store.state.positions[0].qty = 100;
+          Store.state.positions[1].buyPrice = 0;
+          render();
+          if (mots().length) return 'avec une réserve, la carte propose encore un choix';
+          if (!el('.ptf-pause') || !el('.ptf-pause').textContent.includes(trad('La courbe du gain est en pause : le chiffre du jour laisse de côté une ligne ou une vente.')))
+            return 'avec une réserve, la carte ne dit pas que la courbe du gain est en pause';
+          if (!el('.ptf-legende').textContent.includes(trad('Valeur du portefeuille, versements compris'))) return 'en pause, la courbe de valeur ne reprend pas sa place';
+          if (Store.state.meta.courbeMarches !== 'gain') return 'la pause efface la préférence';
+          if (deborde()) return 'la phrase de pause déborde à 375 px';
+          Store.state.positions[1].buyPrice = 70;
+          render();
+          if (mots().length !== 2 || mots()[1].getAttribute('aria-pressed') !== 'true') return 'la réserve levée, la courbe du gain ne revient pas';
+
+          /* 7. Revenir a la valeur retire le reglage. */
+          mots()[0].click();
+          if (!await attendre(() => mots().length === 2 && mots()[0].getAttribute('aria-pressed') === 'true'))
+            return 'toucher « Valeur » ne la choisit pas';
+          if ('courbeMarches' in Store.state.meta) return 'revenir à la valeur laisse le réglage écrit';
+          if (el('.ptf-evol')) return 'revenu à la valeur, les variations du gain restent à l’écran';
+          return true;
+        } finally {
+          if (langue == null) localStorage.removeItem('wealth-dashboard:lang');
+          else localStorage.setItem('wealth-dashboard:lang', langue);
+          setLang(langue || 'fr');
+          Charts.sparkline = tracer;
+          Store.save = sauver;
+          Store.state = precedent;
           refreshAccounts(); render();
         }
         """,
@@ -1064,6 +1315,125 @@ PARCOURS = [
           Store.state = precedent;
           Store.save = sauver; Store.addBackup = sauvegarder;
           salesRange = range; salesAccount = compte; journalDeroule = deroule;
+          JOURNAUX.ventes = controle;
+          if (langue === null) localStorage.removeItem('wealth-dashboard:lang'); else setLang(langue);
+          refreshAccounts(); render();
+        }
+        """,
+    ),
+    (
+        "Graphique des ventes sur mobile : dix ans d'historique restent lisibles",
+        "#/positions", "positions", 375,
+        r"""
+        const precedent = Store.state, sauver = Store.save, sauvegarder = Store.addBackup;
+        const range = salesRange, compte = salesAccount, pasAvant = pasVentes;
+        const controle = JOURNAUX.ventes;
+        const langue = localStorage.getItem('wealth-dashboard:lang');
+        setLang('fr');
+        const cto = 'cto_parcours_pas';
+        /* De mars 2016 a janvier 2026 : 119 mois, 41 trimestres, 11 annees dont
+           deux partielles. Une vente par mois, montants fictifs. Fevrier 2020
+           porte un gain que mars reprend : le cumul culmine au milieu d'un
+           trimestre et redescend avant sa cloture. */
+        const ventes = [];
+        for (let i = 0; i < 119; i++) {
+          const rang = 2016 * 12 + 2 + i, mois = `${Math.floor(rang / 12)}-${String(rang % 12 + 1).padStart(2, '0')}`;
+          const realised = mois === '2020-02' ? 9000 : mois === '2020-03' ? -9000 : ((i * 37) % 211 - 90) * 2;
+          ventes.push({ id: 'v' + i, date: mois + '-10', name: 'Titre fictif ' + (i % 5), account: cto, qty: 1,
+            currency: 'EUR', price: 20000 + realised, buyPrice: 20000, gross: 20000 + realised, invested: 20000,
+            realised, feesEUR: 0 });
+        }
+        const el = s => document.querySelector(s);
+        const tous = s => [...document.querySelectorAll(s)];
+        const choisirAnnee = valeur => {
+          const champ = el('select[data-action-change="sales-range"]');
+          if (!champ || ![...champ.options].some(o => o.value === valeur)) return false;
+          champ.value = valeur;
+          champ.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        };
+        const G = '#graphiqueJournalVentes';
+        const barres = () => tous(G + ' g.vb');
+        const reperes = () => tous(G + ' text.vb-repere');
+        const lignes = () => tous('.ventes-mois tbody tr');
+        const bouton = pas => el(`[data-action="pas-ventes"][data-pas="${pas}"]`);
+        const allume = () => tous('[data-action="pas-ventes"].on').map(b => b.dataset.pas).join();
+        const courbe = () => el(G + ' polyline').getAttribute('points').trim().split(' ').map(p => p.split(',').map(Number));
+        const cumulFinal = () => lignes().at(-1).cells[2].textContent.trim();
+        /* Ce qui doit tenir a chaque pas : le nombre de barres et de lignes, un
+           point de courbe par mois, dans le trace et a sa place civile, un axe
+           dont les etiquettes restent dans le dessin sans se toucher, le titre
+           et le tableau au nom du pas, et le cumul final du bilan. */
+        const lire = (pas, nb, mois, mot, premiere, derniere, total) => {
+          if (barres().length !== nb) return `${barres().length} barres au lieu de ${nb}`;
+          if (lignes().length !== nb) return `${lignes().length} lignes de tableau au lieu de ${nb}`;
+          const pts = courbe();
+          if (pts.length !== mois) return `la courbe porte ${pts.length} points au lieu de ${mois}`;
+          const traits = tous(G + ' svg > line');
+          const ys = traits.map(l => Number(l.getAttribute('y1')));
+          if (pts.some(([, y]) => y < Math.min(...ys) - 0.5 || y > Math.max(...ys) + 0.5)) return 'la courbe sort du tracé';
+          const x1 = Number(traits[0].getAttribute('x1')), bande = (Number(traits[0].getAttribute('x2')) - x1) / nb;
+          if (Math.abs(pts[0][0] - (x1 + bande * premiere)) > 0.5
+              || Math.abs(pts.at(-1)[0] - (x1 + bande * (nb - 1 + derniere))) > 0.5)
+            return 'le premier ou le dernier mois de la courbe n’est pas à sa place';
+          const svg = el(G + ' svg').getBoundingClientRect();
+          const boites = reperes().map(t => t.getBoundingClientRect());
+          if (boites.length < 2) return 'l’axe porte moins de deux étiquettes';
+          if (boites.some(b => b.left < svg.left - 0.5 || b.right > svg.right + 0.5)) return 'une étiquette de l’axe sort du dessin';
+          if (boites.some((b, i) => i && b.left < boites[i - 1].right + 2)) return 'deux étiquettes de l’axe se touchent';
+          if (reperes().some(t => /\d{4}-\d{2}/.test(t.textContent))) return 'une date de l’axe est au format ISO';
+          if (!el('.ventes-evolution h3').textContent.includes(mot.titre)
+              || !el('.ventes-mois summary').textContent.includes(mot.tableau)
+              || el('.ventes-mois thead th').textContent !== mot.colonne) return 'le titre ou le tableau ne nomme pas le pas';
+          if (total !== undefined && cumulFinal() !== total) return `le cumul final vaut ${cumulFinal()} au lieu de ${total}`;
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'la page déborde sur mobile';
+          return '';
+        };
+        const MOTS = {
+          mois: { titre: 'mensuel', tableau: 'par mois', colonne: 'Mois' },
+          trimestre: { titre: 'trimestriel', tableau: 'par trimestre', colonne: 'Trimestre' },
+          annee: { titre: 'annuel', tableau: 'par année', colonne: 'Année' },
+        };
+        try {
+          Store.save = () => {};
+          Store.addBackup = () => {};
+          Store.state = { ...precedent, meta: { ...precedent.meta, marches: null, autoRefresh: false },
+            etabs: [], comptes: [{ id: cto, type: 'cto', libelle: 'CTO Fictif Nord', cash: [], lignes: [] }],
+            accounts: [], sales: ventes, positions: [], now: {}, purchases: [] };
+          refreshAccounts();
+          salesRange = 'all'; salesAccount = null; pasVentes = null;
+          JOURNAUX.ventes = { requete: '', titre: null, cache: null };
+          render();
+          if (!el(G + ' svg')) return 'le graphique des ventes manque';
+          if (allume() !== 'trimestre') return `dix ans doivent s’ouvrir au trimestre, pas sur « ${allume()} »`;
+          const total = el('.ventes-resultat dd b').textContent.trim();
+          let faute = lire('trimestre', 41, 119, MOTS.trimestre, 2.5 / 3, 0.5 / 3, total);
+          if (faute) return faute + ' (trimestre)';
+          if (tous(G + ' .vb-barre').some(r => r.getBoundingClientRect().width < 3)) return 'une barre du trimestre fait moins de 3 px';
+          if (reperes().some(t => !/^\d{4}$/.test(t.textContent))) return 'au trimestre, l’axe ne doit nommer que des années';
+          bouton('annee').click();
+          if (allume() !== 'annee' || document.activeElement !== bouton('annee')) return 'le pas Année ne s’allume pas ou perd le focus';
+          faute = lire('annee', 11, 119, MOTS.annee, 2.5 / 12, 0.5 / 12, total);
+          if (faute) return faute + ' (année)';
+          bouton('mois').click();
+          if (allume() !== 'mois' || document.activeElement !== bouton('mois')) return 'le pas Mois ne s’allume pas ou perd le focus';
+          faute = lire('mois', 119, 119, MOTS.mois, 0.5, 0.5, total);
+          if (faute) return faute + ' (mois)';
+          if (reperes().at(-1).textContent !== fmtMoisAn('2026-01')) return 'au mois, la dernière date doit porter son année';
+          if (!choisirAnnee('2025')) return 'l’année 2025 manque au menu';
+          if (el('[data-action="pas-ventes"]')) return 'sous une année choisie, le pas ne se choisit pas';
+          faute = lire('mois', 12, 12, MOTS.mois, 0.5, 0.5);
+          if (faute) return faute + ' (année 2025)';
+          if (reperes().some(t => /\d{4}/.test(t.textContent))) return 'sous une année choisie, l’axe ne répète pas l’année';
+          Store.state = { ...Store.state, sales: ventes.slice(-8) };
+          salesRange = 'all'; pasVentes = null;
+          render();
+          if (allume() !== 'mois' || barres().length !== 8) return 'un historique court sous « Toutes les années » garde le sélecteur, au mois';
+          return true;
+        } finally {
+          Store.state = precedent;
+          Store.save = sauver; Store.addBackup = sauvegarder;
+          salesRange = range; salesAccount = compte; pasVentes = pasAvant;
           JOURNAUX.ventes = controle;
           if (langue === null) localStorage.removeItem('wealth-dashboard:lang'); else setLang(langue);
           refreshAccounts(); render();

@@ -1171,6 +1171,13 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .ptf-gain-seul > .ptf-gain { margin: 0; padding-top: 0; border-top: none; }
 .ptf-jour .jour-plus { margin-top: 10px; }
 .ptf-legende { margin: 6px 0 0; }
+.ptf-evol-titre { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--grid); }
+.ptf-compo.ptf-evol { margin-top: 8px; padding-top: 0; border-top: none; }
+.ptf-evol dd.up { color: var(--good-text); }
+.ptf-evol dd.down { color: var(--critical); }
+.ptf-evol dd.flat { color: var(--text-secondary); }
+.ptf-evol dt:last-of-type { color: var(--text-primary); }
+.ptf-gain-seul > .ptf-graphique { margin-top: 14px; }
 .cpt-entete .maj-solde { margin-top: 10px; }
 .cpt-entete .maj-valeur { position: relative; margin-top: 6px; }
 .cpt-entete .maj-valeur::after {

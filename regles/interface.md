@@ -220,11 +220,27 @@ Les règles de mise en page et de composant, apprises écran par écran.
   (`courbeMarches()`) est la valeur des comptes de marché depuis le premier
   relevé, versements et retraits compris, et seulement si les relevés suivent
   le périmètre du total du jour ; sa légende le dit, « Valeur du portefeuille,
-  versements compris ». Elle ne porte aucun chiffre et aucun choix : un écart
-  de valeur entre deux dates mélange les versements au gain, et un rejeu des
-  lignes du jour aux cours passés ne dit pas ce que le portefeuille a fait.
+  versements compris ». Elle ne porte aucun chiffre et aucune période : un
+  écart de valeur entre deux dates mélange les versements au gain, et un rejeu
+  des lignes du jour aux cours passés ne dit pas ce que le portefeuille a fait.
   Aucun historique de cours n'est demandé. Le chiffre du jour reste dans sa
   section.
+- **Le seul choix de la carte est une mesure, Valeur ou Gain, et seulement
+  quand la courbe du gain se trace.** Un relevé pris avec les montants du jour
+  garde le gain hors versements de ce jour-là (`gainMarches`, sur la ligne du
+  relevé) ; `courbeGainMarches()` relie ces photos au chiffre du jour, sans
+  rien reconstruire. Tant qu'aucune photo d'un autre jour n'existe, la carte
+  est celle d'avant, sans un mot de plus. Les deux mots ne paraissent
+  au-dessus de la courbe que si les deux courbes se tracent, « Valeur »
+  devant ; quand seule la courbe du gain se trace, elle se montre seule, sans
+  choix. Sous la courbe du gain, sa légende, « Gain hors versements, relevé
+  par relevé », puis le gain du premier relevé et les variations entre deux
+  photos : chaque variation nomme deux jours réels, jamais une année, et ne
+  porte jamais de pourcentage. Le gain du premier relevé augmenté des
+  variations successives refait le chiffre écrit au-dessus, au centime. Jamais
+  une période à choisir, jamais un second chiffre de performance. Le gain
+  choisi qui ne se trace plus laisse la courbe de valeur et une phrase qui dit
+  pourquoi ; la préférence reste.
 - **Le gain hors versements est le seul chiffre de performance de Marchés sur
   la durée.** Il vaut la plus-value latente des positions détenues plus le
   résultat des ventes du journal : ni un versement, ni un retrait, ni un achat
@@ -260,3 +276,16 @@ Les règles de mise en page et de composant, apprises écran par écran.
   l'écart du jour sous la carte de la plus-value latente, qui ne dépend d'aucune
   date d'achat. Elle est dite dans l'aide de la colonne concernée, là où le
   chiffre se lit.
+- **Le graphique des ventes a un pas, jamais une période à lui.** Sa période
+  est celle du menu « Année » du journal, qui borne aussi les chiffres de la
+  carte : une seconde période sur le graphique ferait finir son cumul ailleurs
+  que sur le « Résultat réalisé » écrit au-dessus. Sous « Toutes les années »,
+  trois mots choisissent la taille des barres, Mois, Trimestre ou Année
+  (`pasVentes`, `regrouperMoisVentes()`), et le pas d'ouverture est le plus fin
+  qui reste lisible sur un téléphone (`pasParDefautVentes()` : le mois jusqu'à
+  4 ans d'historique, le trimestre jusqu'à 12, l'année au-delà). Sous une année
+  choisie, douze barres et aucun choix. La courbe du cumul garde un point par
+  mois sous des barres plus larges. Le titre, la légende et le tableau nomment
+  le pas. Sur l'axe, une date porte son année dès que le menu ne la dit pas
+  (« mars 2024 »), et les étiquettes se mesurent : calées sur les bords du
+  dessin, retirées quand elles se touchent, la dernière toujours gardée.

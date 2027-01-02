@@ -1621,7 +1621,8 @@ suite('Une page ne liste pas trois fois les mêmes positions', () => {
       'les deux barres et leurs aperçus sont intacts');
     /* Le gain a son bloc, avec sa propre ligne d'intitule ; le prix d'achat
        qui le fonde vit dans son aide. */
-    vrai(/blocGainMarches\(gainHorsVersements\(\)\)/.test(carte) && /label: 'Placements'/.test(carte),
+    vrai(/const gain = gainHorsVersements\(\);/.test(carte) && /\$\{blocGainMarches\(gain, courbes\)\}/.test(carte)
+      && /label: 'Placements'/.test(carte),
       'le gain et la composition sont toujours là');
     /* Et elle ne s'affiche pas vide : sans part, elle ne se rend pas, et le
        gain qui se calcule encore garde une carte a lui. */

@@ -1953,9 +1953,9 @@ suite('La carte Portefeuille se lit de haut en bas', () => {
     /* Le bloc du gain se rend sous le total, avant la courbe et la
        composition, par sa propre fonction : il ne s'additionne pas aux lignes
        du dessous. */
-    const rang = c.indexOf('blocGainMarches(gainHorsVersements())');
+    const rang = c.indexOf('${blocGainMarches(gain, courbes)}');
     vrai(c.indexOf('ptf-total') >= 0 && rang > c.indexOf('ptf-total')
-      && rang < c.indexOf('blocCourbeMarches(cm)') && rang < c.indexOf('<dl class="ptf-compo">'),
+      && rang < c.indexOf('${courbes.bloc}') && rang < c.indexOf('<dl class="ptf-compo">'),
       'il ne rejoint pas les lignes de composition');
     const bloc = entre('function blocGainMarches(', 'function carteGainSeul(');
     vrai(/<div class="ptf-pv ptf-gain">/.test(bloc), 'c’est un bloc à lui');
@@ -1992,7 +1992,7 @@ suite('La carte Portefeuille se lit de haut en bas', () => {
        chiffre le plus faux de l'application serait aussi le plus gros. */
     const a = app();
     const c = a.slice(a.indexOf('function gainMarchesEcrit('), a.indexOf('function carteGainSeul('));
-    vrai(/const ecrit = gain\.montant === null \? null : gainMarchesEcrit\(gain\);/.test(c),
+    vrai(/const ecrit = gain\.montant === null \? null : gainMarchesEcrit\(gain, courbes\);/.test(c),
       'la garde précède l’écriture du chiffre');
     vrai(/trad\('Indisponible'\)/.test(c), 'et l’écran le dit');
     vrai(/hors \{n\} sans prix d’achat/.test(c),

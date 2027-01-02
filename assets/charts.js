@@ -1360,6 +1360,8 @@ const Charts = (() => {
     });
   }
 
+  const ECART_REPERES = 6;
+
   function deltaBars(el, opts) {
     mount(el, () => {
       const { items, average } = opts;
@@ -1370,8 +1372,12 @@ const Charts = (() => {
       const iw = W - m.l - m.r, ih = H - m.t - m.b;
       if (!items.length) { el.innerHTML = `<p class="empty">${trad('Pas assez d\'historique')}</p>`; return; }
 
+      /* La courbe du cumul passe par le centre de chaque bande, ou par les
+         points qu'on lui donne : `x` se compte en bandes depuis le bord gauche
+         du trace, et une barre peut alors couvrir plusieurs points. */
+      const courbe = opts.courbe || items.map((it, i) => ({ x: i + 0.5, cumul: it.cumul }));
       const vals = items.map(i => i.value).filter(v => v != null);
-      if (opts.cumuler) vals.push(...items.map(i => i.cumul));
+      if (opts.cumuler) vals.push(...courbe.map(p => p.cumul));
       const hi = Math.max(...vals, average || 0, 0);
       const lo = Math.min(...vals, average || 0, 0);
       const span = (hi - lo) || 1;
@@ -1381,9 +1387,11 @@ const Charts = (() => {
       const bw = Math.min(34, band * 0.6);
 
       const up = cssv('--good'), down = cssv('--critical');
-      const every = Math.ceil(items.length / Math.max(3, Math.floor(iw / 60)));
+      /* Les reperes de l'axe : un par barre, ou ceux qu'on lui donne quand
+         plusieurs barres partagent un nom (`debut` inclus, `fin` exclue). */
+      const reperes = opts.reperes || items.map((it, i) => ({ debut: i, fin: i + 1, texte: it.etiquette || it.label }));
+      const every = Math.ceil(reperes.length / Math.max(3, Math.floor(iw / (opts.largeurRepere || 60))));
 
-      const x = i => m.l + band * (i + 0.5);
       el.innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opts.libelle || trad('Variation mensuelle du patrimoine'))}">
           ${[hi, 0, lo].filter((v, i, a) => a.indexOf(v) === i).map(v =>
@@ -1397,18 +1405,32 @@ const Charts = (() => {
               <rect x="${m.l + band * i}" y="${m.t}" width="${band}" height="${ih}" fill="transparent"/>
               ${it.value == null ? '' : `<rect class="vb-barre"${it.value < 0 ? ' data-sous="1"' : ''} x="${cx - bw / 2}" y="${top}" width="${bw}" height="${h}" rx="3"
                     fill="${it.value === 0 && opts.cumuler ? c.axis : it.value >= 0 ? up : down}" fill-opacity=".9"/>`}
-              ${etiquetteDuMois(i, items.length, every)
-                ? `<text x="${cx}" y="${H - 10}" text-anchor="middle" class="tick">${esc(it.etiquette || it.label)}</text>` : ''}
             </g>`;
           }).join('')}
+          ${reperes.map((r, i) => (etiquetteDuMois(i, reperes.length, every)
+            ? `<text x="${m.l + band * (r.debut + r.fin) / 2}" y="${H - 10}" text-anchor="middle" class="tick vb-repere">${esc(r.texte)}</text>` : '')).join('')}
           <line x1="${m.l}" x2="${W - m.r}" y1="${zero}" y2="${zero}" stroke="${c.axis}" stroke-width="1.5"/>
-          ${opts.cumuler ? `<polyline points="${items.map((it, i) => `${x(i)},${y(it.cumul)}`).join(' ')}"
+          ${opts.cumuler ? `<polyline points="${courbe.map(p => `${m.l + band * p.x},${y(p.cumul)}`).join(' ')}"
             fill="none" stroke="${cssv('--accent') || c.text}" stroke-width="2.5" pointer-events="none"/>` : ''}
           ${average != null ? `
             <line x1="${m.l}" x2="${W - m.r}" y1="${y(average)}" y2="${y(average)}"
                   stroke="${c.text}" stroke-width="2" stroke-dasharray="5 4" stroke-opacity=".55"/>
             ${libelleDeReference(m.l + 4, y(average) - 5, `${esc(trad('moyenne'))} ${kEur(average)}`)}` : ''}
         </svg>`;
+
+      const textes = [...el.querySelectorAll('text.vb-repere')];
+      const caler = (t, ancre, bord) => { t.setAttribute('text-anchor', ancre); t.setAttribute('x', bord); };
+      if (textes.length) {
+        const dernier = textes[textes.length - 1], fin = dernier.getBBox();
+        if (fin.x + fin.width > W - 1) caler(dernier, 'end', W - 1);
+        const debut = textes[0].getBBox();
+        if (textes.length > 1 && debut.x < 1) caler(textes[0], 'start', 1);
+      }
+      let limite = Infinity;
+      for (const t of textes.reverse()) {
+        const b = t.getBBox();
+        if (b.x + b.width + ECART_REPERES > limite) t.remove(); else limite = b.x;
+      }
 
       const tip = ensureTip(el);
       el.querySelectorAll('.vb').forEach(node => {
@@ -1444,7 +1466,12 @@ const Charts = (() => {
     mount(el, () => {
       const W = Math.max(el.clientWidth, 80), H = opts.relief && W > 430 ? 142 : (opts.height || 44);
       if (values.length < 2) { el.innerHTML = ''; return; }
-      const min = Math.min(...values), max = Math.max(...values);
+      /* UNE GRANDEUR SIGNEE GARDE SON ZERO A L'ECRAN (`opts.zero`). Un gain se
+         lit par rapport a zero, pas par rapport a son premier point : le
+         cadrage l'inclut donc toujours, et une perte qui se reduit ne se
+         dessine pas comme une hausse partie du bas du cadre. */
+      const zero = !!opts.zero;
+      const min = Math.min(...values, ...(zero ? [0] : [])), max = Math.max(...values, ...(zero ? [0] : []));
       /* UN PLANCHER D'AMPLITUDE, SINON TOUTE VARIATION DEVIENT UNE FALAISE.
 
          Le cadrage sur min/max donne toujours toute la hauteur a l'ecart
@@ -1489,7 +1516,13 @@ const Charts = (() => {
       const y = v => H - 4 - ((v - bas) / span) * (H - 8);
       const pts = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
       const penteEnPixels = ((max - min) / span) * (H - 8);
-      const col = opts.color || (opts.relief && cssv('--accent')) || (penteEnPixels < 1 ? cssv('--muted')
+      /* Sous `opts.zero`, l'encre suit le signe du dernier point, comme le
+         chiffre que la courbe illustre : une perte qui remonte reste une
+         perte tant qu'elle n'a pas repasse zero. */
+      const dernier = values[values.length - 1];
+      const col = opts.color
+        || (zero && (dernier > 0 ? cssv('--good') : dernier < 0 ? cssv('--critical') : cssv('--muted')))
+        || (opts.relief && cssv('--accent')) || (penteEnPixels < 1 ? cssv('--muted')
         : values[values.length - 1] >= values[0] ? cssv('--good') : cssv('--critical'));
       const arrivee = !!(el.closest && el.closest('.vue-entre'));
       const fin = { cx: x(values.length - 1), cy: y(values[values.length - 1]) };
@@ -1515,12 +1548,21 @@ const Charts = (() => {
          repasse jamais, et c'est ce qui permet de lire une hausse comme une
          hausse sans axe ni graduation. Il se pose apres les aplats et avant
          le trait, qui passe donc dessus. Meme condition que le creux, sauf le
-         creux lui-meme : une courbe qui ne descend pas le porte aussi. */
+         creux lui-meme : une courbe qui ne descend pas le porte aussi.
+
+         SOUS `opts.zero`, LE NIVEAU EST ZERO ET L'APLAT S'Y ANCRE TOUJOURS,
+         qu'une valeur passe dessous ou non : un aplat qui descendrait au bas
+         du cadre peindrait, sous le repere, une zone ou le gain n'est jamais
+         alle. Une serie entierement nulle n'a donc aucun aplat. L'aplat du
+         dessus y prend la couleur des hausses quelle que soit l'encre du
+         trait : un gain passe reste un gain sous une courbe qui finit en
+         perte. */
       const baisse = cssv('--critical');
-      const yDepart = y(values[0]);
-      const sousDepart = !!opts.sousDepart && !!opts.relief && !!baisse
-        && values.some(v => y(v) - yDepart >= 1);
-      const repereDepart = !opts.sousDepart || !opts.relief ? ''
+      const dessus = (zero && cssv('--good')) || col;
+      const yDepart = y(zero ? 0 : values[0]);
+      const sousDepart = !!opts.relief && !!baisse && (zero
+        || (!!opts.sousDepart && values.some(v => y(v) - yDepart >= 1)));
+      const repereDepart = !(opts.sousDepart || zero) || !opts.relief ? ''
         : `<line class="spark-depart" x1="0" y1="${yDepart}" x2="${W}" y2="${yDepart}"
             stroke="${cssv('--text-primary') || 'currentColor'}" stroke-opacity=".22" stroke-width="1.5"
             stroke-linecap="round" stroke-dasharray="0 7"/>`;
@@ -1536,7 +1578,7 @@ const Charts = (() => {
           <clipPath id="coupeDessous"><rect x="0" y="${yDepart}" width="${W}" height="${H - yDepart}"/></clipPath>
           <linearGradient id="degradePatrimoine" gradientUnits="userSpaceOnUse"
               x1="0" y1="${yHaut}" x2="0" y2="${yDepart}">
-            <stop stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity=".07"/>
+            <stop stop-color="${dessus}" stop-opacity=".3"/><stop offset="1" stop-color="${dessus}" stop-opacity=".07"/>
           </linearGradient>
           <linearGradient id="degradeSousDepart" gradientUnits="userSpaceOnUse"
               x1="0" y1="${yDepart}" x2="0" y2="${yBas}">

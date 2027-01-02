@@ -1795,6 +1795,7 @@ td .empty, th .empty { background: none; border: none; }
 .ventes-evolution { margin: 12px 0; min-width: 0; }
 .ventes-evolution-tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
 .ventes-evolution-tete h3 { margin: 0; }
+.ventes-pas { display: flex; margin: 4px 0 2px; }
 .ventes-graphique { position: relative; max-width: 100%; }
 .ventes-graphique svg { display: block; max-width: 100%; }
 .ventes-mois { margin: 8px 0; }
@@ -1937,7 +1938,8 @@ body[data-vue="overview"] #view > .hero .hero-haut:not(:has(.hero-graphique)) {
   .card.ptf > .ptf-gain > .ptf-pv-lab { order: 2; }
   .card.ptf > .ptf-gain > .ptf-pv-sec { order: 3; flex: 0 0 100%; margin: 0; }
   .card.ptf > .ptf-graphique { margin-top: 14px; }
-  .card.ptf > .ptf-graphique .hero-spark { margin-inline: -20px -14px; }
+  .card.ptf > .ptf-graphique .hero-spark,
+  .ptf-gain-seul > .ptf-graphique .hero-spark { margin-inline: -20px -14px; }
   .card.ptf > .ptf-compo { margin-top: 16px; padding-top: 0; border-top: none; }
 }
 

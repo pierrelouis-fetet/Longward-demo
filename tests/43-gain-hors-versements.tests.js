@@ -341,17 +341,27 @@ suite('Le gain hors versements à l’écran', () => {
     tranche('function aideGainMarches(', 'function carteGainSeul(')
       + '\nreturn { aideGainMarches, gainMarchesEcrit, blocGainMarches };')(
     v => (v > 0 ? 'up' : v < 0 ? 'down' : 'flat'), texte => `[aide]${texte}[/aide]`);
-  const gain = plus => ({ montant: 1200, latent: 900, realise: 300, pctLatent: 5.1, sansBase: 0,
-                          ventes: 1, ventesEcartees: 0, basesVentes: ['brut'], ...plus });
+  /* Les centimes se derivent des deux termes, comme dans le modele : la vue
+     n'ecrit que ceux-la. */
+  const gain = plus => {
+    const g = { montant: 1200, latent: 900, realise: 300, pctLatent: 5.1, sansBase: 0,
+                ventes: 1, ventesEcartees: 0, basesVentes: ['brut'], ...plus };
+    const c = v => (v === null ? null : (Math.round(v * 100) || 0));
+    return { centimesLatent: c(g.latent), centimesRealise: c(g.realise),
+             centimes: g.montant === null ? null : (c(g.latent) || 0) + (c(g.realise) || 0), ...g };
+  };
 
   test('il est écrit à un seul endroit de la carte : sous le total, avant la courbe', () => {
     const v = vue();
     vrai(v, 'la vue doit être lisible pour ce contrôle');
-    const total = v.indexOf('<p class="ptf-total">'), bloc = v.indexOf('${blocGainMarches(gainHorsVersements())}'),
-      courbe = v.indexOf('${blocCourbeMarches(cm)}'), compo = v.indexOf('<dl class="ptf-compo">');
+    const total = v.indexOf('<p class="ptf-total">'), bloc = v.indexOf('${blocGainMarches(gain, courbes)}', total),
+      courbe = v.indexOf('${courbes.bloc}', bloc), compo = v.indexOf('<dl class="ptf-compo">', total);
     vrai(total >= 0 && total < bloc && bloc < courbe && courbe < compo,
       'le total, le gain, la courbe, puis la composition');
-    eq((v.match(/blocGainMarches\(gainHorsVersements\(\)\)/g) || []).length, 1, 'une seule fois dans la carte');
+    eq((v.match(/\$\{blocGainMarches\(gain, courbes\)\}/g) || []).length, 2,
+      'une seule fois par carte : celle du portefeuille, et celle du gain seul');
+    vrai(/const gain = gainHorsVersements\(\);\s+const courbes = courbesMarches\(cm, gain\);/.test(v),
+      'le gain se calcule une fois, pour le chiffre et pour sa courbe');
     vrai(!/gainDitAuDessus|jourDitAuDessus|cm\.montant|cm\.mesure/.test(v),
       'et la courbe ne porte plus aucun chiffre qui le doublerait');
   });
@@ -466,13 +476,24 @@ suite('Le gain hors versements à l’écran', () => {
       'sans zéro ni écart de valeur à la place');
   });
 
-  test('la courbe dit ce qu’elle trace, et ne porte ni chiffre ni bouton', () => {
-    const f = tranche('function blocCourbeMarches(', 'function sectionJour(');
+  test('la courbe de valeur dit ce qu’elle trace, et ne porte ni chiffre ni bouton', () => {
+    const f = tranche('function blocCourbeMarches(', 'function choixCourbeMarches(');
     vrai(/trad\('Valeur du portefeuille, versements compris'\)/.test(f), 'sa légende est écrite');
     vrai(/class="hors-ecran">, \$\{\s*trad\('depuis \{mois\}'\)\.replace\('\{mois\}', esc\(cm\.depuis\)\)\}/.test(f),
       'et le lecteur d’écran reçoit en plus le mois du départ');
-    vrai(!/ptf-pv-val|fmtSigned|data-action|<button/.test(f), 'ni montant, ni période à choisir');
-    vrai(/if \(cm\.etat !== 'trace'\) return '';/.test(f), 'et rien ne se rend quand elle ne se trace pas');
+    vrai(!/ptf-pv-val|fmtSigned|ecrireGain|data-action|<button/.test(f), 'ni montant, ni bouton à elle');
+    vrai(/if \(cm\.etat !== 'trace'\) return pied \?/.test(f),
+      'et quand elle ne se trace pas, rien ne se rend, sinon la phrase qu’on lui confie');
+  });
+
+  test('le seul choix de la carte est une mesure, jamais une période', () => {
+    const f = tranche('function choixCourbeMarches(', 'function libelleEvolutionGain(');
+    eq((f.match(/mot\('/g) || []).length, 2, 'deux mots');
+    vrai(/\$\{mot\('valeur', trad\('Valeur'\)\)\}\$\{mot\('gain', trad\('Gain'\)\)\}/.test(f), 'la valeur, puis le gain');
+    vrai(/data-action="courbe-marches"/.test(f) && /aria-pressed=/.test(f), 'chacun est un bouton qui dit son état');
+    const suite = tranche('function choixCourbeMarches(', 'function sectionJour(');
+    vrai(!/periode|période|data-plage|1 an|Max/.test(suite.replace(/\/\*[\s\S]*?\*\//g, '')),
+      'et rien, dans ces blocs, ne choisit une période');
   });
 
   test('l’aide dit ce qu’est le chiffre, la base du pourcentage, et ce qu’il ne voit pas', () => {
@@ -507,15 +528,19 @@ suite('Le gain hors versements à l’écran', () => {
       'elle se rend avant les journaux, sur l’écran sans position');
     vrai(/if \(!parts\.length\) return carteGainSeul\(\);/.test(v),
       'et à la place de la carte, quand la composition n’a aucune part à montrer');
-    vrai(/return gain\.montant === null \? '' :/.test(tranche('function carteGainSeul(', 'function blocCourbeMarches(')),
+    vrai(/if \(gain\.montant === null\) return '';/.test(tranche('function carteGainSeul(', 'function blocCourbeMarches(')),
       'seulement quand un montant se calcule');
   });
 
   test('chaque phrase a sa traduction', () => {
     const bloc = tranche('function aideGainMarches(', 'function sectionJour(');
     const phrases = [...bloc.matchAll(/trad\('([^']+)'\)/g)].map(m => m[1]);
-    vrai(phrases.length >= 20, `les phrases du gain se lisent : ${phrases.length}`);
-    for (const p of phrases) vrai(I18N.en[p] && I18N.en[p] !== p, `sans traduction : ${p}`);
+    vrai(phrases.length >= 30, `les phrases du gain se lisent : ${phrases.length}`);
+    /* Un mot qui s'ecrit pareil dans les deux langues se nomme ici : tout
+       autre texte rendu tel quel serait une traduction oubliee. */
+    const MEMES = ['Gain'];
+    for (const p of phrases)
+      vrai(I18N.en[p] && (I18N.en[p] !== p || MEMES.includes(p)), `sans traduction : ${p}`);
   });
 });
 

@@ -1530,7 +1530,7 @@ function bilanJournalVentes(lignes, range, cleTitre = identitesTitresVendus(Stor
     const montant = resultatsMensuels.get(m);
     cumul += montant ?? 0;
     return { mois: m, montant: incomplet && montant === undefined ? null : (montant ?? 0) / 100,
-      cumul: cumul / 100, incomplet };
+      cumul: cumul / 100, incomplet, connu: montant !== undefined };
   });
   const titres = [...resultatsTitres.values()].sort((a, b) => b.total - a.total
     || String(a.nom).localeCompare(String(b.nom), locale()));
@@ -1538,6 +1538,44 @@ function bilanJournalVentes(lignes, range, cleTitre = identitesTitresVendus(Stor
     ordres: ordres.size, executions: ventes.length, comparables, gagnants,
     fraisConnus: nbFraisConnus ? fraisConnus / 100 : null, nbFraisConnus,
     fraisSansChange, fraisInconnus: ventes.length - nbFraisConnus - fraisSansChange, nonCalculables };
+}
+const PAS_VENTES = ['mois', 'trimestre', 'annee'];
+const MOIS_PAR_PAS = { mois: 1, trimestre: 3, annee: 12 };
+const DUREE_MAX_PAS_MOIS = 48, DUREE_MAX_PAS_TRIMESTRE = 144;
+const pasParDefautVentes = nbMois => (nbMois <= DUREE_MAX_PAS_MOIS ? 'mois'
+  : nbMois <= DUREE_MAX_PAS_TRIMESTRE ? 'trimestre' : 'annee');
+
+/* Les mois du bilan des ventes, regroupes au pas demande, dans l'ordre.
+   Un groupe reprend le cumul de son dernier mois et additionne, en centimes,
+   les montants connus de ses mois : la somme des groupes vaut la somme des
+   mois. Un mois sans vente vaut zero, un mois dont aucune vente n'a de
+   resultat fiable ne vaut rien : le groupe n'a pas de montant quand il est
+   incomplet sans aucun mois connu, et il garde la somme des autres sinon.
+   `points` porte le cumul de chaque mois et sa place dans la bande du groupe,
+   a sa position civile : une annee commencee en mars demarre a 2,5 / 12 de sa
+   bande, pour que la courbe du cumul reste au mois sous des barres plus
+   larges. */
+function regrouperMoisVentes(mois, pas) {
+  const taille = MOIS_PAR_PAS[pas] || 1;
+  const groupes = [];
+  for (const m of mois) {
+    const annee = Number(m.mois.slice(0, 4)), rangMois = Number(m.mois.slice(5));
+    const rang = taille === 12 ? null : Math.ceil(rangMois / taille);
+    const cle = taille === 12 ? String(annee) : taille === 3 ? `${annee}-T${rang}` : m.mois;
+    let g = groupes.at(-1);
+    if (!g || g.cle !== cle) {
+      g = { cle, annee, rang, debut: m.mois, fin: m.mois, centimes: 0, connus: 0, incomplet: false, cumul: 0, points: [] };
+      groupes.push(g);
+    }
+    g.fin = m.mois;
+    g.cumul = m.cumul;
+    if (m.incomplet) g.incomplet = true;
+    if (m.connu) { g.connus++; g.centimes += Math.round(m.montant * 100); }
+    g.points.push({ place: ((rangMois - 1) % taille + 0.5) / taille, cumul: m.cumul });
+  }
+  return groupes.map(({ centimes, connus, ...g }) => ({
+    ...g, montant: g.incomplet && !connus ? null : centimes / 100,
+  }));
 }
 function grouperParMois(lignes, lireDate) {
   const groupes = [];
@@ -1796,7 +1834,14 @@ function latentPnl(ps = Store.state.positions) {
 
    CE QUE LE CHIFFRE NE VOIT PAS : une vente absente du journal, les dividendes,
    et l'effet du change depuis l'achat, puisque `tauxAchat()` convertit le prix
-   de revient au taux du jour. */
+   de revient au taux du jour.
+
+   LES CENTIMES SE DEFINISSENT PAR LEURS TERMES. `centimes` est la somme des
+   centimes du latent et de ceux du realise, un terme absent restant absent.
+   Arrondir le total a part donnerait un autre nombre que ses deux lignes :
+   -0,125 et +2,51 font 239 centimes, et leur somme arrondie 238. Tout ce qui
+   ecrit ou compare le gain au centime lit cette valeur-la : le chiffre de la
+   carte, ses deux lignes, la photo qu'un releve en garde, la courbe. */
 function gainHorsVersements() {
   const lat = latentPnl();
   const ventes = ventesDuJournalMarches();
@@ -1813,7 +1858,11 @@ function gainHorsVersements() {
   const realise = comptees ? centimes / 100 : null;
   const montant = latent === null && realise === null ? null : (latent || 0) + (realise || 0);
   const courte = Store.state.positions.some(p => posInvested(p) < 0);
+  const centimesLatent = latent === null ? null : (Math.round(latent * 100) || 0);
+  const centimesRealise = comptees ? centimes : null;
   return { montant, latent, realise,
+           centimes: montant === null ? null : (centimesLatent || 0) + (centimesRealise || 0),
+           centimesLatent, centimesRealise,
            pctLatent: latent === null || courte ? null : lat.pct,
            sansBase: lat.sansBase, ventes: comptees, ventesEcartees: ventes.length - comptees,
            basesVentes: BASES_RESULTAT_VENTE.filter(b => bases.has(b)) };

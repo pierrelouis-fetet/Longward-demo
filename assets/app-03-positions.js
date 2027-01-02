@@ -142,6 +142,25 @@ const libellePeriodeTransactions = p => (p === 'all' ? trad('Toutes les années'
 
 let triVentes = 'date';
 
+/* Le pas des barres du graphique des ventes, sous "Toutes les annees" : rien
+   de choisi vaut null, et le pas est alors celui que la duree de l'historique
+   decide (`pasParDefautVentes`). Un choix ne vit que la visite. */
+let pasVentes = null;
+const LIBELLES_PAS_VENTES = { mois: 'Mois', trimestre: 'Trimestre', annee: 'Année' };
+const TITRES_PAS_VENTES = { mois: 'Résultat mensuel et cumul', trimestre: 'Résultat trimestriel et cumul',
+  annee: 'Résultat annuel et cumul' };
+const LEGENDES_PAS_VENTES = {
+  mois: 'Barres · résultat du mois. Courbe · cumul des montants connus.',
+  trimestre: 'Barres · résultat du trimestre. Courbe · cumul mensuel des montants connus.',
+  annee: 'Barres · résultat de l’année. Courbe · cumul mensuel des montants connus.',
+};
+const TABLEAUX_PAS_VENTES = { mois: 'Montants par mois', trimestre: 'Montants par trimestre', annee: 'Montants par année' };
+const NOTES_PAS_VENTES = {
+  mois: 'Une partie du résultat de ce mois est inconnue.',
+  trimestre: 'Une partie du résultat de ce trimestre est inconnue.',
+  annee: 'Une partie du résultat de cette année est inconnue.',
+};
+
 /* Le depliant du journal se souvient. Un `<details>` est recree a chaque rendu,
    et cette page se rend a chaque arrivee de cours : sans memoire, il se
    refermerait sous les yeux de qui vient de l'ouvrir. REPLIE PAR DEFAUT : un
@@ -351,8 +370,12 @@ function ligneListe({ action, index, icone = '', titre, sous, valeur, second, cl
 let jourDeplie = false;
 
 let courbeMarchesRendue = null;
+/* La courbe du gain, quand c'est elle que la carte montre : ses points, et la
+   precision a laquelle la carte ecrit ses montants. `null` sinon : le montage
+   ne trace jamais les deux. */
+let courbeGainRendue = null;
 
-function aideGainMarches(gain) {
+function aideGainMarches(gain, releves = false) {
   const frais = gain.basesVentes.length > 1 ? trad('frais déduits ou non selon la vente')
     : gain.basesVentes[0] === 'net' ? trad('frais déduits')
     : gain.basesVentes[0] === 'brut' ? trad('avant frais')
@@ -370,6 +393,7 @@ function aideGainMarches(gain) {
     gain.pctLatent == null ? ''
       : trad('Le pourcentage ne porte que sur tes positions détenues : leur plus-value rapportée à leur prix d’achat. Un achat peut modifier ce pourcentage.'),
     trad('Une vente absente du journal n’y est pas, et Longward ne suit aucun dividende. Le prix d’achat en devise d’une position détenue est converti au taux du jour : l’effet du change depuis l’achat n’y est pas. Une vente garde ses montants enregistrés.'),
+    releves ? trad('Chaque relevé pris avec les montants du jour garde ce chiffre, et la courbe relie ces relevés. Une vente saisie plus tard, un prix d’achat corrigé ou une ligne ajoutée le font bouger le jour de la saisie, pas à leur date. Les relevés antérieurs ne sont pas reconstruits.') : '',
   ].filter(Boolean).join(' '));
 }
 
@@ -399,17 +423,38 @@ function aideGainMarches(gain) {
    sans resultat calculable n'y entre pas, et cela se lit a cote de lui, pas
    seulement dans l'aide.
 
+   LES MONTANTS SE LISENT SUR LES CENTIMES DU MODELE, a l'euro comme au
+   centime : `gain.centimes` est la somme de ceux de ses deux termes, et trois
+   arrondis faits chacun de son cote ne la referaient pas toujours.
+
+   LA PRECISION SE DECIDE UNE FOIS POUR TOUT CE QUI EST A L'ECRAN. Quand les
+   variations du gain sont affichees sous la courbe, elles doivent elles aussi
+   refaire le chiffre : `gainAuCentime()` juge les deux sommes ensemble, et
+   le chiffre, ses deux lignes et ces variations s'ecrivent a la meme
+   precision.
+
    La garde du pourcentage s'ecrit contre l'impression : un controle cherche
    `gain.pctLatent == null` juste avant chaque pourcentage imprime. */
-function gainMarchesEcrit(gain) {
+const arrondiEuro = centimes => (Math.sign(centimes) * Math.round(Math.abs(centimes) / 100)) || 0;
+function gainAuCentime(gain, evolution = null) {
+  const deux = gain.centimesLatent !== null && gain.centimesRealise !== null;
+  const termes = !deux
+    || arrondiEuro(gain.centimesLatent) + arrondiEuro(gain.centimesRealise) === arrondiEuro(gain.centimes);
+  const lignes = !evolution
+    || evolution.lignes.reduce((s, l) => s + arrondiEuro(l.centimes), 0) === arrondiEuro(evolution.total);
+  return !(termes && lignes);
+}
+const ecrireGain = (centimes, auCentime) => (auCentime
+  ? (centimes >= 0 ? '+' : '−') + fmtEUR(Math.abs(centimes) / 100, 2) : fmtSigned(centimes / 100));
+
+function gainMarchesEcrit(gain, { evolution = null, releves = false } = {}) {
   const pct = gain.pctLatent == null ? '' : ` (${fmtSignedPct(gain.pctLatent)})`;
-  const deux = gain.latent !== null && gain.realise !== null;
-  const arrondi = v => (Math.sign(v) * Math.round(Math.abs(v))) || 0;
-  const concorde = !deux || arrondi(gain.latent) + arrondi(gain.realise) === arrondi(gain.montant);
-  const ecrit = v => concorde ? fmtSigned(v) : (v >= 0 ? '+' : '−') + fmtEUR(Math.abs(v), 2);
+  const deux = gain.centimesLatent !== null && gain.centimesRealise !== null;
+  const auCentime = gainAuCentime(gain, evolution);
+  const ecrit = centimes => ecrireGain(centimes, auCentime);
   const detail = deux
-    ? [trad('Plus-value latente : {m}').replace('{m}', `${ecrit(gain.latent)}${pct}`),
-       trad('Résultat des ventes : {m}').replace('{m}', ecrit(gain.realise))]
+    ? [trad('Plus-value latente : {m}').replace('{m}', `${ecrit(gain.centimesLatent)}${pct}`),
+       trad('Résultat des ventes : {m}').replace('{m}', ecrit(gain.centimesRealise))]
     : [gain.latent !== null ? trad('Plus-value latente de tes positions détenues')
                             : trad('Résultat de tes ventes enregistrées')];
   const reserves = [
@@ -418,13 +463,13 @@ function gainMarchesEcrit(gain) {
       ? trad('hors {n} vente(s) sans résultat calculable').replace('{n}', gain.ventesEcartees) : '',
   ].filter(Boolean).join(' · ');
   return {
-    valeur: `<p class="ptf-pv-val ${cls(gain.montant)}">${ecrit(gain.montant)}${deux ? '' : pct}</p>`,
-    lignes: [...detail, reserves].filter(Boolean), aide: aideGainMarches(gain),
+    valeur: `<p class="ptf-pv-val ${cls(gain.centimes)}">${ecrit(gain.centimes)}${deux ? '' : pct}</p>`,
+    lignes: [...detail, reserves].filter(Boolean), aide: aideGainMarches(gain, releves),
   };
 }
 
-function blocGainMarches(gain) {
-  const ecrit = gain.montant === null ? null : gainMarchesEcrit(gain);
+function blocGainMarches(gain, courbes = {}) {
+  const ecrit = gain.montant === null ? null : gainMarchesEcrit(gain, courbes);
   return `
     <div class="ptf-pv ptf-gain">
       <p class="ptf-pv-lab">${trad('Gain hors versements')}${ecrit ? ecrit.aide : aideGainMarches(gain)}</p>
@@ -437,22 +482,100 @@ function blocGainMarches(gain) {
 
 function carteGainSeul() {
   const gain = gainHorsVersements();
-  return gain.montant === null ? '' : `
-  <div class="card ptf-gain-seul">${blocGainMarches(gain)}
+  courbeMarchesRendue = null;
+  courbeGainRendue = null;
+  if (gain.montant === null) return '';
+  const courbes = courbesMarches({ etat: 'vide', depuis: null, points: [] }, gain);
+  return `
+  <div class="card ptf-gain-seul">${blocGainMarches(gain, courbes)}${courbes.bloc}
   </div>`;
 }
 
-function blocCourbeMarches(cm) {
-  if (cm.etat !== 'trace') return '';
+function blocCourbeMarches(cm, entete = '', pied = '') {
+  if (cm.etat !== 'trace') return pied ? `
+    <div class="ptf-graphique">${pied}
+    </div>` : '';
   return `
-    <div class="hero-graphique ptf-graphique">
+    <div class="hero-graphique ptf-graphique">${entete}
       <div class="hero-spark" id="ptfSpark"></div>
       <div class="hero-dates" aria-hidden="true">
         <span>${esc(cm.points[0].label)}</span><span>${trad('Aujourd’hui')}</span>
       </div>
       <p class="ptf-pv-sec ptf-legende">${trad('Valeur du portefeuille, versements compris')}<span class="hors-ecran">, ${
-        trad('depuis {mois}').replace('{mois}', esc(cm.depuis))}</span></p>
+        trad('depuis {mois}').replace('{mois}', esc(cm.depuis))}</span></p>${pied}
     </div>`;
+}
+
+function choixCourbeMarches(montre) {
+  const mot = (mesure, libelle) => `<button type="button" data-action="courbe-marches"
+        data-courbe="${mesure}" class="${mesure === montre ? 'on' : ''}"
+        aria-pressed="${mesure === montre}">${libelle}</button>`;
+  return `
+      <div class="segmented seg-mini" role="group" aria-label="${esc(trad('Ce que trace la courbe'))}">
+        ${mot('valeur', trad('Valeur'))}${mot('gain', trad('Gain'))}
+      </div>`;
+}
+
+function libelleEvolutionGain(ligne) {
+  if (ligne.type === 'stock') return trad('Gain au {d}').replace('{d}', fmtJourMoisAn(ligne.au));
+  if (ligne.type === 'depuis') return trad('Depuis le {d}').replace('{d}', fmtJourMoisAn(ligne.du));
+  return trad('Du {a} au {b}')
+    .replace('{a}', fmtJourMoisAn(ligne.du, ligne.du.slice(0, 4) !== ligne.au.slice(0, 4)))
+    .replace('{b}', fmtJourMoisAn(ligne.au));
+}
+
+function blocCourbeGain(cg, evolution, auCentime, entete = '') {
+  const depart = esc(fmtJourMoisAn(cg.depuis));
+  return `
+    <div class="hero-graphique ptf-graphique">${entete}
+      <div class="hero-spark" id="ptfSpark"></div>
+      <div class="hero-dates" aria-hidden="true">
+        <span>${depart}</span><span>${trad('Aujourd’hui')}</span>
+      </div>
+      <p class="ptf-pv-sec ptf-legende">${trad('Gain hors versements, relevé par relevé')}<span class="hors-ecran">, ${
+        trad('depuis le {jour}').replace('{jour}', depart)}</span></p>
+      <p class="ptf-pv-sec ptf-evol-titre">${trad('Évolution du gain enregistré')}</p>
+      <dl class="ptf-compo ptf-evol">${evolution.lignes.map(l => `
+        <dt>${esc(libelleEvolutionGain(l))}</dt>
+        <dd class="${l.type === 'stock' ? 'stock' : cls(l.centimes)}">${ecrireGain(l.centimes, auCentime)}</dd>`).join('')}
+      </dl>
+    </div>`;
+}
+
+/* CE QUE LA CARTE TRACE, DECIDE UNE FOIS PAR RENDU : la courbe de valeur, celle
+   du gain, ou rien, selon ce qui se trace et la mesure choisie
+   (`vueCourbeMarches`). Le gain recu est celui que la carte ecrit : le
+   dernier point de sa courbe ne peut pas dire un autre montant.
+
+   Rend le bloc a poser, `evolution` quand les variations sont a l'ecran, pour
+   que le chiffre du haut s'ecrive a leur precision, et `releves` des que la
+   courbe du gain existe, pour que l'aide du chiffre dise d'ou elle vient. Le
+   montage lit
+   `courbeMarchesRendue` ou `courbeGainRendue`, jamais les deux.
+
+   QUAND LE GAIN A ETE CHOISI ET NE SE TRACE PLUS, une phrase le dit sous la
+   courbe de valeur, ou seule. La preference reste : la courbe du gain revient
+   des qu'elle se trace. */
+function courbesMarches(cm, gain) {
+  const cg = courbeGainMarches(gain);
+  const vue = vueCourbeMarches(cm.etat, cg.etat, preferenceCourbeMarches());
+  const entete = vue.choix ? choixCourbeMarches(vue.montre) : '';
+  courbeMarchesRendue = vue.montre === 'valeur' ? cm : null;
+  courbeGainRendue = null;
+  if (vue.montre === 'gain') {
+    const evolution = evolutionGainMarches(cg);
+    const auCentime = gainAuCentime(gain, evolution);
+    courbeGainRendue = { points: cg.points, auCentime };
+    return { evolution, releves: true, bloc: blocCourbeGain(cg, evolution, auCentime, entete) };
+  }
+  const pause = vue.raison === 'reserves'
+    ? trad('La courbe du gain est en pause : le chiffre du jour laisse de côté une ligne ou une vente.')
+    : vue.raison === 'vide'
+    ? trad('La courbe du gain est en pause : elle attend un relevé pris un autre jour, avec les montants du jour.')
+    : '';
+  const pied = pause ? `
+      <p class="ptf-pv-sec ptf-legende ptf-pause">${pause}</p>` : '';
+  return { evolution: null, releves: cg.etat === 'trace', bloc: blocCourbeMarches(cm, entete, pied) };
 }
 
 function sectionJour() {
@@ -1151,7 +1274,11 @@ function viewPositions() {
        nomme sa base. */
     if (!parts.length) return carteGainSeul();
     const cm = courbeMarches();
-    courbeMarchesRendue = cm;
+    /* Le gain se calcule une fois : le chiffre, sa courbe et ses variations
+       lisent ce resultat-la. `courbesMarches()` dit ensuite laquelle des deux
+       courbes le montage trace, et la garde pour lui. */
+    const gain = gainHorsVersements();
+    const courbes = courbesMarches(cm, gain);
     /* L'ORDRE DE LA CARTE : ce que vaut le portefeuille, ce que les placements
        ont rapporte hors versements, le chemin de la valeur, puis de quoi le
        total est fait.
@@ -1175,8 +1302,8 @@ function viewPositions() {
     <div class="card-head"><h2>${trad('Portefeuille')}</h2></div>
     <p class="ptf-lab">${trad('Valeur du portefeuille')}</p>
     <p class="ptf-total">${fmtEUR(st.balance)}</p>
-    ${blocGainMarches(gainHorsVersements())}
-    ${blocCourbeMarches(cm)}
+    ${blocGainMarches(gain, courbes)}
+    ${courbes.bloc}
     <dl class="ptf-compo">${parts.map(x => `
       <dt><button type="button" class="ptf-compo-lien" data-action="apercu"
                   data-apercu="${esc(x.apercu)}"
@@ -1254,7 +1381,10 @@ function actualiserBilanVentes() {
   const aRattacher = j.lignes.filter(v => v.declaree && !compteJournalDeVente(v)).length;
   const bases = st.bases.filter(b => b.executions > 0);
   const basesMixtes = bases.length > 1;
-  const libelleGraphique = trad('Résultat mensuel et cumul');
+  const choixDuPas = filtres.range === 'all';
+  const pas = choixDuPas ? (pasVentes ?? pasParDefautVentes(st.mois.length)) : 'mois';
+  const groupes = regrouperMoisVentes(st.mois, pas);
+  const libelleGraphique = trad(TITRES_PAS_VENTES[pas]);
   const libelleMontant = trad(basesMixtes ? 'Résultat enregistré' : 'Résultat réalisé');
   const baseGraphique = basesMixtes ? trad('Résultats enregistrés · bases de frais mixtes')
     : bases.length ? libelleBaseVente(bases[0].base) : '';
@@ -1266,18 +1396,35 @@ function actualiserBilanVentes() {
   const resultat = bases.map(b => `<span><b class="${cls(b.total)}">${montantResultatVente(b.total)}</b>
     <small>${libelleBaseVente(b.base)} · ${b.executions} ${trad('exéc.')}</small></span>`).join('');
   const resultatVide = st.executions ? trad('Aucun résultat calculable') : '…';
-  const pointMois = m => ({
-    label: libelleMois(m.mois),
-    etiquette: st.mois.length > 12 ? m.mois : moisCourts()[Number(m.mois.slice(5)) - 1],
-    value: m.montant, cumul: m.cumul,
-    note: m.incomplet ? trad('Une partie du résultat de ce mois est inconnue.') : '',
+  const libelleGroupe = g => (pas === 'annee' ? String(g.annee)
+    : pas === 'trimestre' ? trad('T{n} {a}').replace('{n}', g.rang).replace('{a}', g.annee)
+    : libelleMois(g.cle));
+  const etiquetteGroupe = g => (pas !== 'mois' ? String(g.annee)
+    : choixDuPas ? fmtMoisAn(g.cle) : moisCourts()[g.rang - 1]);
+  const points = groupes.map(g => ({
+    label: libelleGroupe(g), etiquette: etiquetteGroupe(g),
+    value: g.montant, cumul: g.cumul,
+    note: g.incomplet ? trad(NOTES_PAS_VENTES[pas]) : '',
+  }));
+  const courbe = groupes.flatMap((g, i) => g.points.map(p => ({ x: i + p.place, cumul: p.cumul })));
+  const reperes = [];
+  if (pas === 'trimestre') groupes.forEach((g, i) => {
+    const r = reperes.at(-1);
+    if (r && r.texte === String(g.annee)) r.fin = i + 1;
+    else reperes.push({ debut: i, fin: i + 1, texte: String(g.annee) });
   });
-  const points = st.mois.map(pointMois);
+  const largeurRepere = pas !== 'mois' ? 44 : choixDuPas ? 66 : 60;
   const titreExtreme = (t, label) => `<button type="button" class="btn ghost sm ventes-extreme"
       data-action="ventes-titre" data-titre="${esc(t.cle)}" data-nom="${esc(t.nom)}">
     <span><small>${trad(label)}</small><b>${esc(t.nom)}</b></span>
     <strong class="${cls(t.total)}">${montantResultatVente(t.total / 100)}</strong></button>`;
   const afficherGraphe = points.length > 0 && !masqueActif();
+  const selecteurPas = !choixDuPas || !afficherGraphe ? '' : `<div class="ventes-pas">
+        <div class="segmented seg-mini" role="group" aria-label="${esc(trad('Pas du graphique'))}">
+          ${PAS_VENTES.map(p => `<button type="button" data-action="pas-ventes" data-pas="${p}" class="${p === pas ? 'on' : ''}"
+            aria-pressed="${p === pas}">${trad(LIBELLES_PAS_VENTES[p])}</button>`).join('')}
+        </div>
+      </div>`;
   bloc.innerHTML = `
     <p class="hint ventes-actifs">${trad('Filtres actifs')} · ${esc(actif)}</p>
     <dl class="ventes-stats">
@@ -1307,10 +1454,11 @@ function actualiserBilanVentes() {
       <div class="ventes-evolution-tete"><h3>${libelleGraphique}</h3>
         ${baseGraphique ? `<span class="hint">${baseGraphique}</span>` : ''}
       </div>
+      ${selecteurPas}
       ${afficherGraphe ? `<div id="graphiqueJournalVentes" class="ventes-graphique"></div>
-        <p class="hint">${trad('Barres · résultat du mois. Courbe · cumul des montants connus.')}</p>
-        <details class="ventes-mois"><summary>${trad('Montants par mois')}</summary>
-          <table><thead><tr><th scope="col">${trad('Mois')}</th><th scope="col">${libelleMontant}</th>
+        <p class="hint">${trad(LEGENDES_PAS_VENTES[pas])}</p>
+        <details class="ventes-mois"><summary>${trad(TABLEAUX_PAS_VENTES[pas])}</summary>
+          <table><thead><tr><th scope="col">${trad(LIBELLES_PAS_VENTES[pas])}</th><th scope="col">${libelleMontant}</th>
             <th scope="col">${trad('Cumul')}</th></tr></thead><tbody>
             ${points.map(p => `<tr><th scope="row">${esc(p.label)}${p.note ? ` <small>${trad('Partiel')}</small>` : ''}</th>
               <td>${p.value === null ? '…' : montantResultatVente(p.value)}</td><td>${montantResultatVente(p.cumul)}</td></tr>`).join('')}
@@ -1323,7 +1471,7 @@ function actualiserBilanVentes() {
     </div>` : ''}`;
   if (afficherGraphe) Charts.deltaBars($('#graphiqueJournalVentes'), {
     items: points, cumuler: true, height: 190, libelle: [libelleGraphique, baseGraphique].filter(Boolean).join(' · '),
-    libelleMontant,
+    libelleMontant, courbe, largeurRepere, reperes: reperes.length ? reperes : null,
   });
 }
 
@@ -1562,18 +1710,23 @@ function mountPositions() {
     if (carte) setTimeout(() => carte.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
   }
 
+  /* La courbe de la carte, sur les points qu'elle a rendus : rien ne se
+     recalcule ici. Elle se monte avant la garde des positions, parce que la
+     carte du gain seul la porte quand plus aucune ligne n'est detenue.
+     `format` : le total de cette carte porte ses centimes, la bulle du jour
+     aussi ; celle du gain s'ecrit signee, a la precision du chiffre. */
+  const cm = courbeMarchesRendue;
+  const cg = courbeGainRendue;
+  const tracee = cg || (cm && cm.etat === 'trace' ? cm : null);
+  if (tracee && $('#ptfSpark')) {
+    Charts.sparkline($('#ptfSpark'), tracee.points.map(p => p.valeur),
+      { labels: tracee.points.map(p => p.label), height: 96, relief: true,
+        positions: tracee.points.map(p => p.t),
+        ...(cg ? { zero: true, format: v => ecrireGain(Math.round(v * 100), cg.auCentime) }
+               : { sousDepart: true, format: fmtEUR }) });
+  }
   if (!Store.state.positions.length) return;
   mountReperes();
-  /* La courbe du portefeuille, sur les points que la carte a rendus : rien ne
-     se recalcule ici. `mount()` sort en silence quand le conteneur n'est pas
-     la. `format` : le total de cette carte porte ses centimes, la bulle du
-     jour aussi. */
-  const cm = courbeMarchesRendue;
-  if (cm && cm.etat === 'trace' && $('#ptfSpark')) {
-    Charts.sparkline($('#ptfSpark'), cm.points.map(p => p.valeur),
-      { labels: cm.points.map(p => p.label), height: 96, relief: true, sousDepart: true, format: fmtEUR,
-        positions: cm.points.map(p => p.t) });
-  }
 }
 
 partieChargee('assets/app-03-positions.js');
