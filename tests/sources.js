@@ -53,6 +53,7 @@ const PARTIES_DE_TESTS = [
   'tests/40-serveur.tests.js',
   'tests/41-creances-date-valeur.tests.js',
   'tests/42-courbe-marches.tests.js',
+  'tests/43-gain-hors-versements.tests.js',
 ];
 const PARTIES_DE_TESTS_CHARGEES = new Set();
 let PARTIE_DE_TESTS_COURANTE = null;

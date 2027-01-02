@@ -1948,36 +1948,40 @@ suite('La carte Portefeuille se lit de haut en bas', () => {
   });
 
   test('le gain est un bloc à part, avec son explication', () => {
-    const c = carte();
-    vrai(/<div class="ptf-pv ptf-gain">/.test(c), 'il ne rejoint pas les lignes de composition');
-    vrai(/trad\('Plus-value latente'\)\}\$\{aide\(/.test(c),
+    const c = carte(), a = app();
+    const entre = (debut, fin) => a.slice(a.indexOf(debut), a.indexOf(fin));
+    /* Le bloc du gain se rend sous le total, avant la courbe et la
+       composition, par sa propre fonction : il ne s'additionne pas aux lignes
+       du dessous. */
+    const rang = c.indexOf('blocGainMarches(gainHorsVersements())');
+    vrai(c.indexOf('ptf-total') >= 0 && rang > c.indexOf('ptf-total')
+      && rang < c.indexOf('blocCourbeMarches(cm)') && rang < c.indexOf('<dl class="ptf-compo">'),
+      'il ne rejoint pas les lignes de composition');
+    const bloc = entre('function blocGainMarches(', 'function carteGainSeul(');
+    vrai(/<div class="ptf-pv ptf-gain">/.test(bloc), 'c’est un bloc à lui');
+    vrai(/trad\('Gain hors versements'\)\}\$\{ecrit \? ecrit\.aide : aideGainMarches\(gain\)\}/.test(bloc),
       'son intitulé porte une aide');
     /* `aide()` rend un span avec `role` et `tabindex`, et `monteAides` l'ecoute :
        le clic, le toucher et le clavier y arrivent deja. Rien a reinventer. */
-    const a = app();
     vrai(/role="button"[\s\S]{0,80}tabindex="0"/.test(a.slice(a.indexOf('function aide('))),
       'et cette aide est atteignable au clavier');
-    /* L'AIDE NE DIT QUE CE QUI EST VRAI DU MOTEUR. Les ventes passees ont leur
-       journal et n'entrent pas ici ; les dividendes ne sont suivis nulle part,
-       et le taire laisserait croire a un rendement total. Rien sur les frais ni
-       sur l'impot : le prix de revient est celui que le detenteur a saisi,
-       frais compris ou non, et l'application n'en sait rien. */
-    vrai(/Les plus-values déjà réalisées lors de ventes n’y sont pas/.test(c),
-      'l’explication écarte les ventes passées');
-    vrai(/Longward ne suit aucun dividende/.test(c), 'et nomme ce qu’il ne suit pas');
-    /* La portee se lit dans le texte de l'aide, pas dans la tranche entiere :
-       un commentaire de code qui explique pourquoi on ne parle pas des frais
-       contient le mot "frais". */
-    const bulle = c.slice(c.indexOf('Écart entre la valeur actuelle'),
-                          c.indexOf('aucun dividende.') + 16);
-    vrai(!/frais|impôt|fiscal/.test(bulle), 'sans rien affirmer que le moteur ignore');
-    /* LA PORTEE SE DIT SOUS LE CHIFFRE. Sans elle, la plus-value se lit comme
-       la performance de tout le portefeuille depuis le debut, ventes comprises. */
-    vrai(/trad\('sur les positions détenues'\)/.test(c), 'la portée est écrite sous le chiffre');
+    /* L'AIDE NE DIT QUE CE QUI EST VRAI DU MOTEUR. Les ventes du journal
+       entrent dans le chiffre, avec la base de frais que le journal leur
+       connait ; les dividendes ne sont suivis nulle part, et le taire
+       laisserait croire a un rendement total. Rien sur l'impot. */
+    const bulle = entre('function aideGainMarches(', 'function gainMarchesEcrit(')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    vrai(/le résultat de tes ventes enregistrées/.test(bulle), 'l’explication compte les ventes enregistrées');
+    vrai(/Longward ne suit aucun dividende/.test(bulle), 'et nomme ce qu’il ne suit pas');
+    vrai(!/impôt|fiscal/.test(bulle), 'sans rien affirmer que le moteur ignore');
+    /* LE DETAIL SE DIT SOUS LE CHIFFRE. Sans lui, on cherche la plus-value
+       latente sans la trouver, et le gain se lit comme elle. */
+    vrai(/trad\('Plus-value latente : \{m\}'\)/.test(entre('function gainMarchesEcrit(', 'function blocGainMarches(')),
+      'le détail est écrit sous le chiffre');
     /* ET LE COUT D'ACHAT N'EST PAS UNE ACTION : un lien pointille le
        ravalerait au rang d'un renvoi. Le montant reste atteignable, le panneau
        de la plus-value l'ecrit sous son total. */
-    vrai(!/data-apercu="investiTitres"/.test(c), 'le coût d’achat n’est plus un bouton');
+    vrai(!/data-apercu="investiTitres"/.test(c + bloc), 'le coût d’achat n’est plus un bouton');
     const a2 = app();
     vrai(/trad\('sur.investis', 'sur'\)\} \$\{fmtEUR0\(pnl\.invested\)\}/.test(a2),
       'et le panneau de la plus-value le porte toujours');
@@ -1986,8 +1990,10 @@ suite('La carte Portefeuille se lit de haut en bas', () => {
   test('une base absente ne devient jamais zéro', () => {
     /* Sans prix d'achat, "valeur moins zero" rendrait la valeur entiere : le
        chiffre le plus faux de l'application serait aussi le plus gros. */
-    const c = carte();
-    vrai(/const pvVal = pnl\.pct == null \? null/.test(c), 'la garde précède le calcul');
+    const a = app();
+    const c = a.slice(a.indexOf('function gainMarchesEcrit('), a.indexOf('function carteGainSeul('));
+    vrai(/const ecrit = gain\.montant === null \? null : gainMarchesEcrit\(gain\);/.test(c),
+      'la garde précède l’écriture du chiffre');
     vrai(/trad\('Indisponible'\)/.test(c), 'et l’écran le dit');
     vrai(/hors \{n\} sans prix d’achat/.test(c),
       'une base partielle se déclare aussi');
@@ -1996,6 +2002,7 @@ suite('La carte Portefeuille se lit de haut en bas', () => {
     const lat = latentPnl();
     eq(lat.pct, null, 'sans base, pas de pourcentage');
     pres(lat.pnl, 0, 'et pas d’euro inventé');
+    eq(gainHorsVersements().montant, null, 'ni de gain : le montant est absent, pas nul');
   });
 
   test('l’allocation et la concentration ont quitté cette carte', () => {

@@ -1615,18 +1615,17 @@ suite('Une page ne liste pas trois fois les mêmes positions', () => {
     /* Le titre nomme, il ne decrit pas : la carte est deja dense. */
     vrai(!/Résumé du portefeuille|Vue d’ensemble des positions|Investissements actuels/.test(vue),
       'et le titre reste un nom, pas une description');
-    /* Rien n'est ajoute a son contenu : les deux barres, le prix de revient et
-       la plus-value latente, et pas un indicateur de plus. */
+    /* Rien n'est ajoute a son contenu : les deux barres, le gain hors
+       versements, et pas un indicateur de plus. */
     vrai(/apercu: 'portefeuille'/.test(carte) && /apercu: 'cashInvestir'/.test(carte),
       'les deux barres et leurs aperçus sont intacts');
-    /* Les deux chiffres sont restes, leur rang a change : la plus-value monte
-       en tete avec sa propre ligne d'intitule, le prix de revient recule d'un
-       cran sous elle. "Prix de revient des titres" a perdu son suffixe, qui
-       redisait le sujet de la carte. */
-    vrai(/trad\('Plus-value latente'\)/.test(carte) && /label: 'Placements'/.test(carte),
-      'la plus-value et la composition sont toujours là');
-    /* Et elle ne s'affiche pas vide : sans part, elle ne se rend pas. */
-    vrai(/if \(!parts\.length\) return '';/.test(vue),
+    /* Le gain a son bloc, avec sa propre ligne d'intitule ; le prix d'achat
+       qui le fonde vit dans son aide. */
+    vrai(/blocGainMarches\(gainHorsVersements\(\)\)/.test(carte) && /label: 'Placements'/.test(carte),
+      'le gain et la composition sont toujours là');
+    /* Et elle ne s'affiche pas vide : sans part, elle ne se rend pas, et le
+       gain qui se calcule encore garde une carte a lui. */
+    vrai(/if \(!parts\.length\) return carteGainSeul\(\);/.test(vue),
       'une carte sans part ne se rend pas');
   });
 

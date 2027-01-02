@@ -350,109 +350,113 @@ function ligneListe({ action, index, icone = '', titre, sous, valeur, second, cl
    que `evoNet` juste a cote. */
 let jourDeplie = false;
 
-/* LA PERIODE DE LA COURBE DU PORTEFEUILLE. Une variable de vue, comme la plage
-   de l'historique : un rechargement retrouve "1 an", qui ne demande rien au
-   reseau. `courbeMarchesRendue` est ce que le dernier rendu a affiche : le
-   montage trace ces points-la et la section du jour s'y accorde, sans que
-   personne ne recalcule. */
-let periodeMarches = '1y';
 let courbeMarchesRendue = null;
-function libellePeriodeMarches(p) {
-  return { '1j': trad('1 j'), '1s': trad('1 sem'), '1m': trad('1 mois'), ytd: t('range.ytd'),
-           '1y': t('range.1y.court'), max: trad('Max') }[p];
+
+function aideGainMarches(gain) {
+  const frais = gain.basesVentes.length > 1 ? trad('frais déduits ou non selon la vente')
+    : gain.basesVentes[0] === 'net' ? trad('frais déduits')
+    : gain.basesVentes[0] === 'brut' ? trad('avant frais')
+    : trad('frais déduits ou non, l’enregistrement ne le dit pas');
+  const lignes = gain.latent !== null, ventes = gain.realise !== null;
+  const termes = lignes && ventes
+    ? trad('La plus-value latente de tes positions détenues, leur valeur moins leur prix d’achat, plus le résultat de tes ventes enregistrées ({frais}).')
+    : lignes
+    ? trad('La plus-value latente de tes positions détenues : leur valeur moins leur prix d’achat. Aucune vente n’y entre pour l’instant.')
+    : ventes ? trad('Le résultat de tes ventes enregistrées ({frais}).')
+    : trad('La plus-value latente de tes positions détenues, plus le résultat de tes ventes enregistrées.');
+  return aide([
+    termes.replace('{frais}', frais),
+    trad('Un versement ou un retrait ne change pas ce montant.'),
+    gain.pctLatent == null ? ''
+      : trad('Le pourcentage ne porte que sur tes positions détenues : leur plus-value rapportée à leur prix d’achat. Un achat peut modifier ce pourcentage.'),
+    trad('Une vente absente du journal n’y est pas, et Longward ne suit aucun dividende. Le prix d’achat en devise d’une position détenue est converti au taux du jour : l’effet du change depuis l’achat n’y est pas. Une vente garde ses montants enregistrés.'),
+  ].filter(Boolean).join(' '));
 }
 
-const jourDitAuDessus = () => !!courbeMarchesRendue && courbeMarchesRendue.periode === '1j'
-  && courbeMarchesRendue.montant != null;
+/* LE GAIN HORS VERSEMENTS S'ECRIT PAR UNE SEULE FONCTION, pour ses deux
+   emplacements : sous le total de la carte du portefeuille, et seul quand
+   cette carte ne se rend pas. Le chiffre, son detail et ses reserves ne
+   peuvent donc pas differer d'un endroit a l'autre.
 
-/* LE BLOC DU GRAPHIQUE : le chiffre de la periode, la courbe, ses deux dates,
-   puis le choix de la periode. Tout vient de `courbeMarches()`, calculee une
-   fois par rendu.
+   LE DETAIL NOMME LA PLUS-VALUE LATENTE. C'est le chiffre que le courtier
+   affiche et que l'on cherche : avec des ventes au journal, le gain n'est plus
+   egal a elle, et deux lignes disent ce qui le compose. Sans vente, une ligne
+   dit que le gain est cette plus-value ; sans position, qu'il est le resultat
+   des ventes.
 
-   LE CHIFFRE DIT CE QUE SA PERIODE SAIT MESURER. Sur les releves, un ecart de
-   valeur, versements et retraits compris : ni pourcentage ni couleur, ce
-   n'est pas un gain. Sur les cours, l'effet des cours sur les lignes du jour,
-   a positions constantes : la c'est un gain, il prend sa couleur et son
-   pourcentage. Sous "1 j" c'est le chiffre du jour, avec sa phrase.
+   LE SEUL POURCENTAGE EST CELUI DES POSITIONS DETENUES. Il suit le gain quand
+   le gain n'est fait que d'elles, et la plus-value latente quand des ventes
+   s'y ajoutent : le gain entier n'a pas de base a laquelle se rapporter.
 
-   QUAND IL N'Y A PAS DE TRACE, LA ZONE DIT POURQUOI, a la hauteur de la courbe
-   pour que le selecteur ne saute pas sous le doigt. Le selecteur reste : c'est
-   lui qui ramene a une periode qui se trace. Une seule periode offerte n'a pas
-   besoin de selecteur. */
-function blocCourbeMarches(cm) {
-  if (cm.etat === 'vide') return '';
-  const heure = t => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-  const jour = t => fmtJourMois(isoLocal(new Date(t)));
-  const trace = cm.points.length >= 2;
-  const dernier = cm.points.length - 1;
-  cm.libelles = cm.points.map((p, i) => cm.famille !== 'cours' ? p.label
-    : cm.periode === '1j' ? heure(p.t)
-    : i === dernier ? trad('Auj.')
-    : cm.periode === '1s' ? `${jour(p.t)} ${heure(p.t)}` : jour(p.t));
-  const valeur = cm.montant == null ? ''
-    : cm.famille === 'releves' ? `<p class="ptf-pv-val">${fmtSigned(cm.montant)}</p>`
-    : `<p class="ptf-pv-val ${cls(cm.montant)}">${fmtSigned(cm.montant)}${
-        cm.pct == null ? '' : ` (${fmtSignedPct(cm.pct)})`}</p>`;
-  const pourLecteur = texte => `<span class="hors-ecran">${texte}, </span>`;
-  const portee = cm.montant == null ? ''
-    : cm.famille === 'releves'
-      ? `${pourLecteur(trad('depuis {mois}').replace('{mois}', esc(cm.depuis)))}${
-          trad('versements et retraits compris')}`
-    : cm.periode === '1j'
-      ? `${trad('sur ton portefeuille Marchés depuis la clôture d’hier')}${
-          cm.achatDuJour ? `, ${trad('ou depuis ton achat du jour')}` : ''}`
-    : `${pourLecteur(cm.periode === '1s' ? trad('sur 1 semaine') : trad('sur 1 mois'))}${
-        trad('à positions constantes')}${
-        cm.sansHistorique ? ` · ${trad('hors {n} sans historique').replace('{n}', cm.sansHistorique)}` : ''}${
-        aide(trad('Tes lignes d’aujourd’hui, rejouées aux cours passés, avec les quantités et les taux de change du jour. Un achat, une vente ou un versement fait pendant la période n’y apparaît pas, et l’effet des devises non plus.'))}`;
-  const muet = trace ? ''
-    : cm.etat === 'attente' ? trad('Chargement des cours…')
-    : cm.etat === 'indisponible' ? trad('Historique des cours indisponible')
-    : cm.etat === 'sans-reference' ? trad('Pas encore de clôture de la veille en mémoire.')
-    : trad('Choisis une période pour afficher les cours.');
-  const dates = !trace ? ''
-    : cm.famille !== 'cours' ? [esc(cm.points[0].label), trad('Aujourd’hui')]
-    : cm.periode === '1j' ? [heure(cm.debut), trad('Maintenant')]
-    : [jour(cm.debut), trad('Aujourd’hui')];
+   LES DEUX LIGNES REFONT LE CHIFFRE. Chaque montant garde son arrondi a
+   l'euro, celui de l'Apercu et du journal des ventes, tant que les deux lignes
+   arrondies font le total arrondi. Quand elles ne le font pas (-0,50 et +1,00
+   donnent +0,50, soit -1, +1 et +1), les trois montants s'ecrivent au centime :
+   forcer une ligne a combler l'ecart lui ferait dire +2 quand le journal dit
+   +1.
+
+   LES RESERVES SUIVENT LE CHIFFRE : une ligne sans prix d'achat ou une vente
+   sans resultat calculable n'y entre pas, et cela se lit a cote de lui, pas
+   seulement dans l'aide.
+
+   La garde du pourcentage s'ecrit contre l'impression : un controle cherche
+   `gain.pctLatent == null` juste avant chaque pourcentage imprime. */
+function gainMarchesEcrit(gain) {
+  const pct = gain.pctLatent == null ? '' : ` (${fmtSignedPct(gain.pctLatent)})`;
+  const deux = gain.latent !== null && gain.realise !== null;
+  const arrondi = v => (Math.sign(v) * Math.round(Math.abs(v))) || 0;
+  const concorde = !deux || arrondi(gain.latent) + arrondi(gain.realise) === arrondi(gain.montant);
+  const ecrit = v => concorde ? fmtSigned(v) : (v >= 0 ? '+' : '−') + fmtEUR(Math.abs(v), 2);
+  const detail = deux
+    ? [trad('Plus-value latente : {m}').replace('{m}', `${ecrit(gain.latent)}${pct}`),
+       trad('Résultat des ventes : {m}').replace('{m}', ecrit(gain.realise))]
+    : [gain.latent !== null ? trad('Plus-value latente de tes positions détenues')
+                            : trad('Résultat de tes ventes enregistrées')];
+  const reserves = [
+    gain.sansBase ? trad('hors {n} sans prix d’achat').replace('{n}', gain.sansBase) : '',
+    gain.ventesEcartees
+      ? trad('hors {n} vente(s) sans résultat calculable').replace('{n}', gain.ventesEcartees) : '',
+  ].filter(Boolean).join(' · ');
+  return {
+    valeur: `<p class="ptf-pv-val ${cls(gain.montant)}">${ecrit(gain.montant)}${deux ? '' : pct}</p>`,
+    lignes: [...detail, reserves].filter(Boolean), aide: aideGainMarches(gain),
+  };
+}
+
+function blocGainMarches(gain) {
+  const ecrit = gain.montant === null ? null : gainMarchesEcrit(gain);
   return `
-    <div class="hero-graphique ptf-graphique"${cm.etat === 'attente' ? ' aria-busy="true"' : ''}>
-      ${valeur ? `<div class="ptf-periode">${valeur}<p class="ptf-pv-sec">${portee}</p></div>` : ''}
-      ${trace ? `
-      <div class="hero-spark" id="ptfSpark"></div>
-      <div class="hero-dates" aria-hidden="true">
-        <span>${dates[0]}</span><span>${dates[1]}</span>
-      </div>` : `
-      <p class="ptf-courbe-muette" role="status">${muet}</p>`}
-      ${cm.offertes.length < 2 ? '' : `
-      <div class="plage ptf-periodes">
-        <div class="segmented seg-mini" role="group" aria-label="${esc(trad('Période de la courbe'))}">
-          ${cm.offertes.map(p => `<button type="button" data-action="periode-marches" data-periode="${p}"
-            class="${p === cm.periode ? 'on' : ''}" aria-pressed="${p === cm.periode ? 'true' : 'false'}"
-            >${esc(libellePeriodeMarches(p))}</button>`).join('')}
-        </div>
-      </div>`}
+    <div class="ptf-pv ptf-gain">
+      <p class="ptf-pv-lab">${trad('Gain hors versements')}${ecrit ? ecrit.aide : aideGainMarches(gain)}</p>
+      ${ecrit ? `${ecrit.valeur}${ecrit.lignes.map(l => `
+      <p class="ptf-pv-sec">${l}</p>`).join('')}` : `
+      <p class="ptf-pv-val muted">${trad('Indisponible')}</p>
+      <p class="ptf-pv-sec">${trad('Aucun gain calculable sur tes positions ou tes ventes enregistrées.')}</p>`}
     </div>`;
 }
 
-function demanderHistoriqueMarches(cm) {
-  const { periode, generation } = cm;
-  const requis = cm.requis.join(',');
-  Quotes.historique(periode, cm.requis).then(garde => {
-    const rendue = courbeMarchesRendue;
-    if (currentView() !== 'positions' || !$('#view .ptf-graphique')) return;
-    if (!rendue || rendue.etat !== 'attente' || rendue.periode !== periode) return;
-    if (rendue.requis.join(',') !== requis || garde.generation !== generation) return;
-    const actif = document.activeElement;
-    const choix = actif && actif.dataset && actif.dataset.action === 'periode-marches' ? actif.dataset.periode : null;
-    render();
-    const bouton = choix && $(`#view [data-action="periode-marches"][data-periode="${choix}"]`);
-    if (bouton) bouton.focus({ preventScroll: true });
-  }).catch(() => {});
+function carteGainSeul() {
+  const gain = gainHorsVersements();
+  return gain.montant === null ? '' : `
+  <div class="card ptf-gain-seul">${blocGainMarches(gain)}
+  </div>`;
+}
+
+function blocCourbeMarches(cm) {
+  if (cm.etat !== 'trace') return '';
+  return `
+    <div class="hero-graphique ptf-graphique">
+      <div class="hero-spark" id="ptfSpark"></div>
+      <div class="hero-dates" aria-hidden="true">
+        <span>${esc(cm.points[0].label)}</span><span>${trad('Aujourd’hui')}</span>
+      </div>
+      <p class="ptf-pv-sec ptf-legende">${trad('Valeur du portefeuille, versements compris')}<span class="hors-ecran">, ${
+        trad('depuis {mois}').replace('{mois}', esc(cm.depuis))}</span></p>
+    </div>`;
 }
 
 function sectionJour() {
   const j = dayPerformance();
-  const auDessus = jourDitAuDessus();
   const tete = `<p class="ptf-pv-lab">${trad('Aujourd\'hui')}</p>`;
   if (!j.lignes.length) {
     return `
@@ -481,10 +485,9 @@ function sectionJour() {
   return `
     <div class="ptf-pv ptf-jour" data-anchor="jour">
       ${tete}
-      ${auDessus ? '' : `
       <p class="ptf-pv-val ${cls(j.eur)}">${fmtSigned(j.eur)}${j.pct == null ? '' : ` (${fmtSignedPct(j.pct)})`}</p>
       <p class="ptf-pv-sec">${trad('sur ton portefeuille Marchés depuis la clôture d’hier')}${
-        j.lignes.some(l => l.depuisAchat) ? `, ${trad('ou depuis ton achat du jour')}` : ''}</p>`}
+        j.lignes.some(l => l.depuisAchat) ? `, ${trad('ou depuis ton achat du jour')}` : ''}</p>
       <p class="ptf-pv-sec">${reserves}</p>
       <button type="button" class="jour-plus" data-action="jour-detail"
               aria-expanded="${jourDeplie ? 'true' : 'false'}">${jourDeplie
@@ -950,7 +953,6 @@ function deplacerSurMarches(id, sens) {
 
 function viewPositions() {
   if (enEditionMarches()) return editeurMarches();
-  const pnl = portfolioPnl();
   const stockBase = stockTotals().balance;
   const brokerAccounts = ACCOUNTS.filter(a => a.holdings);
 
@@ -967,7 +969,8 @@ function viewPositions() {
      le pied du tableau lisent les lignes que les filtres retiennent, par le
      calcul de la plus-value du portefeuille : filtrer sur un compte donne la
      somme de ce compte-la, pas celle de tout le portefeuille sous ses lignes.
-     `pnl`, lui, reste celui de tout le portefeuille, pour la carte du haut.
+     La carte du haut, elle, lit tout le portefeuille : `gainHorsVersements()`
+     ne recoit aucun filtre.
 
      "Positions" et non "compte" : le cash d'un compte n'est pas une ligne,
      et ce total ne se compare pas a la valeur du compte, qui l'inclut. */
@@ -1116,6 +1119,7 @@ function viewPositions() {
     return comptesOuverts().some(c => porteurs.some(t => t.id === c.type))
       ? symbolSearchCard() : '';
   })()}
+  ${carteGainSeul()}
   ${composerMarches(blocsMarches, { seulement: ['ventes', 'achats'] })}
   ${piedMarches()}`;
   }
@@ -1145,38 +1149,34 @@ function viewPositions() {
        marche. Deux pourcentages qui se touchent sans se comparer valent moins
        que pas de pourcentage du tout. La lecture vit sur Allocation, ou elle
        nomme sa base. */
-    /* LA PLUS-VALUE NE COUVRE QUE LES LIGNES QUI ONT UN PRIX D'ACHAT, et le
-       modele le dit lui-meme : `latentPnl()` rend `sansBase` et son pourcentage
-       vaut null quand aucune base n'existe. Une base absente ne se remplace
-       jamais par zero -- elle rendrait une plus-value egale a la valeur entiere,
-       et le chiffre le plus faux de l'application serait aussi le plus gros.
-       La garde s'ecrit contre l'impression, et non plus haut : un controle
-       cherche `pnl.pct == null` dans les deux cents caracteres qui precedent
-       chaque pourcentage imprime, parce qu'une garde posee loin finit par etre
-       contournee par le gabarit qu'on ecrit six mois plus tard. */
-    const pvVal = pnl.pct == null ? null
-      : `${fmtSigned(pnl.pnl)} (${fmtSignedPct(pnl.pct)})`;
-    if (!parts.length) return '';
-    const cm = courbeMarches(periodeMarches, Date.now(), Quotes.historiqueGarde);
+    if (!parts.length) return carteGainSeul();
+    const cm = courbeMarches();
     courbeMarchesRendue = cm;
+    /* L'ORDRE DE LA CARTE : ce que vaut le portefeuille, ce que les placements
+       ont rapporte hors versements, le chemin de la valeur, puis de quoi le
+       total est fait.
+
+       UN SEUL CHIFFRE DE PERFORMANCE, ET PAS DE PERIODE. Le gain hors
+       versements est la seule mesure que l'application tienne sans connaitre
+       les versements, et elle n'existe que depuis l'origine. Un chiffre par
+       periode melangerait l'argent verse et ce qu'il a rapporte : la carte
+       n'en ecrit aucun, et la courbe dit seulement ce qu'elle trace.
+
+       LE GAIN NE COUVRE QUE CE QUI A UN PRIX D'ACHAT, et le modele le dit
+       lui-meme : `gainHorsVersements()` rend ses reserves, et un montant null
+       quand rien ne se calcule. Une base absente ne se remplace jamais par
+       zero -- elle rendrait un gain egal a la valeur entiere, et le chiffre le
+       plus faux de l'application serait aussi le plus gros.
+
+       Sur grand ecran la grille range ces blocs en deux colonnes sans suivre
+       cet ordre. */
     return `
   <div class="card repart ptf">
     <div class="card-head"><h2>${trad('Portefeuille')}</h2></div>
     <p class="ptf-lab">${trad('Valeur du portefeuille')}</p>
     <p class="ptf-total">${fmtEUR(st.balance)}</p>
+    ${blocGainMarches(gainHorsVersements())}
     ${blocCourbeMarches(cm)}
-    <div class="ptf-pv ptf-gain">
-      <p class="ptf-pv-lab">${trad('Plus-value latente')}${aide(trad(
-        'Écart entre la valeur actuelle et le coût d’achat des positions que tu détiens encore. Les plus-values déjà réalisées lors de ventes n’y sont pas, et Longward ne suit aucun dividende.'))}</p>
-      ${pvVal == null ? `
-      <p class="ptf-pv-val muted">${trad('Indisponible')}</p>
-      <p class="ptf-pv-sec">${trad('Aucun prix d’achat renseigné sur tes placements')}</p>`
-      : `
-      <p class="ptf-pv-val ${cls(pnl.pnl)}">${pvVal}</p>
-      <p class="ptf-pv-sec">${!pnl.sansBase ? trad('sur les positions détenues')
-        : trad('sur les positions détenues, hors {n} sans prix d’achat')
-            .replace('{n}', pnl.sansBase)}</p>`}
-    </div>
     <dl class="ptf-compo">${parts.map(x => `
       <dt><button type="button" class="ptf-compo-lien" data-action="apercu"
                   data-apercu="${esc(x.apercu)}"
@@ -1567,15 +1567,13 @@ function mountPositions() {
   /* La courbe du portefeuille, sur les points que la carte a rendus : rien ne
      se recalcule ici. `mount()` sort en silence quand le conteneur n'est pas
      la. `format` : le total de cette carte porte ses centimes, la bulle du
-     jour aussi. Une courbe qui attend son historique le demande ici, apres le
-     rendu, et jamais pour la periode par defaut. */
+     jour aussi. */
   const cm = courbeMarchesRendue;
-  if (cm && cm.points.length >= 2 && $('#ptfSpark')) {
+  if (cm && cm.etat === 'trace' && $('#ptfSpark')) {
     Charts.sparkline($('#ptfSpark'), cm.points.map(p => p.valeur),
-      { labels: cm.libelles, height: 96, relief: true, sousDepart: true, format: fmtEUR,
+      { labels: cm.points.map(p => p.label), height: 96, relief: true, sousDepart: true, format: fmtEUR,
         positions: cm.points.map(p => p.t) });
   }
-  if (cm && cm.etat === 'attente' && $('#view .ptf-graphique')) demanderHistoriqueMarches(cm);
 }
 
 partieChargee('assets/app-03-positions.js');

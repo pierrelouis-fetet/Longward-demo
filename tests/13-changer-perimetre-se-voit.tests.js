@@ -1252,9 +1252,9 @@ suite('La plus-value ne dit que ce qu’elle peut prouver', () => {
     /* La garde peut tenir sur la meme ligne ou deux lignes plus haut, dans un
        ternaire etale : on la cherche dans ce qui precede immediatement, et sur
        la meme variable -- une garde sur `lat` ne protege pas `tout`. */
-    const restants = [...src.matchAll(/fmtSignedPct\((lat|tout|pnl|st|vus)\.pct/g)]
+    const restants = [...src.matchAll(/fmtSignedPct\((lat|tout|pnl|st|vus|gain)\.(pct\w*)/g)]
       .filter(m => !src.slice(Math.max(0, m.index - 220), m.index)
-        .includes(`${m[1]}.pct == null`));
+        .includes(`${m[1]}.${m[2]} == null`));
     eq(restants.length, 0,
       `un pourcentage imprimé sans garde : ${restants.map(m => m[0]).join(', ')}`);
     vrai(/st\.pct == null \? null : round2\(st\.pct\)/.test(src),

@@ -294,22 +294,34 @@ Object.assign(I18N.en, {
     "lignes détenues": "holdings",
     "sur ton portefeuille Marchés depuis la clôture d’hier": "on your Markets portfolio since yesterday’s close",
     "ou depuis ton achat du jour": "or since today’s purchase",
-    "1 j": "1D",
-    "1 sem": "1W",
-    "1 mois": "1M",
-    "Maintenant": "Now",
-    "Période de la courbe": "Chart period",
     "depuis {mois}": "since {mois}",
-    "versements et retraits compris": "deposits and withdrawals included",
-    "sur 1 semaine": "over 1 week",
-    "sur 1 mois": "over 1 month",
-    "à positions constantes": "at constant holdings",
-    "hors {n} sans historique": "excluding {n} without history",
-    "Tes lignes d’aujourd’hui, rejouées aux cours passés, avec les quantités et les taux de change du jour. Un achat, une vente ou un versement fait pendant la période n’y apparaît pas, et l’effet des devises non plus.":
-      "Today’s holdings, replayed at past prices with today’s quantities and exchange rates. A purchase, a sale or a deposit made during the period does not show, and neither does the currency effect.",
-    "Chargement des cours…": "Loading prices…",
-    "Historique des cours indisponible": "Price history unavailable",
-    "Choisis une période pour afficher les cours.": "Pick a period to show prices.",
+    "Gain hors versements": "Gain excluding deposits",
+    "Plus-value latente : {m}": "Unrealised gain: {m}",
+    "Résultat des ventes : {m}": "Result of sales: {m}",
+    "Plus-value latente de tes positions détenues": "Unrealised gain on the positions you hold",
+    "Résultat de tes ventes enregistrées": "Result of your recorded sales",
+    "La plus-value latente de tes positions détenues, leur valeur moins leur prix d’achat, plus le résultat de tes ventes enregistrées ({frais}).":
+      "The unrealised gain on the positions you hold, their value minus their purchase price, plus the result of your recorded sales ({frais}).",
+    "La plus-value latente de tes positions détenues : leur valeur moins leur prix d’achat. Aucune vente n’y entre pour l’instant.":
+      "The unrealised gain on the positions you hold: their value minus their purchase price. No sale counts in it for now.",
+    "Le résultat de tes ventes enregistrées ({frais}).": "The result of your recorded sales ({frais}).",
+    "La plus-value latente de tes positions détenues, plus le résultat de tes ventes enregistrées.":
+      "The unrealised gain on the positions you hold, plus the result of your recorded sales.",
+    "Le pourcentage ne porte que sur tes positions détenues : leur plus-value rapportée à leur prix d’achat. Un achat peut modifier ce pourcentage.":
+      "The percentage covers only the positions you hold: their unrealised gain set against their purchase price. A purchase can change this percentage.",
+    "Aucun gain calculable sur tes positions ou tes ventes enregistrées.":
+      "No gain can be calculated on your positions or your recorded sales.",
+    "Valeur du portefeuille, versements compris": "Portfolio value, deposits included",
+    "hors {n} sans prix d’achat": "excluding {n} with no purchase price",
+    "hors {n} vente(s) sans résultat calculable": "excluding {n} sale(s) with no calculable result",
+    "frais déduits ou non selon la vente": "fees deducted or not, depending on the sale",
+    "frais déduits": "fees deducted",
+    "avant frais": "before fees",
+    "frais déduits ou non, l’enregistrement ne le dit pas": "fees deducted or not, the record does not say",
+    "Un versement ou un retrait ne change pas ce montant.":
+      "A deposit or a withdrawal does not change this amount.",
+    "Une vente absente du journal n’y est pas, et Longward ne suit aucun dividende. Le prix d’achat en devise d’une position détenue est converti au taux du jour : l’effet du change depuis l’achat n’y est pas. Une vente garde ses montants enregistrés.":
+      "A sale missing from the journal is not in it, and Longward tracks no dividends. The foreign-currency purchase price of a position you hold is converted at today’s rate: the currency effect since the purchase is not in it. A sale keeps its recorded amounts.",
 
     "Entrées": "Inflows",
     "Sorties": "Outflows",
@@ -1326,7 +1338,6 @@ Object.assign(I18N.en, {
 
     'range.ytd': 'YTD',
     'range.1y': '1 year',
-    'range.1y.court': '1Y',
     'range.all': 'Max',
     'range.other': 'Other range',
     'range.years': '{n} years',
@@ -2002,7 +2013,6 @@ const FR = {
 
   'range.ytd': 'YTD',
   'range.1y': '1 an',
-  'range.1y.court': '1 an',
   'range.all': 'Max',
   'range.other': 'Autre durée',
   'range.years': '{n} ans',

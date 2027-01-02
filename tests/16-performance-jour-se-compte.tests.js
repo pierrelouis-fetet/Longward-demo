@@ -89,6 +89,16 @@ suite('La performance du jour se compte sur le portefeuille entier', () => {
     pres(j.eur, 0, 'le montant, lui, reste un nombre');
   });
 
+  test('une base sous zéro : le montant reste, le pourcentage se tait', () => {
+    /* Un cash a investir tres negatif fait passer la base sous zero : aucun
+       niveau d'ouverture auquel rapporter l'ecart. */
+    Fixture.poser(portefeuille(16000, -20000, -100));
+    const j = dayPerformance();
+    vrai(j.base < 0, 'une base sous zéro');
+    eq(j.pct, null, 'aucun pourcentage');
+    pres(j.eur, -100, 'le montant reste juste');
+  });
+
   test('une ligne sans cours de veille n’entre dans aucun des deux termes', () => {
     /* Rien n'est invente : sans cloture de reference, la ligne se compte a part
        et n'apparait ni au numerateur ni dans la liste. Elle reste dans la base,

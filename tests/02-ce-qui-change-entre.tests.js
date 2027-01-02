@@ -489,8 +489,8 @@ suite('Le total des lignes de titres suit leurs filtres', () => {
     vrai(/const passeFiltresLignes = p => passeFiltresTitres\(p, posRole, posCompte\);/.test(src),
       'la vue filtre par la règle du modèle, celle que ces tests font tourner');
     const vue = src.slice(src.indexOf('function viewPositions('), src.indexOf('function mountPositions('));
-    vrai(/const pnl = portfolioPnl\(\);/.test(vue) && /<p class="ptf-total">\$\{fmtEUR\(st\.balance\)\}<\/p>/.test(vue),
-      'la carte Portefeuille garde sa valeur, cash compris');
+    vrai(/blocGainMarches\(gainHorsVersements\(\)\)/.test(vue) && /<p class="ptf-total">\$\{fmtEUR\(st\.balance\)\}<\/p>/.test(vue),
+      'la carte Portefeuille garde sa valeur, cash compris, et son gain celui de tout le portefeuille');
     vrai(/const vus = latentPnl\(ps\);/.test(vue), 'le total des lignes part de la liste filtrée');
     const carte = vue.slice(vue.indexOf('<div class="card" data-anchor="titres">'), vue.indexOf('id="reperesFamilles"'));
     vrai(carte.length > 1000, 'la carte des lignes de titres est trouvable');

@@ -231,103 +231,6 @@ def quote(symbol: str) -> dict:
     return {"symbol": symbol, "error": " · ".join(errors)}
 
 
-# --------------------------------------------------------------------------- #
-# Historique des cours
-# --------------------------------------------------------------------------- #
-
-# Le miroir de `HISTORIQUE` dans _worker.js : trois fenetres, une table fermee.
-# Ni l'intervalle ni la plage ne se lisent dans l'adresse. Chaque plage deborde
-# de la fenetre affichee, pour que la valeur au debut de la fenetre se lise sur
-# une barre anterieure.
-#
-# Une barre ne compte que close. Un point rendu est [instant, cloture], et
-# l'instant est, en SECONDES, celui ou la cloture est connue : le debut de la
-# barre plus son pas. La barre en cours n'est pas rendue. Pour une barre
-# journaliere, le pas est la duree de la seance reguliere que la place declare
-# aujourd'hui, appliquee aux seances passees : une seance ecourtee est datee a
-# quelques heures pres.
-#
-# La reponse porte sa propre heure, celle du dernier echange qu'elle declare :
-# une barre n'est close que si elle finit a cette heure ou avant. Le Worker en
-# a besoin, sa reponse peut sortir d'un cache ; ici la serie se garde deja
-# filtree, et la regle reste la meme pour que les deux passerelles rendent les
-# memes barres.
-HISTORIQUE = {
-    "1j": {"intervalle": "5m", "plage": "5d", "pas": 300, "cache": 60},
-    "1s": {"intervalle": "1h", "plage": "1mo", "pas": 3600, "cache": 900},
-    "1m": {"intervalle": "1d", "plage": "3mo", "pas": None, "cache": 3600},
-}
-HISTORIQUE_POINTS_MAX = 2000
-_historique_cache: dict = {}
-
-
-def _est_nombre(v) -> bool:
-    return (isinstance(v, (int, float)) and not isinstance(v, bool)
-            and v == v and v not in (float("inf"), float("-inf")))
-
-
-def serie_historique(symbol: str, data: dict, reglage: dict, maintenant: float) -> dict:
-    """La serie d'une reponse. La cloture reste appariee a son horodatage tant
-    que les trous ne sont pas ecartes."""
-    chart = (data or {}).get("chart") or {}
-    if chart.get("error"):
-        raise ValueError(chart["error"].get("description") or "symbole inconnu")
-    results = chart.get("result") or []
-    if not results:
-        raise ValueError("symbole inconnu")
-    meta = results[0].get("meta") or {}
-    debuts = results[0].get("timestamp") or []
-    clotures = (((results[0].get("indicators") or {}).get("quote") or [{}])[0]
-                .get("close") or [])
-    seance = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
-    pas = reglage["pas"]
-    if pas is None:
-        debut_seance, fin_seance = seance.get("start"), seance.get("end")
-        duree = (fin_seance - debut_seance
-                 if _est_nombre(debut_seance) and _est_nombre(fin_seance) else 0)
-        pas = duree if 0 < duree <= 86400 else 86400
-    pence = meta.get("currency") == "GBp"          # Londres cote en pence
-    marche = meta.get("regularMarketTime")
-    if not _est_nombre(marche):
-        raise ValueError("heure de cotation absente")
-    limite = min(maintenant, marche)
-    points = []
-    for debut, cloture in zip(debuts, clotures):
-        if not _est_nombre(debut) or not _est_nombre(cloture) or not cloture > 0:
-            continue
-        if debut + pas > limite:
-            continue
-        points.append([debut + pas, cloture / 100 if pence else cloture])
-    if not points:
-        raise ValueError("aucune barre close")
-    points.sort(key=lambda p: p[0])
-    return {"symbol": symbol, "currency": "GBP" if pence else (meta.get("currency") or ""),
-            "points": points[-HISTORIQUE_POINTS_MAX:]}
-
-
-def historique(symbol: str, periode: str) -> dict:
-    symbol = symbol.strip()
-    if not symbol:
-        return {"symbol": symbol, "error": "symbole vide"}
-    reglage = HISTORIQUE[periode]
-    cle = (periode, symbol)
-    with _cache_lock:
-        hit = _historique_cache.get(cle)
-        if hit and time.time() - hit[0] < reglage["cache"]:
-            return hit[1]
-    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{urllib.parse.quote(symbol)}?interval={reglage['intervalle']}&range={reglage['plage']}")
-    try:
-        data = serie_historique(symbol, json.loads(_get(url).decode("utf-8")), reglage, time.time())
-    except (urllib.error.URLError, urllib.error.HTTPError) as e:
-        return {"symbol": symbol, "error": f"réseau ({e})"}
-    except Exception as e:                              # noqa: BLE001
-        return {"symbol": symbol, "error": str(e)}
-    with _cache_lock:
-        _historique_cache[cle] = (time.time(), data)
-    return data
-
-
 ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 
 # Places privilégiées quand un ISIN est coté à plusieurs endroits.
@@ -627,18 +530,6 @@ class Handler(SimpleHTTPRequestHandler):
             with ThreadPoolExecutor(max_workers=min(8, len(symbols))) as pool:
                 results = list(pool.map(quote, symbols))
             return self._send_json({"quotes": results, "at": time.time()})
-
-        if parsed.path == "/api/history":
-            periode = (params.get("periode") or [""])[0]
-            if periode not in HISTORIQUE:
-                return self._send_json({"error": "période inconnue"}, 400)
-            raw = (params.get("symbols") or [""])[0]
-            symbols = [s for s in (x.strip() for x in raw.split(",")) if s][:40]
-            if not symbols:
-                return self._send_json({"error": "aucun symbole"}, 400)
-            with ThreadPoolExecutor(max_workers=min(8, len(symbols))) as pool:
-                series = list(pool.map(lambda s: historique(s, periode), symbols))
-            return self._send_json({"periode": periode, "series": series, "at": time.time()})
 
         if parsed.path == "/api/isin":
             code = (params.get("code") or [""])[0].strip()

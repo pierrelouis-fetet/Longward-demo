@@ -238,15 +238,6 @@ Object.assign(ACTIONS, {
     if (v == null || v === posCompte) return;
     posCompte = v; render();
   },
-  'periode-marches'(btn) {
-    const periode = btn.dataset.periode;
-    if (courbeMarchesRendue && courbeMarchesRendue.periode === periode) return;
-    periodeMarches = periode;
-    retourHaptique();
-    render();
-    const bouton = $(`#view [data-action="periode-marches"][data-periode="${periode}"]`);
-    if (bouton) bouton.focus({ preventScroll: true });
-  },
   'jour-detail'() {
     const avant = hauteurJourLignes();
     jourDeplie = !jourDeplie;

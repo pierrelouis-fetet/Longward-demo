@@ -209,27 +209,42 @@ Les règles de mise en page et de composant, apprises écran par écran.
   titres suivent aussitôt. Elle remplace la précédente, qui faisait ouvrir la
   page par une carte du jour à part. Une règle générale ne défait pas une
   décision prise ; on la lit avant de proposer.
-  Dans cette carte, l'ordre est le total, le bloc du graphique (le chiffre de
-  la période, la courbe, ses deux dates, le choix de la période), la plus-value
-  latente, puis la composition. La courbe est le composant de l'Aperçu et elle
-  finit toujours sur le total écrit au-dessus d'elle. Le sous-total des lignes
+  Dans cette carte, l'ordre est le total, le gain hors versements et son
+  détail, la courbe avec ses deux dates et sa légende, puis la composition. La
+  courbe est le composant de l'Aperçu et elle finit toujours sur le total
+  écrit au-dessus d'elle. Le sous-total des lignes
   ne se dit que sous un filtre qui en retire : sans filtre, il redirait
   « Placements ».
-- **La courbe de Marchés a six périodes, et chacune ne trace que ce qu'elle
-  sait.** `courbeMarches()` rend tout ce que la carte affiche, une fois par
-  rendu. YTD, 1 an et Max suivent les relevés : la valeur des comptes de
-  marché, versements et retraits compris, donc un montant sans pourcentage ni
-  couleur de gain, et seulement si les relevés suivent le périmètre du total du
-  jour. 1 j, 1 sem et 1 mois rejouent les lignes d'aujourd'hui aux cours
-  passés, quantités et change du jour figés : le libellé dit « à positions
-  constantes », et une ligne sans historique reste à plat et se compte à côté
-  du chiffre. Sous « 1 j », le chiffre est celui du jour et la section du jour
-  ne le redit pas. Une période qui ne se trace pas n'est pas offerte ; une
-  période de cours sans historique dit « indisponible » et garde le sélecteur.
-  Aucun appel réseau ne part tant que personne n'a choisi une période de cours.
+- **Marchés n'a pas de période : un chiffre, une courbe.** Le chiffre est le
+  gain hors versements (`gainHorsVersements()`), écrit sous le total. La courbe
+  (`courbeMarches()`) est la valeur des comptes de marché depuis le premier
+  relevé, versements et retraits compris, et seulement si les relevés suivent
+  le périmètre du total du jour ; sa légende le dit, « Valeur du portefeuille,
+  versements compris ». Elle ne porte aucun chiffre et aucun choix : un écart
+  de valeur entre deux dates mélange les versements au gain, et un rejeu des
+  lignes du jour aux cours passés ne dit pas ce que le portefeuille a fait.
+  Aucun historique de cours n'est demandé. Le chiffre du jour reste dans sa
+  section.
+- **Le gain hors versements est le seul chiffre de performance de Marchés sur
+  la durée.** Il vaut la plus-value latente des positions détenues plus le
+  résultat des ventes du journal : ni un versement, ni un retrait, ni un achat
+  au cours du jour ne le font bouger, et il ne demande aucune saisie de plus.
+  Avec des ventes, deux lignes le composent sous lui, « Plus-value latente »
+  et « Résultat des ventes », et elles refont le chiffre à l'euro ; avec un
+  seul terme, une ligne dit lequel. **Le seul pourcentage est celui des
+  positions détenues** (`pctLatent`, celui de la plus-value latente de
+  l'Aperçu) : sur le chiffre quand il n'y a pas de vente, sur la ligne de la
+  plus-value latente quand il y en a, nulle part quand il ne reste que des
+  ventes. Rapporter le gain entier aux achats cumulés compterait plusieurs fois
+  un capital revendu puis réinvesti. Un terme absent reste absent, et les
+  lignes sans prix d'achat et les ventes sans résultat calculable se comptent
+  sous le détail. L'aide ne redit aucun montant ; elle dit ce que le chiffre
+  ne voit pas : une vente absente du journal, les dividendes, le change depuis
+  l'achat. Il s'écrit une fois par écran : dans la carte du portefeuille, ou
+  dans une carte à lui quand plus aucune position n'est détenue.
 - **Sous son niveau de départ, une petite courbe remplit le creux.** Le trait
   garde son encre d'un bout à l'autre. L'aplat s'ancre au niveau du premier
-  point de la période : au-dessus dans l'encre de la courbe, dessous dans la
+  point de la courbe : au-dessus dans l'encre de la courbe, dessous dans la
   couleur des baisses (`sousDepart`, dans `Charts.sparkline`). Ce niveau porte
   un repère, et un seul : des points très espacés dans l'encre du texte, à
   peine visibles, posés sous le trait. Il vaut pour la courbe de l'Aperçu comme

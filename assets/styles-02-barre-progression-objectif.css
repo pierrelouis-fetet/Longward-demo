@@ -1168,17 +1168,9 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .ptf-pv-val.down { color: var(--critical); }
 .ptf-pv-val.flat, .ptf-pv-val.muted { color: var(--text-secondary); }
 .ptf-pv-sec { margin: 1px 0 0; font-size: var(--font-sm); color: var(--text-secondary); }
+.ptf-gain-seul > .ptf-gain { margin: 0; padding-top: 0; border-top: none; }
 .ptf-jour .jour-plus { margin-top: 10px; }
-.ptf-periode .ptf-pv-val { margin: 0; font-size: var(--font-md); font-weight: 650; }
-.ptf-periode .ptf-pv-sec { margin: 0 0 10px; }
-.ptf-courbe-muette {
-  display: flex; align-items: center; min-height: 96px; margin: 0;
-  font-size: var(--font-sm); color: var(--text-secondary);
-}
-.ptf-periodes { margin-top: 10px; }
-.ptf-periodes > .segmented { display: flex; flex: 1 1 auto; min-width: 0; }
-.ptf-periodes > .segmented button { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap; }
-:where(#view) .ptf-periodes > .seg-mini.segmented { margin-inline: 0; }
+.ptf-legende { margin: 6px 0 0; }
 .cpt-entete .maj-solde { margin-top: 10px; }
 .cpt-entete .maj-valeur { position: relative; margin-top: 6px; }
 .cpt-entete .maj-valeur::after {

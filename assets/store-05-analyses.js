@@ -1767,6 +1767,58 @@ function latentPnl(ps = Store.state.positions) {
            valeurSansBase: value - valeurAvecBase };
 }
 
+/* --- le gain hors versements ---------------------------------------------
+   CE QUE LES PLACEMENTS DE MARCHES ONT RAPPORTE, sans qu'un versement, un
+   retrait ou un achat le fasse bouger : la plus-value latente des lignes
+   detenues, plus le resultat des ventes du journal. Les deux termes sont des
+   ecarts a un prix d'achat ; poser des especes sur un compte ou acheter au
+   cours du jour n'en change aucun.
+
+   UN TERME ABSENT RESTE ABSENT. Sans ligne portant un prix d'achat, pas de
+   latent ; sans vente au resultat calculable, pas de realise ; sans l'un ni
+   l'autre, `montant` vaut null et jamais zero.
+
+   LE REALISE EST CELUI DU JOURNAL : `resultatJournalVente()`, qui passe au net
+   quand les frais sont connus, additionne en centimes comme
+   `bilanJournalVentes()`. Les deux ecrans rendent ainsi la meme somme, et
+   `basesVentes` dit quelles bases de frais y entrent.
+
+   LE SEUL POURCENTAGE EST CELUI DES POSITIONS DETENUES : leur plus-value
+   rapportee a leur prix d'achat, `latentPnl().pct`, le chiffre qu'affiche un
+   courtier. Le gain entier n'a pas de pourcentage : aucune base ne lui
+   convient. Le prix d'achat cumule compte a chaque achat un capital revendu
+   puis reinvesti, et la valeur du jour ne dit rien de ce qui a ete engage.
+   `pctLatent` se tait quand la base n'est pas positive, et des qu'une
+   position courte est detenue : son cout est signe, et mele a celui des
+   longues il amincit la base jusqu'a rendre un ratio sans rapport avec le
+   prix d'achat annonce. Une vente au cout inconnu n'y touche pas, elle
+   n'entre pas dans cette base.
+
+   CE QUE LE CHIFFRE NE VOIT PAS : une vente absente du journal, les dividendes,
+   et l'effet du change depuis l'achat, puisque `tauxAchat()` convertit le prix
+   de revient au taux du jour. */
+function gainHorsVersements() {
+  const lat = latentPnl();
+  const ventes = ventesDuJournalMarches();
+  const bases = new Set();
+  let centimes = 0, comptees = 0;
+  for (const v of ventes) {
+    const r = resultatJournalVente(v);
+    if (!r.fiable) continue;
+    comptees++;
+    centimes += Math.round(r.montant * 100);
+    bases.add(r.base);
+  }
+  const latent = lat.avecBase ? lat.pnl : null;
+  const realise = comptees ? centimes / 100 : null;
+  const montant = latent === null && realise === null ? null : (latent || 0) + (realise || 0);
+  const courte = Store.state.positions.some(p => posInvested(p) < 0);
+  return { montant, latent, realise,
+           pctLatent: latent === null || courte ? null : lat.pct,
+           sansBase: lat.sansBase, ventes: comptees, ventesEcartees: ventes.length - comptees,
+           basesVentes: BASES_RESULTAT_VENTE.filter(b => bases.has(b)) };
+}
+
 /* --- l'ecart du non cote, tenu a part -----------------------------------
    `latentPnl()` ne lit que `positions` : sans cette carte, le non cote,
    l'immobilier et les biens n'apparaitraient nulle part dans la page
