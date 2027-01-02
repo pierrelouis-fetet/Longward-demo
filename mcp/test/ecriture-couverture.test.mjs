@@ -158,7 +158,8 @@ const CAS = [
   ['set_preferences', { jour_rappel: 5, familles_alertes: { cours: false }, place_cotation: '.AS' }, 'ok', e => assert.deepEqual([e.meta.jourRappel, e.meta.preferredExchange, e.meta.notifsReglages.cours], [5, '.AS', false])],
   ['set_preferences', { devise: 'USD' }, 'ok', e => assert.equal(e.meta.devise, 'USD')],
   ['set_preferences', { masquer_a_retenir: true, replier_a_retenir: true }, 'ok', e => assert.deepEqual([e.meta.retenirMasquee, e.meta.retenirReplie], [true, true])],
-  ['set_page_layout', { page: 'apercu', action: 'descendre', carte: 'retenir' }, 'ok', e => assert.deepEqual(e.meta.apercu.ordre.slice(0, 2), ['repartition', 'retenir'])],
+  /* Les points a retenir ferment la page par defaut : la carte qui les precede descend d'un cran et passe apres eux. */
+  ['set_page_layout', { page: 'apercu', action: 'descendre', carte: 'objectif' }, 'ok', e => assert.deepEqual(e.meta.apercu.ordre.slice(-2), ['retenir', 'objectif'])],
   ['set_page_layout', { page: 'marches', action: 'masquer', carte: 'achats' }, 'ok', e => assert.deepEqual(e.meta.marches.masquees, ['achats'])],
   ['set_page_layout', { page: 'apercu', action: 'retablir' }, 'sans_effet'],
   ['set_page_layout', { page: 'apercu', action: 'monter', carte: 'inconnue' }, 'reference'],
