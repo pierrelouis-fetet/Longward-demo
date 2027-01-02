@@ -424,7 +424,7 @@ export const OPERATIONS_BUDGET = [
     nom: 'set_monthly_statement',
     titre: 'Saisir un relevé mensuel',
     ecran: 'Historique › relevé du mois (photo du patrimoine)',
-    source: 'app-10-formulaire-generique.js:480 (appliquerReleve), :869 (enregistrer), :466 (indexReleve)',
+    source: 'app-10-formulaire-generique.js:480 (appliquerReleve), :879 (enregistrer), :466 (indexReleve)',
     description: 'Enregistre le relevé d’un mois : la valeur de chaque compte à cette date (null retire un compte du relevé), les dettes, le commentaire. Le relevé du mois est créé s’il n’existe pas ; la ventilation par poche est recalculée et la date de photo posée, comme dans l’app.',
     entree: z.object({
       releve: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/, 'AAAA-MM ou AAAA-MM-JJ').describe('AAAA-MM pour le relevé de ce mois, ou la date exacte d’un relevé existant'),
@@ -455,6 +455,9 @@ export const OPERATIONS_BUDGET = [
       r.parts = N.partsDuReleve(v);
       r.clotureLe = N.todayISO();
       delete r.poches;
+      /* Le connecteur ne prend pas de photo du gain : celle qu'un releve pris
+         dans l'app a gardee reste, sauf si cette correction vide le releve. */
+      N.noterGainDuReleve(r);
       return { resume: `Relevé du ${r.date} enregistré` };
     },
   }),
@@ -463,7 +466,7 @@ export const OPERATIONS_BUDGET = [
     nom: 'clear_monthly_statement',
     titre: 'Effacer un relevé',
     ecran: 'Historique › relevé › « Effacer » / « Supprimer la ligne »',
-    source: 'app-10-formulaire-generique.js:515 (viderOuSupprimerMois)',
+    source: 'app-10-formulaire-generique.js:520 (viderOuSupprimerMois)',
     description: 'Vide les montants d’un relevé du calendrier (il quitte le journal) ou supprime une ligne hors calendrier.',
     niveau: 'renforce',
     entree: z.object({ date: DateJ }).strict(),

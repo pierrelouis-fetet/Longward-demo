@@ -98,6 +98,7 @@ const GESTES = {
   'liq-plier-tout': ['interface', 'mémorise les blocs repliés'],
   'sort-positions': ['interface', 'mémorise le tri du tableau des positions'],
   'trier-positions': ['interface', 'mémorise le tri du tableau des positions'],
+  'courbe-marches': ['interface', 'mémorise ce que trace la courbe du portefeuille, la valeur ou le gain'],
   'recharger-demo': ['exclu', 'données de démonstration'],
   'wipe': ['exclu', 'remet tout l’état à zéro : aucun remplacement brut par le connecteur'],
   'refresh-quotes': ['exclu', 'les cours viennent du service de cotation de l’app ; le cours d’une ligne sans cotation se saisit avec update_position'],

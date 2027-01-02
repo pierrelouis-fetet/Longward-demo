@@ -55,8 +55,8 @@ L'IA applique elle-même ce que l'utilisateur lui demande, sans page de validati
 | Budget › Revenus › ligne | Modifier un revenu | `prepare_update_income` | simple | couverture ×1 (1 réussi), scénario |
 | Budget › saisie › « Une seule case » / « Remettre le détail » | Une seule case, ou le détail par catégorie | `prepare_set_expense_detail` | renforcé | couverture ×1 (1 réussi) |
 | Données › comptes clos › « Retirer » | Retirer des comptes clos | `prepare_delete_closed_accounts` | renforcé | couverture ×2 (1 réussi) |
-| Historique › relevé › « Effacer » / « Supprimer la ligne » | Effacer un relevé | `prepare_clear_monthly_statement` | renforcé | couverture ×1 (1 réussi) |
-| Historique › relevé du mois (photo du patrimoine) | Saisir un relevé mensuel | `prepare_set_monthly_statement` | simple | couverture ×2 (2 réussis), scénario |
+| Historique › relevé › « Effacer » / « Supprimer la ligne » | Effacer un relevé | `prepare_clear_monthly_statement` | renforcé | couverture ×2 (2 réussis) |
+| Historique › relevé du mois (photo du patrimoine) | Saisir un relevé mensuel | `prepare_set_monthly_statement` | simple | couverture ×4 (4 réussis), scénario |
 | Marchés › « − Vendre » | Enregistrer une vente de titres | `prepare_sell_position` | simple | couverture ×2 (1 réussi), scénario |
 | Marchés › « Saisir la ligne à la main » | Ajouter une ligne de titres | `prepare_add_position` | simple | couverture ×2 (1 réussi), scénario |
 | Marchés › ajout d’une ligne › « compte par défaut » | Compte par défaut | `prepare_set_default_account` | simple | couverture ×1 (1 réussi) |
@@ -78,11 +78,11 @@ L'IA applique elle-même ce que l'utilisateur lui demande, sans page de validati
 
 Outils transverses : `prepare_batch`, `prepare_undo_change`, `prepare_restore_backup`, `apply_change`, `get_change_status`, `list_changes`, `cancel_change`, `list_backups`, `list_editable_objects`.
 
-## Les 108 gestes de l'app qui enregistrent
+## Les 109 gestes de l'app qui enregistrent
 
 Un geste qui enregistre est une entrée de la table d'actions de l'app (`assets/app-08-actions-*.js`) qui appelle `Store.save()`, ou une fonction de l'app qui le fait (colonne « Par »). Statuts : **couvert** (une opération fait la même chose, par la même fonction de l'app), **composé** (plusieurs outils, ou un lot `prepare_batch`), **exclu** (hors du connecteur, pour la raison donnée), **interface** (rien qui ait un sens hors de l'écran).
 
-Bilan : 89 couverts, 5 composés, 7 exclus, 7 d'interface.
+Bilan : 89 couverts, 5 composés, 7 exclus, 8 d'interface.
 
 | Geste | Fichier | Par | Statut | Outil ou raison |
 |---|---|---|---|---|
@@ -182,6 +182,7 @@ Bilan : 89 couverts, 5 composés, 7 exclus, 7 d'interface.
 | `achat-modifier` | marches | — | couvert | `update_purchase` |
 | `achat-noter` | marches | — | couvert | `record_past_purchase` |
 | `add-position` | marches | — | couvert | `add_position` |
+| `courbe-marches` | marches | — | interface | mémorise ce que trace la courbe du portefeuille, la valeur ou le gain |
 | `del-sale` | marches | `annulerCessionDePlacement`, `annulerVenteDeBien` | couvert | `cancel_sale` |
 | `edit-sale` | marches | — | couvert | `update_sale` |
 | `marches-descendre` | marches | `deplacerSurMarches` | couvert | `set_page_layout` |
@@ -197,7 +198,7 @@ Bilan : 89 couverts, 5 composés, 7 exclus, 7 d'interface.
 
 ## Les 33 autres enregistrements de l'app
 
-Les fonctions de l'app, hors de la table d'actions, qui appellent `Store.save()` : fenêtres de saisie, glisser-déposer, champs modifiés en ligne, import. Avec les gestes ci-dessus, ils comptent les 136 appels `Store.save()` de l'app, tous classés (le générateur le vérifie).
+Les fonctions de l'app, hors de la table d'actions, qui appellent `Store.save()` : fenêtres de saisie, glisser-déposer, champs modifiés en ligne, import. Avec les gestes ci-dessus, ils comptent les 137 appels `Store.save()` de l'app, tous classés (le générateur le vérifie).
 
 Bilan : 19 couverts, 7 composés, 4 exclus, 3 d'interface.
 

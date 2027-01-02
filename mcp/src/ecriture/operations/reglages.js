@@ -23,7 +23,7 @@ export const OPERATIONS_REGLAGES = [
     nom: 'set_wealth_goal',
     titre: 'Objectif de patrimoine',
     ecran: 'Vue d’ensemble › Objectif (montant, année, point de départ)',
-    source: 'app-10-formulaire-generique.js:1565 (meta.objective, meta.objectiveYear), app-08-actions-apercu.js:95 (point de départ)',
+    source: 'app-10-formulaire-generique.js:1577 (meta.objective, meta.objectiveYear), app-08-actions-apercu.js:95 (point de départ)',
     description: 'Fixe l’objectif de patrimoine net (0 le retire), son année, et le point de départ de la progression (aujourd’hui ou un relevé passé).',
     entree: z.object({
       montant: Nombre.optional(), annee: z.number().int().optional(),
