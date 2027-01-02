@@ -1561,16 +1561,6 @@ function fmtJourMois(iso) {
   const jourMois = `${d} ${moisCourts()[m - 1] || ''}`.trim();
   return a && a !== new Date().getFullYear() ? `${jourMois} ${a}` : jourMois;
 }
-/* "3 fevr. 2027" : le jour d'un fait passe, annee comprise. Une borne
-   d'intervalle se lit seule, des annees plus tard : l'annee ne se deduit pas
-   du jour de la lecture. `avecAn` la retire du debut d'un intervalle que sa
-   fin date deja ("Du 3 fevr. au 31 dec. 2027"). */
-function fmtJourMoisAn(iso, avecAn = true) {
-  if (!iso) return '';
-  const [a, m, d] = String(iso).split('-').map(Number);
-  const jourMois = `${d} ${moisCourts()[m - 1] || ''}`.trim();
-  return avecAn && a ? `${jourMois} ${a}` : jourMois;
-}
 
 /* Quand ce cours a-t-il ete imprime par la place ? En secondes, comme
    `quoteTime` l'arrive de la passerelle.

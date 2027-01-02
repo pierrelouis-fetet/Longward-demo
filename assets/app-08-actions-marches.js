@@ -274,13 +274,6 @@ Object.assign(ACTIONS, {
     actualiserBilanVentes();
     document.querySelector(`[data-action="pas-ventes"][data-pas="${pasVentes}"]`)?.focus({ preventScroll: true });
   },
-  'courbe-marches'(btn) {
-    const mesure = btn.dataset.courbe === 'gain' ? 'gain' : 'valeur';
-    if (mesure === preferenceCourbeMarches()) return;
-    ecrirePreferenceCourbeMarches(mesure);
-    Store.save(); render();
-    document.querySelector(`[data-action="courbe-marches"][data-courbe="${mesure}"]`)?.focus({ preventScroll: true });
-  },
   'journal-effacer'(btn) {
     const cle = btn.dataset.journal;
     if (!JOURNAUX[cle]) return;

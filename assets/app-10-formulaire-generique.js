@@ -341,11 +341,6 @@ function appliquerReleve(index, saisi) {
   row.dettes = round2(num(saisi.dettes));
   row.parts = partsDuReleve(saisi.v);
   row.clotureLe = todayISO();
-  /* Le gain que la photo a vu, quand l'enregistrement suit une photo :
-     `saisi.gain` vaut alors ce qu'elle a releve, ou `null` si rien ne se
-     calculait. Absent, c'est une correction a la main, et la photo deja prise
-     sur cette ligne ne bouge pas, sauf si la correction vide le releve. */
-  noterGainDuReleve(row, saisi.gain);
   delete row.poches;
   historyYear = String(row.date).slice(0, 4);
   Store.save(); render();
@@ -568,9 +563,7 @@ function askMonthlySnapshot(index) {
     else focusChamp(champs[0]);
 
     let photoPrise = false;
-    let photoGain;
     if ($('#relPhoto')) $('#relPhoto').onclick = () => {
-      photoGain = gainPhotographie();
       for (const c of champs) {
         const v = nowValue(c.dataset.compte);
         /* Un compte ouvert a zero se photographie A ZERO : c'est ce que la photo
@@ -641,11 +634,9 @@ function askMonthlySnapshot(index) {
 
       const capsAvant = capsFranchis();
       appliquerReleve(index, { v, comment: $('#relNote').value,
-                               dettes: $('#relDettes').value,
-                               gain: photoPrise ? photoGain : undefined });
+                               dettes: $('#relDettes').value });
       sale = false;
       photoPrise = false;
-      photoGain = undefined;
       if (premier) {
         const voir = await askConfirm(
           `${fmtMonth(r.date)} ${trad('enregistré')}\n${

@@ -70,7 +70,7 @@ export const NOMS_EXPOSES = [
   'archiverParTransfert', 'destinationsTransfert', 'soldeTransferable', 'deplacerLignesArchivees',
   'destinationsLignes', 'comptesAnciens', 'retirerComptesClos', 'supprimerCompteClos', 'dispositionApercu', 'deplacerCarteApercu', 'basculerCarteApercu', 'retablirDispositionApercu', 'dispositionMarches', 'deplacerCarteMarches', 'basculerCarteMarches', 'retablirDispositionMarches', 'notifsMasquees', 'oublierCompteParDefaut', 'poserCompteParDefaut',
   'erreurAchat', 'declarerAchat', 'modifierAchat', 'retirerAchat', 'deviseBase', 'isinCorrige', 'isinIsValid',
-  'clearMonthRow', 'partsDuReleve', 'noterGainDuReleve', 'masquerRappel', 'reporterRappel', 'moisRevolu',
+  'clearMonthRow', 'partsDuReleve', 'masquerRappel', 'reporterRappel', 'moisRevolu',
   'changementDeTypePossible', 'CHARGE_PERIODES', 'STATUTS_LIGNE', 'creditsDuBien', 'delierChargeDuCredit',
   'delierDuBien', 'nommerPlacementImmo', 'rattacherCredit', 'renameExpenseCategory', 'removeExpenseCategory',
   'deplacerCategorie', 'retirerCategorie', 'reprendreCategorie', 'neePlusDetailler', 'regrouperMois',

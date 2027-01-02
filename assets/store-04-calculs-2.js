@@ -510,17 +510,6 @@ function variationAn(aujourdhui = todayISO(), net = true) {
    largeur, et ne dessinent pas un palier d'un mois. Un releve date apres
    aujourd'hui n'a pas sa place sur une courbe qui finit maintenant ; il reste
    dans l'historique. */
-function estJourCivil(jour) {
-  if (typeof jour !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(jour)) return false;
-  const t = Date.parse(jour);
-  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === jour;
-}
-
-const jourDansLeReleve = (row, jour) => {
-  const d = String((row && row.date) || '');
-  return estJourCivil(jour) && jour.slice(0, 7) === d.slice(0, 7) && jour >= d;
-};
-
 /* Le jour ou un releve a ete pris, pour le placer dans le temps : `clotureLe`
    quand c'est une vraie date du calendrier (AAAA-MM-JJ, relue a l'identique),
    du mois du releve, ni avant sa date ni apres aujourd'hui. Sinon la date du
@@ -529,7 +518,10 @@ const jourDansLeReleve = (row, jour) => {
 function jourDuReleve(p, aujourdhui = todayISO()) {
   const d = String((p && p.date) || '');
   const c = String((p && p.clotureLe) || '');
-  if (!jourDansLeReleve(p, c) || c > String(aujourdhui)) return d;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c)) return d;
+  const t = Date.parse(c);
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== c) return d;
+  if (c.slice(0, 7) !== d.slice(0, 7) || c < d || c > String(aujourdhui)) return d;
   return c;
 }
 
@@ -666,146 +658,6 @@ function courbeMarches(aujourdhui = todayISO()) {
   if (!courbeAnTracable(pts)) return { etat: 'vide', depuis: null, points: [] };
   return { etat: 'trace', depuis: pts[0].label,
            points: pts.map(p => ({ ...p, t: Date.parse(p.jour) })) };
-}
-
-/* --- LE GAIN HORS VERSEMENTS, RELEVE PAR RELEVE ------------------------------
-
-   LE GAIN D'UN JOUR PASSE NE SE RECALCULE PAS : il dependait des cours, des
-   lignes et du journal de ce jour-la. Un releve pris avec les montants du
-   jour le note donc, et sa ligne le garde dans `gainMarches` : une observation
-   datee, en centimes entiers, avec la devise et la convention de calcul du
-   moment, et les reserves que le chiffre portait. Sa seule source est
-   `gainHorsVersements()`.
-
-   ELLE NE BOUGE PLUS. Une vente saisie plus tard, un prix d'achat corrige, un
-   compte ajoute avec une plus-value deja acquise changent le gain du jour ou
-   ils sont saisis, jamais une photo deja prise. La serie dit donc ce que le
-   chiffre valait ces jours-la : elle ne reconstruit rien, et un releve qui
-   n'a pas ce champ ne l'acquiert jamais.
-
-   LA CONVENTION SE NUMEROTE. Le jour ou la definition du gain change, la
-   constante monte, et les photos prises sous une autre regle sortent de la
-   serie plutot que de se comparer a un chiffre qui ne compte plus pareil.
-   Une photo d'une autre devise sort de meme : rien ne se convertit. */
-const CONVENTION_GAIN_MARCHES = 1;
-
-/* Ce que la photo du jour voit du gain, ou `null` quand rien ne se calcule :
-   une photo sans gain ne note pas un zero. */
-function gainPhotographie(aujourdhui = todayISO()) {
-  const g = gainHorsVersements();
-  if (g.centimes === null) return null;
-  return { le: String(aujourdhui), centimes: g.centimes, devise: deviseBase(),
-           convention: CONVENTION_GAIN_MARCHES,
-           sansBase: g.sansBase, ventesEcartees: g.ventesEcartees };
-}
-
-function photoGainAdmise(row, photo) {
-  return !!photo && jourDansLeReleve(row, photo.le) && centimesGainAdmis(photo.centimes);
-}
-
-const CENTIMES_GAIN_MAX = Math.floor(Number.MAX_SAFE_INTEGER / 4);
-const centimesGainAdmis = c => Number.isSafeInteger(c) && Math.abs(c) <= CENTIMES_GAIN_MAX;
-
-/* L'ECRITURE DU GAIN, APPELEE A CHAQUE ENREGISTREMENT D'UN RELEVE. `photo` dit
-   ce que l'enregistrement apporte. Absente, c'est une correction a la main :
-   la photo deja prise reste. Presente, le champ est REMPLACE : une photo
-   admise le pose ; une photo sans gain calculable (`null`), ou reprise dans un
-   autre mois, le retire, puisque les montants qu'il accompagnait viennent
-   d'etre remplaces.
-
-   UN RELEVE VIDE NE GARDE PAS DE PHOTO, par quelque chemin qu'il se vide. La
-   photo n'existe que par lui : gardee, elle reviendrait sous des montants
-   saisis plus tard, qui ne sont pas ceux qu'elle accompagnait. */
-function noterGainDuReleve(row, photo) {
-  if (!row) return;
-  if (photo !== undefined) {
-    if (photoGainAdmise(row, photo)) row.gainMarches = { ...photo };
-    else delete row.gainMarches;
-  }
-  if (rowIsEmpty(row)) delete row.gainMarches;
-}
-
-function photosGainMarches(aujourdhui = todayISO()) {
-  const jour = String(aujourdhui), devise = deviseBase();
-  const parJour = new Map();
-  const lignes = [...Store.state.monthly]
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  for (const r of lignes) {
-    const g = r && r.gainMarches;
-    if (!g || rowIsEmpty(r) || !photoGainAdmise(r, g) || g.le >= jour) continue;
-    if (g.devise !== devise || g.convention !== CONVENTION_GAIN_MARCHES) continue;
-    if (g.sansBase !== 0 || g.ventesEcartees !== 0) continue;
-    parJour.set(g.le, { jour: g.le, centimes: g.centimes });
-  }
-  return [...parJour.values()].sort((a, b) => a.jour.localeCompare(b.jour));
-}
-
-/* LA COURBE DU GAIN : les photos, puis le jour. Elle recoit le gain que la
-   carte a deja calcule pour ce rendu : son dernier point et le chiffre ecrit
-   au-dessus d'elle sont la meme valeur, pas deux calculs qui s'accordent.
-
-   Quatre etats, que la vue distingue : `incalculable` (aucun gain ce jour, ou
-   un montant hors de la borne des centimes),
-   `reserves` (le chiffre du jour laisse une ligne ou une vente de cote, il ne
-   se compare a aucune photo), `vide` (aucune photo d'un autre jour), `trace`.
-   Une photo et le jour suffisent : deux dates distinctes font un chemin. */
-function courbeGainMarches(gain, aujourdhui = todayISO()) {
-  const sans = etat => ({ etat, depuis: null, points: [] });
-  if (!gain || !centimesGainAdmis(gain.centimes)) return sans('incalculable');
-  if (gain.sansBase || gain.ventesEcartees) return sans('reserves');
-  const photos = photosGainMarches(aujourdhui);
-  if (!photos.length) return sans('vide');
-  const pts = [...photos, { jour: String(aujourdhui), centimes: gain.centimes }];
-  return { etat: 'trace', depuis: pts[0].jour,
-           points: pts.map((p, i) => ({ ...p, valeur: p.centimes / 100, t: Date.parse(p.jour),
-             label: i === pts.length - 1 ? trad('Auj.') : fmtJourMoisAn(p.jour) })) };
-}
-
-function evolutionGainMarches(courbe) {
-  if (!courbe || courbe.etat !== 'trace') return null;
-  const pts = courbe.points, jour = pts[pts.length - 1], photos = pts.slice(0, -1);
-  const ecart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b));
-  const bornes = [photos[0]];
-  for (let an = Number(photos[0].jour.slice(0, 4)); an < Number(jour.jour.slice(0, 4)); an++) {
-    const cloture = `${an}-12-31`;
-    let choix = null;
-    for (const p of photos) {
-      if (p.jour < `${an}-12-25` || p.jour > `${an + 1}-01-07`) continue;
-      if (!choix || ecart(p.jour, cloture) < ecart(choix.jour, cloture)) choix = p;
-    }
-    if (choix && choix.jour > bornes[bornes.length - 1].jour) bornes.push(choix);
-  }
-  const lignes = [];
-  for (let i = bornes.length - 1; i >= 0; i--) {
-    const fin = i === bornes.length - 1 ? jour : bornes[i + 1];
-    lignes.push({ type: i === bornes.length - 1 ? 'depuis' : 'entre',
-                  du: bornes[i].jour, au: fin.jour, centimes: fin.centimes - bornes[i].centimes });
-  }
-  lignes.push({ type: 'stock', au: bornes[0].jour, centimes: bornes[0].centimes });
-  return { total: jour.centimes, lignes };
-}
-
-/* CE QUE LA CARTE MONTRE, selon ce qui se trace. `valeur` et `gain` sont les
-   etats des deux courbes, `preference` la mesure choisie.
-
-   Les deux mots ne se proposent que si les deux courbes existent : un choix
-   n'ouvre jamais sur une vue vide. Sans courbe de valeur, celle du gain se
-   montre seule. Quand le gain a ete choisi et ne se trace plus, la valeur
-   reprend sa place et `raison` dit pourquoi, sans effacer la preference.
-   Un gain incalculable ne donne pas de raison : son bloc le dit deja. */
-function vueCourbeMarches(valeur, gain, preference) {
-  const v = valeur === 'trace', g = gain === 'trace', veutGain = preference === 'gain';
-  return {
-    choix: v && g,
-    montre: v && g ? (veutGain ? 'gain' : 'valeur') : g ? 'gain' : v ? 'valeur' : null,
-    raison: !g && veutGain && (gain === 'reserves' || gain === 'vide') ? gain : null,
-  };
-}
-const preferenceCourbeMarches = (meta = Store.state && Store.state.meta) =>
-  (meta && meta.courbeMarches === 'gain' ? 'gain' : 'valeur');
-function ecrirePreferenceCourbeMarches(mesure) {
-  const meta = Store.state.meta;
-  if (mesure === 'gain') meta.courbeMarches = 'gain'; else delete meta.courbeMarches;
 }
 
 function deltas() {

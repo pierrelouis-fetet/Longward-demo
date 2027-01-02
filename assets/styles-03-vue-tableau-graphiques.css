@@ -1938,8 +1938,7 @@ body[data-vue="overview"] #view > .hero .hero-haut:not(:has(.hero-graphique)) {
   .card.ptf > .ptf-gain > .ptf-pv-lab { order: 2; }
   .card.ptf > .ptf-gain > .ptf-pv-sec { order: 3; flex: 0 0 100%; margin: 0; }
   .card.ptf > .ptf-graphique { margin-top: 14px; }
-  .card.ptf > .ptf-graphique .hero-spark,
-  .ptf-gain-seul > .ptf-graphique .hero-spark { margin-inline: -20px -14px; }
+  .card.ptf > .ptf-graphique .hero-spark { margin-inline: -20px -14px; }
   .card.ptf > .ptf-compo { margin-top: 16px; padding-top: 0; border-top: none; }
 }
 

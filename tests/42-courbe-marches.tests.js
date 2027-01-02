@@ -194,9 +194,7 @@ suite('La carte du portefeuille n’a pas de période', () => {
     const vue = lireSource('assets/app-03-positions.js') || '';
     vrai(vue, 'la vue doit être lisible pour ce contrôle');
     eq((vue.match(/= courbeMarches\(/g) || []).length, 1, 'la courbe se calcule à un seul endroit de la vue');
-    vrai(/const cm = courbeMarches\(\);/.test(vue) && /const courbes = courbesMarches\(cm, gain\);/.test(vue)
-      && /courbeMarchesRendue = vue\.montre === 'valeur' \? cm : null;/.test(vue),
-      'au rendu, et elle se garde quand c’est elle que la carte montre');
+    vrai(/const cm = courbeMarches\(\);\s+courbeMarchesRendue = cm;/.test(vue), 'au rendu, et elle se garde');
     const debut = vue.indexOf('function mountPositions()');
     vrai(debut >= 0, 'le montage se lit');
     const montage = vue.slice(debut);

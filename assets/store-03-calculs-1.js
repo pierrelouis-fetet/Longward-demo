@@ -953,7 +953,6 @@ function clearMonthRow(row, champTexte) {
      plus vide au sens de `rowIsEmpty`. La ligne des depenses n'a pas ce champ,
      et `delete` sur une clef absente ne fait rien. */
   delete row.dettes;
-  delete row.gainMarches;
 }
 
 const REPORT_JOURS = 7;

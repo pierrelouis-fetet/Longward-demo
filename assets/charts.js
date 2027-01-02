@@ -1466,12 +1466,7 @@ const Charts = (() => {
     mount(el, () => {
       const W = Math.max(el.clientWidth, 80), H = opts.relief && W > 430 ? 142 : (opts.height || 44);
       if (values.length < 2) { el.innerHTML = ''; return; }
-      /* UNE GRANDEUR SIGNEE GARDE SON ZERO A L'ECRAN (`opts.zero`). Un gain se
-         lit par rapport a zero, pas par rapport a son premier point : le
-         cadrage l'inclut donc toujours, et une perte qui se reduit ne se
-         dessine pas comme une hausse partie du bas du cadre. */
-      const zero = !!opts.zero;
-      const min = Math.min(...values, ...(zero ? [0] : [])), max = Math.max(...values, ...(zero ? [0] : []));
+      const min = Math.min(...values), max = Math.max(...values);
       /* UN PLANCHER D'AMPLITUDE, SINON TOUTE VARIATION DEVIENT UNE FALAISE.
 
          Le cadrage sur min/max donne toujours toute la hauteur a l'ecart
@@ -1516,13 +1511,7 @@ const Charts = (() => {
       const y = v => H - 4 - ((v - bas) / span) * (H - 8);
       const pts = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
       const penteEnPixels = ((max - min) / span) * (H - 8);
-      /* Sous `opts.zero`, l'encre suit le signe du dernier point, comme le
-         chiffre que la courbe illustre : une perte qui remonte reste une
-         perte tant qu'elle n'a pas repasse zero. */
-      const dernier = values[values.length - 1];
-      const col = opts.color
-        || (zero && (dernier > 0 ? cssv('--good') : dernier < 0 ? cssv('--critical') : cssv('--muted')))
-        || (opts.relief && cssv('--accent')) || (penteEnPixels < 1 ? cssv('--muted')
+      const col = opts.color || (opts.relief && cssv('--accent')) || (penteEnPixels < 1 ? cssv('--muted')
         : values[values.length - 1] >= values[0] ? cssv('--good') : cssv('--critical'));
       const arrivee = !!(el.closest && el.closest('.vue-entre'));
       const fin = { cx: x(values.length - 1), cy: y(values[values.length - 1]) };
@@ -1548,21 +1537,12 @@ const Charts = (() => {
          repasse jamais, et c'est ce qui permet de lire une hausse comme une
          hausse sans axe ni graduation. Il se pose apres les aplats et avant
          le trait, qui passe donc dessus. Meme condition que le creux, sauf le
-         creux lui-meme : une courbe qui ne descend pas le porte aussi.
-
-         SOUS `opts.zero`, LE NIVEAU EST ZERO ET L'APLAT S'Y ANCRE TOUJOURS,
-         qu'une valeur passe dessous ou non : un aplat qui descendrait au bas
-         du cadre peindrait, sous le repere, une zone ou le gain n'est jamais
-         alle. Une serie entierement nulle n'a donc aucun aplat. L'aplat du
-         dessus y prend la couleur des hausses quelle que soit l'encre du
-         trait : un gain passe reste un gain sous une courbe qui finit en
-         perte. */
+         creux lui-meme : une courbe qui ne descend pas le porte aussi. */
       const baisse = cssv('--critical');
-      const dessus = (zero && cssv('--good')) || col;
-      const yDepart = y(zero ? 0 : values[0]);
-      const sousDepart = !!opts.relief && !!baisse && (zero
-        || (!!opts.sousDepart && values.some(v => y(v) - yDepart >= 1)));
-      const repereDepart = !(opts.sousDepart || zero) || !opts.relief ? ''
+      const yDepart = y(values[0]);
+      const sousDepart = !!opts.sousDepart && !!opts.relief && !!baisse
+        && values.some(v => y(v) - yDepart >= 1);
+      const repereDepart = !opts.sousDepart || !opts.relief ? ''
         : `<line class="spark-depart" x1="0" y1="${yDepart}" x2="${W}" y2="${yDepart}"
             stroke="${cssv('--text-primary') || 'currentColor'}" stroke-opacity=".22" stroke-width="1.5"
             stroke-linecap="round" stroke-dasharray="0 7"/>`;
@@ -1578,7 +1558,7 @@ const Charts = (() => {
           <clipPath id="coupeDessous"><rect x="0" y="${yDepart}" width="${W}" height="${H - yDepart}"/></clipPath>
           <linearGradient id="degradePatrimoine" gradientUnits="userSpaceOnUse"
               x1="0" y1="${yHaut}" x2="0" y2="${yDepart}">
-            <stop stop-color="${dessus}" stop-opacity=".3"/><stop offset="1" stop-color="${dessus}" stop-opacity=".07"/>
+            <stop stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity=".07"/>
           </linearGradient>
           <linearGradient id="degradeSousDepart" gradientUnits="userSpaceOnUse"
               x1="0" y1="${yDepart}" x2="0" y2="${yBas}">

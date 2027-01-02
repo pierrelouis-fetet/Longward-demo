@@ -323,20 +323,6 @@ Object.assign(I18N.en, {
     "Aucun gain calculable sur tes positions ou tes ventes enregistrées.":
       "No gain can be calculated on your positions or your recorded sales.",
     "Valeur du portefeuille, versements compris": "Portfolio value, deposits included",
-    "Ce que trace la courbe": "What the curve plots",
-    "Gain": "Gain",
-    "Gain hors versements, relevé par relevé": "Gain excluding deposits, statement by statement",
-    "depuis le {jour}": "since {jour}",
-    "Évolution du gain enregistré": "Change in the recorded gain",
-    "Gain au {d}": "Gain on {d}",
-    "Depuis le {d}": "Since {d}",
-    "Du {a} au {b}": "From {a} to {b}",
-    "La courbe du gain est en pause : le chiffre du jour laisse de côté une ligne ou une vente.":
-      "The gain curve is paused: today’s figure leaves out a holding or a sale.",
-    "La courbe du gain est en pause : elle attend un relevé pris un autre jour, avec les montants du jour.":
-      "The gain curve is paused: it is waiting for a statement taken on another day, with that day’s amounts.",
-    "Chaque relevé pris avec les montants du jour garde ce chiffre, et la courbe relie ces relevés. Une vente saisie plus tard, un prix d’achat corrigé ou une ligne ajoutée le font bouger le jour de la saisie, pas à leur date. Les relevés antérieurs ne sont pas reconstruits.":
-      "Each statement taken with the day’s amounts keeps this figure, and the curve links those statements. A sale entered later, a corrected purchase price or an added holding moves it on the day you enter them, not on their own date. Earlier statements are not rebuilt.",
     "hors {n} sans prix d’achat": "excluding {n} with no purchase price",
     "hors {n} vente(s) sans résultat calculable": "excluding {n} sale(s) with no calculable result",
     "frais déduits ou non selon la vente": "fees deducted or not, depending on the sale",

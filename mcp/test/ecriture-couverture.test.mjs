@@ -33,8 +33,6 @@ const pos = (e, id) => e.positions.find(p => p.id === id);
 const dette = (e, id) => e.etabs.flatMap(x => x.dettes || []).find(d => d.id === id);
 const mois = (e, m) => e.budget.expenses.find(r => r.month === m);
 const releve = (e, d) => e.monthly.find(r => r.date === d);
-/* Une photo du gain telle que l'app l'ecrit sur un releve, en centimes. */
-const PHOTO_GAIN = { le: '2026-06-30', centimes: 123400, devise: 'EUR', convention: 1, sansBase: 0, ventesEcartees: 0 };
 /* Deux participations au nom voisin, sur deux comptes de parts : l'app
    propose de les rapprocher. */
 const deuxParticipations = e => {
@@ -126,12 +124,6 @@ const CAS = [
   ['set_monthly_statement', { releve: '2026-12', montants: { c_courant: 3100, c_livret: 8000 }, commentaire: 'Relevé fictif' }, 'ok', e => { const r = releve(e, '2026-12-01'); assert.deepEqual([r.v.c_courant, r.v.c_livret, r.comment], [3100, 8000, 'Relevé fictif']); }],
   ['set_monthly_statement', { releve: '2026-06-30', montants: { c_courant: 2850 } }, 'ok', (e, b) => { assert.equal(releve(e, '2026-06-30').v.c_courant, 2850); assert.equal(releve(e, '2026-06-30').v.c_livret, releve(b, '2026-06-30').v.c_livret); }],
   ['clear_monthly_statement', { date: '2026-06-30' }, 'ok', e => assert.equal(releve(e, '2026-06-30'), undefined)],
-  /* Le gain de Marches qu'un releve pris dans l'app garde sur sa ligne : une
-     correction par le connecteur le laisse tel quel ; il part avec un releve
-     que la correction vide, ou qu'on efface. */
-  ['set_monthly_statement', { releve: '2026-06-30', montants: { c_courant: 2860 }, commentaire: 'Correction fictive' }, 'ok', e => { assert.equal(releve(e, '2026-06-30').v.c_courant, 2860); assert.deepEqual(releve(e, '2026-06-30').gainMarches, PHOTO_GAIN); }, e => { releve(e, '2026-06-30').gainMarches = { ...PHOTO_GAIN }; return e; }],
-  ['set_monthly_statement', { releve: '2026-06-30', montants: { c_courant: null, c_livret: null, c_pea: null, c_cto: null, c_immo: null, c_pe: null }, dettes: 0 }, 'ok', e => { const r = releve(e, '2026-06-30'); assert.ok(r, 'la ligne reste'); assert.deepEqual(r.v, {}); assert.equal('gainMarches' in r, false); }, e => { releve(e, '2026-06-30').gainMarches = { ...PHOTO_GAIN }; return e; }],
-  ['clear_monthly_statement', { date: '2026-10-01' }, 'ok', e => { const r = releve(e, '2026-10-01'); assert.ok(r, 'la ligne du calendrier reste'); assert.deepEqual(r.v, {}); assert.equal('gainMarches' in r, false); }, e => { e.monthly.push({ date: '2026-10-01', comment: '', v: { c_courant: 2900 }, gainMarches: { ...PHOTO_GAIN, le: '2026-10-12' } }); e.monthly.sort((x, y) => x.date.localeCompare(y.date)); return e; }],
   ['set_wealth_goal', { montant: 400000, annee: 2040, depart: 'aujourdhui' }, 'ok', e => assert.deepEqual([e.meta.objective, e.meta.objectiveYear, e.meta.objectifDepart.date], [400000, 2040, '2026-12-21'])],
   ['set_projection_settings', { rendement_marche: 7, inflation: 2, horizon: 25, versement_mensuel: 'budget' }, 'ok', e => assert.deepEqual([e.meta.projRate, e.meta.projHorizon, e.meta.projScenario], [7, 25, 'perso'])],
   ['set_projection_settings', { scenario: 'prudent', rendement_marche: 5 }, 'valeur'],

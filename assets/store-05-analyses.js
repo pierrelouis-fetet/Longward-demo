@@ -1834,14 +1834,7 @@ function latentPnl(ps = Store.state.positions) {
 
    CE QUE LE CHIFFRE NE VOIT PAS : une vente absente du journal, les dividendes,
    et l'effet du change depuis l'achat, puisque `tauxAchat()` convertit le prix
-   de revient au taux du jour.
-
-   LES CENTIMES SE DEFINISSENT PAR LEURS TERMES. `centimes` est la somme des
-   centimes du latent et de ceux du realise, un terme absent restant absent.
-   Arrondir le total a part donnerait un autre nombre que ses deux lignes :
-   -0,125 et +2,51 font 239 centimes, et leur somme arrondie 238. Tout ce qui
-   ecrit ou compare le gain au centime lit cette valeur-la : le chiffre de la
-   carte, ses deux lignes, la photo qu'un releve en garde, la courbe. */
+   de revient au taux du jour. */
 function gainHorsVersements() {
   const lat = latentPnl();
   const ventes = ventesDuJournalMarches();
@@ -1858,11 +1851,7 @@ function gainHorsVersements() {
   const realise = comptees ? centimes / 100 : null;
   const montant = latent === null && realise === null ? null : (latent || 0) + (realise || 0);
   const courte = Store.state.positions.some(p => posInvested(p) < 0);
-  const centimesLatent = latent === null ? null : (Math.round(latent * 100) || 0);
-  const centimesRealise = comptees ? centimes : null;
   return { montant, latent, realise,
-           centimes: montant === null ? null : (centimesLatent || 0) + (centimesRealise || 0),
-           centimesLatent, centimesRealise,
            pctLatent: latent === null || courte ? null : lat.pct,
            sansBase: lat.sansBase, ventes: comptees, ventesEcartees: ventes.length - comptees,
            basesVentes: BASES_RESULTAT_VENTE.filter(b => bases.has(b)) };

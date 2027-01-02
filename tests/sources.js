@@ -55,7 +55,6 @@ const PARTIES_DE_TESTS = [
   'tests/42-courbe-marches.tests.js',
   'tests/43-gain-hors-versements.tests.js',
   'tests/44-pas-graphique-ventes.tests.js',
-  'tests/45-gain-releve-par-releve.tests.js',
 ];
 const PARTIES_DE_TESTS_CHARGEES = new Set();
 let PARTIE_DE_TESTS_COURANTE = null;
