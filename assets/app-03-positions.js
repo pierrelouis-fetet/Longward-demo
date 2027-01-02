@@ -369,111 +369,6 @@ function ligneListe({ action, index, icone = '', titre, sous, valeur, second, cl
    que `evoNet` juste a cote. */
 let jourDeplie = false;
 
-let courbeMarchesRendue = null;
-
-function aideGainMarches(gain) {
-  const frais = gain.basesVentes.length > 1 ? trad('frais déduits ou non selon la vente')
-    : gain.basesVentes[0] === 'net' ? trad('frais déduits')
-    : gain.basesVentes[0] === 'brut' ? trad('avant frais')
-    : trad('frais déduits ou non, l’enregistrement ne le dit pas');
-  const lignes = gain.latent !== null, ventes = gain.realise !== null;
-  const termes = lignes && ventes
-    ? trad('La plus-value latente de tes positions détenues, leur valeur moins leur prix d’achat, plus le résultat de tes ventes enregistrées ({frais}).')
-    : lignes
-    ? trad('La plus-value latente de tes positions détenues : leur valeur moins leur prix d’achat. Aucune vente n’y entre pour l’instant.')
-    : ventes ? trad('Le résultat de tes ventes enregistrées ({frais}).')
-    : trad('La plus-value latente de tes positions détenues, plus le résultat de tes ventes enregistrées.');
-  return aide([
-    termes.replace('{frais}', frais),
-    trad('Un versement ou un retrait ne change pas ce montant.'),
-    gain.pctLatent == null ? ''
-      : trad('Le pourcentage ne porte que sur tes positions détenues : leur plus-value rapportée à leur prix d’achat. Un achat peut modifier ce pourcentage.'),
-    trad('Une vente absente du journal n’y est pas, et Longward ne suit aucun dividende. Le prix d’achat en devise d’une position détenue est converti au taux du jour : l’effet du change depuis l’achat n’y est pas. Une vente garde ses montants enregistrés.'),
-  ].filter(Boolean).join(' '));
-}
-
-/* LE GAIN HORS VERSEMENTS S'ECRIT PAR UNE SEULE FONCTION, pour ses deux
-   emplacements : sous le total de la carte du portefeuille, et seul quand
-   cette carte ne se rend pas. Le chiffre, son detail et ses reserves ne
-   peuvent donc pas differer d'un endroit a l'autre.
-
-   LE DETAIL NOMME LA PLUS-VALUE LATENTE. C'est le chiffre que le courtier
-   affiche et que l'on cherche : avec des ventes au journal, le gain n'est plus
-   egal a elle, et deux lignes disent ce qui le compose. Sans vente, une ligne
-   dit que le gain est cette plus-value ; sans position, qu'il est le resultat
-   des ventes.
-
-   LE SEUL POURCENTAGE EST CELUI DES POSITIONS DETENUES. Il suit le gain quand
-   le gain n'est fait que d'elles, et la plus-value latente quand des ventes
-   s'y ajoutent : le gain entier n'a pas de base a laquelle se rapporter.
-
-   LES DEUX LIGNES REFONT LE CHIFFRE. Chaque montant garde son arrondi a
-   l'euro, celui de l'Apercu et du journal des ventes, tant que les deux lignes
-   arrondies font le total arrondi. Quand elles ne le font pas (-0,50 et +1,00
-   donnent +0,50, soit -1, +1 et +1), les trois montants s'ecrivent au centime :
-   forcer une ligne a combler l'ecart lui ferait dire +2 quand le journal dit
-   +1.
-
-   LES RESERVES SUIVENT LE CHIFFRE : une ligne sans prix d'achat ou une vente
-   sans resultat calculable n'y entre pas, et cela se lit a cote de lui, pas
-   seulement dans l'aide.
-
-   La garde du pourcentage s'ecrit contre l'impression : un controle cherche
-   `gain.pctLatent == null` juste avant chaque pourcentage imprime. */
-function gainMarchesEcrit(gain) {
-  const pct = gain.pctLatent == null ? '' : ` (${fmtSignedPct(gain.pctLatent)})`;
-  const deux = gain.latent !== null && gain.realise !== null;
-  const arrondi = v => (Math.sign(v) * Math.round(Math.abs(v))) || 0;
-  const concorde = !deux || arrondi(gain.latent) + arrondi(gain.realise) === arrondi(gain.montant);
-  const ecrit = v => concorde ? fmtSigned(v) : (v >= 0 ? '+' : '−') + fmtEUR(Math.abs(v), 2);
-  const detail = deux
-    ? [trad('Plus-value latente : {m}').replace('{m}', `${ecrit(gain.latent)}${pct}`),
-       trad('Résultat des ventes : {m}').replace('{m}', ecrit(gain.realise))]
-    : [gain.latent !== null ? trad('Plus-value latente de tes positions détenues')
-                            : trad('Résultat de tes ventes enregistrées')];
-  const reserves = [
-    gain.sansBase ? trad('hors {n} sans prix d’achat').replace('{n}', gain.sansBase) : '',
-    gain.ventesEcartees
-      ? trad('hors {n} vente(s) sans résultat calculable').replace('{n}', gain.ventesEcartees) : '',
-  ].filter(Boolean).join(' · ');
-  return {
-    valeur: `<p class="ptf-pv-val ${cls(gain.montant)}">${ecrit(gain.montant)}${deux ? '' : pct}</p>`,
-    lignes: [...detail, reserves].filter(Boolean), aide: aideGainMarches(gain),
-  };
-}
-
-function blocGainMarches(gain) {
-  const ecrit = gain.montant === null ? null : gainMarchesEcrit(gain);
-  return `
-    <div class="ptf-pv ptf-gain">
-      <p class="ptf-pv-lab">${trad('Gain hors versements')}${ecrit ? ecrit.aide : aideGainMarches(gain)}</p>
-      ${ecrit ? `${ecrit.valeur}${ecrit.lignes.map(l => `
-      <p class="ptf-pv-sec">${l}</p>`).join('')}` : `
-      <p class="ptf-pv-val muted">${trad('Indisponible')}</p>
-      <p class="ptf-pv-sec">${trad('Aucun gain calculable sur tes positions ou tes ventes enregistrées.')}</p>`}
-    </div>`;
-}
-
-function carteGainSeul() {
-  const gain = gainHorsVersements();
-  return gain.montant === null ? '' : `
-  <div class="card ptf-gain-seul">${blocGainMarches(gain)}
-  </div>`;
-}
-
-function blocCourbeMarches(cm) {
-  if (cm.etat !== 'trace') return '';
-  return `
-    <div class="hero-graphique ptf-graphique">
-      <div class="hero-spark" id="ptfSpark"></div>
-      <div class="hero-dates" aria-hidden="true">
-        <span>${esc(cm.points[0].label)}</span><span>${trad('Aujourd’hui')}</span>
-      </div>
-      <p class="ptf-pv-sec ptf-legende">${trad('Valeur du portefeuille, versements compris')}<span class="hors-ecran">, ${
-        trad('depuis {mois}').replace('{mois}', esc(cm.depuis))}</span></p>
-    </div>`;
-}
-
 function sectionJour() {
   const j = dayPerformance();
   const tete = `<p class="ptf-pv-lab">${trad('Aujourd\'hui')}</p>`;
@@ -984,15 +879,6 @@ function viewPositions() {
     .filter(({ p }) => passeFiltresLignes(p));
   const ps = sortPositions(retenues)
     .map(({ p, i }) => Object.assign(Object.create(Object.getPrototypeOf(p)), p, { __i: i }));
-  /* LE TOTAL DE LA CARTE EST CELUI DE SES LIGNES. Le sous-total du telephone et
-     le pied du tableau lisent les lignes que les filtres retiennent, par le
-     calcul de la plus-value du portefeuille : filtrer sur un compte donne la
-     somme de ce compte-la, pas celle de tout le portefeuille sous ses lignes.
-     La carte du haut, elle, lit tout le portefeuille : `gainHorsVersements()`
-     ne recoit aucun filtre.
-
-     "Positions" et non "compte" : le cash d'un compte n'est pas une ligne,
-     et ce total ne se compare pas a la valeur du compte, qui l'inclut. */
   const vus = latentPnl(ps);
   const libelleVus = `${trad('Total des positions affichées')}${aide(trad(
     'La somme des lignes affichées, filtres compris. Le cash de tes comptes n’y est pas : ce n’est pas la valeur d’un compte.'))}`;
@@ -1138,7 +1024,6 @@ function viewPositions() {
     return comptesOuverts().some(c => porteurs.some(t => t.id === c.type))
       ? symbolSearchCard() : '';
   })()}
-  ${carteGainSeul()}
   ${composerMarches(blocsMarches, { seulement: ['ventes', 'achats'] })}
   ${piedMarches()}`;
   }
@@ -1160,42 +1045,19 @@ function viewPositions() {
          annonce seraient exactement le defaut que cette carte doit eviter. */
       { label: 'Autres lignes', value: st.balance - st.invested - st.cashToInvest,
         couleur: 'var(--series-6)', apercu: 'portefeuille' },
-    ].filter(x => Math.abs(num(x.value)) > 0.005)
-     .map(x => ({ ...x, pct: st.balance ? num(x.value) / st.balance * 100 : 0 }));
+    ].filter(x => Math.abs(num(x.value)) > 0.005);
     /* Pas de concentration sur cette carte, et c'est une question de base.
        `concentration()` compte sur les actifs financiers, le patrimoine net ou
        le patrimoine brut selon ses options, jamais sur le portefeuille de
        marche. Deux pourcentages qui se touchent sans se comparer valent moins
        que pas de pourcentage du tout. La lecture vit sur Allocation, ou elle
        nomme sa base. */
-    if (!parts.length) return carteGainSeul();
-    const cm = courbeMarches();
-    courbeMarchesRendue = cm;
-    /* L'ORDRE DE LA CARTE : ce que vaut le portefeuille, ce que les placements
-       ont rapporte hors versements, le chemin de la valeur, puis de quoi le
-       total est fait.
-
-       UN SEUL CHIFFRE DE PERFORMANCE, ET PAS DE PERIODE. Le gain hors
-       versements est la seule mesure que l'application tienne sans connaitre
-       les versements, et elle n'existe que depuis l'origine. Un chiffre par
-       periode melangerait l'argent verse et ce qu'il a rapporte : la carte
-       n'en ecrit aucun, et la courbe dit seulement ce qu'elle trace.
-
-       LE GAIN NE COUVRE QUE CE QUI A UN PRIX D'ACHAT, et le modele le dit
-       lui-meme : `gainHorsVersements()` rend ses reserves, et un montant null
-       quand rien ne se calcule. Une base absente ne se remplace jamais par
-       zero -- elle rendrait un gain egal a la valeur entiere, et le chiffre le
-       plus faux de l'application serait aussi le plus gros.
-
-       Sur grand ecran la grille range ces blocs en deux colonnes sans suivre
-       cet ordre. */
+    if (!parts.length) return '';
     return `
   <div class="card repart ptf">
     <div class="card-head"><h2>${trad('Portefeuille')}</h2></div>
     <p class="ptf-lab">${trad('Valeur du portefeuille')}</p>
     <p class="ptf-total">${fmtEUR(st.balance)}</p>
-    ${blocGainMarches(gainHorsVersements())}
-    ${blocCourbeMarches(cm)}
     <dl class="ptf-compo">${parts.map(x => `
       <dt><button type="button" class="ptf-compo-lien" data-action="apercu"
                   data-apercu="${esc(x.apercu)}"
@@ -1604,16 +1466,6 @@ function mountPositions() {
 
   if (!Store.state.positions.length) return;
   mountReperes();
-  /* La courbe du portefeuille, sur les points que la carte a rendus : rien ne
-     se recalcule ici. `mount()` sort en silence quand le conteneur n'est pas
-     la. `format` : le total de cette carte porte ses centimes, la bulle du
-     jour aussi. */
-  const cm = courbeMarchesRendue;
-  if (cm && cm.etat === 'trace' && $('#ptfSpark')) {
-    Charts.sparkline($('#ptfSpark'), cm.points.map(p => p.valeur),
-      { labels: cm.points.map(p => p.label), height: 96, relief: true, sousDepart: true, format: fmtEUR,
-        positions: cm.points.map(p => p.t) });
-  }
 }
 
 partieChargee('assets/app-03-positions.js');

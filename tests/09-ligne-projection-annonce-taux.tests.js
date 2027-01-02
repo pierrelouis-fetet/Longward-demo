@@ -1615,17 +1615,15 @@ suite('Une page ne liste pas trois fois les mêmes positions', () => {
     /* Le titre nomme, il ne decrit pas : la carte est deja dense. */
     vrai(!/Résumé du portefeuille|Vue d’ensemble des positions|Investissements actuels/.test(vue),
       'et le titre reste un nom, pas une description');
-    /* Rien n'est ajoute a son contenu : les deux barres, le gain hors
-       versements, et pas un indicateur de plus. */
+    /* Rien n'est ajoute a son contenu : les deux parts et leurs apercus, et
+       pas un indicateur de plus. */
     vrai(/apercu: 'portefeuille'/.test(carte) && /apercu: 'cashInvestir'/.test(carte),
-      'les deux barres et leurs aperçus sont intacts');
-    /* Le gain a son bloc, avec sa propre ligne d'intitule ; le prix d'achat
-       qui le fonde vit dans son aide. */
-    vrai(/blocGainMarches\(gainHorsVersements\(\)\)/.test(carte) && /label: 'Placements'/.test(carte),
-      'le gain et la composition sont toujours là');
-    /* Et elle ne s'affiche pas vide : sans part, elle ne se rend pas, et le
-       gain qui se calcule encore garde une carte a lui. */
-    vrai(/if \(!parts\.length\) return carteGainSeul\(\);/.test(vue),
+      'les deux parts et leurs aperçus sont intacts');
+    vrai(/label: 'Placements'/.test(carte) && !/ptf-gain|ptfSpark/.test(carte),
+      'la composition est toujours là, sans gain ni courbe à côté d’elle');
+    /* Et elle ne s'affiche pas vide : sans part, elle ne se rend pas, et rien
+       ne la remplace. */
+    vrai(/if \(!parts\.length\) return '';/.test(vue),
       'une carte sans part ne se rend pas');
   });
 

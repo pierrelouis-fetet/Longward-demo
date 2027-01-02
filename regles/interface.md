@@ -209,46 +209,27 @@ Les règles de mise en page et de composant, apprises écran par écran.
   titres suivent aussitôt. Elle remplace la précédente, qui faisait ouvrir la
   page par une carte du jour à part. Une règle générale ne défait pas une
   décision prise ; on la lit avant de proposer.
-  Dans cette carte, l'ordre est le total, le gain hors versements et son
-  détail, la courbe avec ses deux dates et sa légende, puis la composition. La
-  courbe est le composant de l'Aperçu et elle finit toujours sur le total
-  écrit au-dessus d'elle. Le sous-total des lignes
-  ne se dit que sous un filtre qui en retire : sans filtre, il redirait
-  « Placements ».
-- **Marchés n'a pas de période : un chiffre, une courbe.** Le chiffre est le
-  gain hors versements (`gainHorsVersements()`), écrit sous le total. La courbe
-  (`courbeMarches()`) est la valeur des comptes de marché depuis le premier
-  relevé, versements et retraits compris, et seulement si les relevés suivent
-  le périmètre du total du jour ; sa légende le dit, « Valeur du portefeuille,
-  versements compris ». Elle ne porte aucun chiffre et aucun choix : un écart
-  de valeur entre deux dates mélange les versements au gain, et un rejeu des
-  lignes du jour aux cours passés ne dit pas ce que le portefeuille a fait.
-  Aucun historique de cours n'est demandé. Le chiffre du jour reste dans sa
-  section.
-- **Le gain hors versements est le seul chiffre de performance de Marchés sur
-  la durée.** Il vaut la plus-value latente des positions détenues plus le
-  résultat des ventes du journal : ni un versement, ni un retrait, ni un achat
-  au cours du jour ne le font bouger, et il ne demande aucune saisie de plus.
-  Avec des ventes, deux lignes le composent sous lui, « Plus-value latente »
-  et « Résultat des ventes », et elles refont le chiffre à l'euro ; avec un
-  seul terme, une ligne dit lequel. **Le seul pourcentage est celui des
-  positions détenues** (`pctLatent`, celui de la plus-value latente de
-  l'Aperçu) : sur le chiffre quand il n'y a pas de vente, sur la ligne de la
-  plus-value latente quand il y en a, nulle part quand il ne reste que des
-  ventes. Rapporter le gain entier aux achats cumulés compterait plusieurs fois
-  un capital revendu puis réinvesti. Un terme absent reste absent, et les
-  lignes sans prix d'achat et les ventes sans résultat calculable se comptent
-  sous le détail. L'aide ne redit aucun montant ; elle dit ce que le chiffre
-  ne voit pas : une vente absente du journal, les dividendes, le change depuis
-  l'achat. Il s'écrit une fois par écran : dans la carte du portefeuille, ou
-  dans une carte à lui quand plus aucune position n'est détenue.
+  Dans cette carte, l'ordre est le total, sa composition, puis le jour. Le
+  sous-total des lignes ne se dit que sous un filtre qui en retire : sans
+  filtre, il redirait « Placements ».
+- **La carte Portefeuille de Marchés présente la valeur, sa composition et la
+  variation du jour. Elle ne présente ni gain cumulé ni courbe**, et la carte
+  n'a ni période ni historique de cours. C'est une décision du détenteur : une
+  performance dans le temps demande toutes les transactions, datées et avec
+  leurs quantités, et le journal ne les garantit pas. Un chiffre bâti sur un
+  journal troué serait faux, et une courbe de valeur mélange les versements à
+  ce qu'ils ont rapporté. La plus-value latente se lit sur l'Aperçu, carte
+  « Tes titres », et au pied des lignes de titres ; le résultat des ventes,
+  dans leur journal. Quand la composition n'a aucune part, la carte ne se rend
+  pas et rien ne la remplace. Ne rien reproposer sur ce sujet sans un import
+  complet des relevés de courtier.
 - **Sous son niveau de départ, une petite courbe remplit le creux.** Le trait
   garde son encre d'un bout à l'autre. L'aplat s'ancre au niveau du premier
   point de la courbe : au-dessus dans l'encre de la courbe, dessous dans la
   couleur des baisses (`sousDepart`, dans `Charts.sparkline`). Ce niveau porte
   un repère, et un seul : des points très espacés dans l'encre du texte, à
-  peine visibles, posés sous le trait. Il vaut pour la courbe de l'Aperçu comme
-  pour celle de Marchés, qu'elle descende sous son départ ou non.
+  peine visibles, posés sous le trait. Il vaut pour la courbe de l'Aperçu,
+  qu'elle descende sous son départ ou non.
 - **Une page qui ne peut rien montrer dit ce qui la remplirait**, et ne montre
   rien d'autre. Allocation répartissait 0 € entre sept classes, Projection étalait
   des zéros sur cinquante ans : commenter chaque carte aurait remplacé six zéros

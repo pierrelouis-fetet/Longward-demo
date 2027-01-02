@@ -349,7 +349,6 @@ Object.assign(I18N.en, {
     "Différence entre la valeur actuelle de tes placements et leur coût d’achat. Les espèces disponibles en sont exclues.":
       "The difference between what your holdings are worth today and what they cost. Cash available is excluded.",
     "Sur les placements actuellement détenus": "On the holdings you currently own",
-    "Indisponible": "Unavailable",
     "Partielle : {n} placement sans prix d’achat en est exclu":
       "Partial: {n} holding with no purchase price is excluded",
     "Partielle : {n} placements sans prix d’achat en sont exclus":

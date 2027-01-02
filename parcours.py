@@ -242,7 +242,7 @@ PARCOURS = [
         """,
     ),
     (
-        "Marchés sur mobile : la courbe du portefeuille, son aplat et le sous-total",
+        "Marchés sur mobile : le total sans courbe, le sous-total filtré, l'aplat des petites courbes",
         "#/positions", "positions", 375,
         r"""
         const precedent = Store.state, sauver = Store.save, tracer = Charts.sparkline;
@@ -250,9 +250,9 @@ PARCOURS = [
         const langue = localStorage.getItem('wealth-dashboard:lang');
         const reduit = window.matchMedia;
         const el = s => document.querySelector('#view ' + s);
-        /* Ce que la vue transmet a la courbe du portefeuille, lu au passage :
-           le dessin ne dit pas quel nombre porte son dernier point. */
-        let recu = null;
+        /* Marches ne trace aucune petite courbe : un appel de la vue est compte,
+           et le parcours echoue s'il en voit un. */
+        let traces = 0;
         try {
           await new Promise((ok, ko) => {
             const script = document.createElement('script');
@@ -261,44 +261,23 @@ PARCOURS = [
             document.head.append(script);
           });
           Store.save = () => {};
-          Charts.sparkline = (zone, valeurs, opts) => {
-            if (zone && zone.id === 'ptfSpark') recu = { valeurs, opts };
-            return tracer(zone, valeurs, opts);
-          };
+          Charts.sparkline = (zone, valeurs, opts) => { traces++; return tracer(zone, valeurs, opts); };
           window.matchMedia = query => query === '(prefers-reduced-motion: reduce)' ? { matches: true } : reduit.call(window, query);
-          const an = Number(todayISO().slice(0, 4)), mois = Number(todayISO().slice(5, 7));
-          const jour = d => d.toISOString().slice(0, 10);
-          /* Deux releves dans l'annee ecoulee ; `peaAncien` regle le depart de
-             la courbe, au-dessus ou au-dessous du total du jour. */
-          const poser = (peaAncien, modifier) => {
-            Fixture.poser(s => {
-              const photo = s.monthly[0];
-              s.monthly = [
-                { ...photo, date: jour(new Date(Date.UTC(an - 1, mois - 1, 1))), v: { ...photo.v, c_pea: peaAncien } },
-                { ...photo, date: jour(new Date(Date.UTC(an, mois - 7, 1))), v: { ...photo.v, c_pea: 9100 } },
-              ];
-              if (modifier) modifier(s);
-            });
-            recu = null; posRole = 'tous'; posCompte = 'tous';
+          const poser = modifier => {
+            Fixture.poser(modifier);
+            posRole = 'tous'; posCompte = 'tous';
             render();
           };
           const baisse = getComputedStyle(document.documentElement).getPropertyValue('--critical').trim();
-          const dernierPoint = () => [...document.querySelectorAll('#ptfSpark svg circle')].find(c => !c.classList.length);
           const filtrerCore = () => cliquerVisible('[data-action="filtrer-role"][data-role="core"]');
 
-          poser(7300);
-          const total = el('.ptf-total'), svg = el('#ptfSpark svg'), compo = el('.ptf-compo');
-          if (!total || !svg || !compo) return 'le total, la courbe ou la composition du portefeuille manque';
+          poser();
+          const total = el('.ptf-total'), compo = el('.ptf-compo');
+          if (!total || !compo) return 'le total ou la composition du portefeuille manque';
           if (!total.textContent.includes(fmtEUR(stockTotals().balance))) return 'le grand chiffre n’est pas la valeur du portefeuille';
-          if (!recu || Math.abs(recu.valeurs[recu.valeurs.length - 1] - stockTotals().balance) > 0.005)
-            return 'le dernier point de la courbe n’est pas le total affiché';
-          if (recu.opts.format !== fmtEUR) return 'la bulle de la courbe n’écrit pas le montant comme le total';
-          const g = svg.getBoundingClientRect(), t = total.getBoundingClientRect(), c = compo.getBoundingClientRect();
-          if (!(g.top >= t.bottom && c.top >= g.bottom && g.height >= 90))
-            return 'la courbe ne tient pas entre le total et la composition';
-          if (document.querySelectorAll('#view .ptf-graphique .hero-dates span').length !== 2) return 'les dates de la courbe manquent';
-          if (svg.querySelector('#degradeSousDepart') || svg.querySelector('clipPath'))
-            return 'une courbe qui monte ne porte aucun aplat de baisse';
+          if (compo.getBoundingClientRect().top < total.getBoundingClientRect().bottom) return 'la composition ne suit pas le total';
+          if (el('#ptfSpark') || el('.ptf-graphique') || el('.card.ptf .hero-spark') || traces)
+            return 'la carte du portefeuille trace une courbe';
           if (document.documentElement.scrollWidth > innerWidth + 1) return 'Marchés déborde à 375 px';
           if (el('.total-vus')) return 'le sous-total redit le portefeuille quand la liste montre tout';
 
@@ -308,39 +287,13 @@ PARCOURS = [
             return 'le sous-total manque sous un filtre qui retire une ligne';
 
           /* Un filtre qui garde tout : le sous-total redirait le total. */
-          poser(7300, s => { s.positions.forEach(p => { p.role = 'core'; }); });
+          poser(s => { s.positions.forEach(p => { p.role = 'core'; }); });
           if (!filtrerCore() || posRole !== 'core') return 'le filtre de rôle manque ou ne filtre pas';
           if (el('.total-vus')) return 'un filtre qui garde toutes les lignes pose encore un sous-total';
 
-          /* Un depart au-dessus du jour : le creux se remplit, le trait et
-             son dernier point gardent leur encre. */
-          poser(20000);
-          const encreCourbe = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-          if (!el('#ptfSpark svg #degradeSousDepart')
-              || el('#ptfSpark svg polyline').getAttribute('stroke') !== encreCourbe
-              || dernierPoint()?.getAttribute('fill') !== encreCourbe)
-            return 'sous son niveau de départ, la courbe ne remplit pas le creux, ou son trait change d’encre';
-          /* Ici la courbe ne fait que descendre : rien ne depasse le depart,
-             la moitie du dessus est vide et celle du dessous porte tout. */
-          const formes = [...document.querySelectorAll('#ptfSpark svg polygon')];
-          const traitPtf = el('#ptfSpark svg polyline').getAttribute('points');
-          const yDep = traitPtf.split(' ')[0].split(',')[1];
-          if (formes.length !== 2 || formes.some(p => !p.getAttribute('points').startsWith('0,' + yDep + ' ' + traitPtf + ' '))
-              || formes[1].getAttribute('fill') !== 'url(#degradeSousDepart)'
-              || formes[1].getBoundingClientRect().height < 1)
-            return 'une courbe qui ne fait que descendre ne remplit pas son creux depuis le niveau de départ';
-
-          /* Du cash a investir hors des comptes de marche : le total ne se
-             compare plus aux releves, la carte se passe de courbe. */
-          poser(7300, s => {
-            s.comptes.find(x => x.id === 'c_livret').cash.push({ montant: 500, affectation: 'investir' });
-          });
-          if (el('#ptfSpark') || recu) return 'une courbe est tracée alors que le total ne se compare pas aux relevés';
-          if (!el('.ptf-total') || !el('.ptf-compo') || !el('.ptf-gain')) return 'sans courbe, la carte perd un de ses blocs';
-
           /* LE FRANCHISSEMENT, sur une serie choisie : elle monte, passe sous
-             son depart, puis remonte. La page ne porte plus de courbe a ce
-             moment, donc aucun identifiant de degrade n'existe en double. Sur
+             son depart, puis remonte. La page ne porte aucune courbe, donc
+             aucun identifiant de degrade n'existe en double. Sur
              96 px de haut, [100, 120, 80, 110] pose le depart a 48 px et le
              sommet a 4 px. */
           const zone = document.createElement('div');
@@ -413,6 +366,24 @@ PARCOURS = [
             if (lire(2, 'pointerdown') !== accent) return 'le curseur change d’encre sur un point sous le départ';
             if (lire(3, 'pointermove') !== accent) return 'le curseur change d’encre sur un point au-dessus du départ';
 
+            /* Une serie qui ne fait que monter : aucun aplat de baisse. */
+            dessiner([100, 110, 120, 130], { sousDepart: true });
+            if (zone.querySelector('#degradeSousDepart') || zone.querySelector('clipPath'))
+              return 'une courbe qui monte porte un aplat de baisse';
+            /* Une serie qui ne fait que descendre : rien ne depasse le depart,
+               la moitie du dessus est vide et celle du dessous porte tout. Le
+               trait et son dernier point gardent leur encre. */
+            dessiner([130, 120, 110, 100], { sousDepart: true });
+            const traitBas = zone.querySelector('svg polyline').getAttribute('points');
+            const yDepart = traitBas.split(' ')[0].split(',')[1];
+            if (moities().length !== 2
+                || moities().some(p => !p.getAttribute('points').startsWith('0,' + yDepart + ' ' + traitBas + ' '))
+                || moities()[1].getAttribute('fill') !== 'url(#degradeSousDepart)'
+                || moities()[1].getBoundingClientRect().height < 1)
+              return 'une courbe qui ne fait que descendre ne remplit pas son creux depuis le niveau de départ';
+            if (zone.querySelector('svg polyline').getAttribute('stroke') !== accent || point()?.getAttribute('fill') !== accent)
+              return 'une courbe qui ne fait que descendre change d’encre';
+
             /* Moins d'un pixel sous le depart : rien ne change. */
             const commeAvant = () => !zone.querySelector('clipPath') && !arrets('degradeSousDepart').length
               && arrets('degradePatrimoine').length === 2 && moities().length === 1
@@ -444,7 +415,7 @@ PARCOURS = [
           /* Sept chiffres avant la virgule, dans les deux langues. */
           for (const code of ['fr', 'en']) {
             setLang(code);
-            poser(7300, s => { s.positions.find(p => p.id === 'p_etf').qty = 13715; });
+            poser(s => { s.positions.find(p => p.id === 'p_etf').qty = 13715; });
             const montant = el('.ptf-total');
             if (stockTotals().balance < 1e6 || !montant) return 'le portefeuille à sept chiffres ne se pose pas';
             const corps = parseFloat(getComputedStyle(montant).fontSize);
@@ -452,6 +423,7 @@ PARCOURS = [
                 || document.documentElement.scrollWidth > innerWidth + 1)
               return 'un montant à sept chiffres ne tient pas sur une ligne à 375 px (' + code + ')';
           }
+          if (traces) return 'Marchés a tracé une petite courbe';
           return true;
         } finally {
           if (langue == null) localStorage.removeItem('wealth-dashboard:lang');
@@ -466,18 +438,18 @@ PARCOURS = [
         """,
     ),
     (
-        "Marchés sur mobile : un seul chiffre sous la valeur, son détail, la courbe légendée, aucune période",
+        "Marchés sur mobile : la valeur, sa composition et le jour, ni gain cumulé ni courbe",
         "#/positions", "positions", 375,
         r"""
         const precedent = Store.state, sauver = Store.save, tracer = Charts.sparkline;
-        const fetchAvant = window.fetch, masqueAvant = montantsMasques;
+        const fetchAvant = window.fetch;
         const role = posRole, compte = posCompte;
-        const langue = localStorage.getItem('wealth-dashboard:lang');
         const el = s => document.querySelector('#view ' + s);
         const tous = s => [...document.querySelectorAll('#view ' + s)];
-        let recu = null;
-        /* Plus rien ne demande un historique de cours : un appel a cette route
-           est compte, et le parcours echoue s'il en voit un. */
+        /* Marches ne trace aucune petite courbe et ne demande aucun historique
+           de cours : chaque appel est compte, et le parcours echoue s'il en
+           voit un. */
+        let traces = 0;
         const historique = [];
         try {
           await new Promise((ok, ko) => {
@@ -487,178 +459,105 @@ PARCOURS = [
             document.head.append(script);
           });
           Store.save = () => {};
-          montantsMasques = false;
-          Charts.sparkline = (zone, valeurs, opts) => {
-            if (zone && zone.id === 'ptfSpark') recu = { valeurs, opts };
-            return tracer(zone, valeurs, opts);
-          };
+          Charts.sparkline = (zone, valeurs, opts) => { traces++; return tracer(zone, valeurs, opts); };
           window.fetch = (url, options) => {
             if (String(url).includes('/api/history')) historique.push(String(url));
             return fetchAvant.call(window, url, options);
           };
-          const an = Number(todayISO().slice(0, 4)), mois = Number(todayISO().slice(5, 7));
-          const jour = d => d.toISOString().slice(0, 10);
           const s = t => Math.floor(t / 1000);
           const vente = (id, plus = {}) => ({ id, date: todayISO(), name: 'Titre ' + id, isin: '', symbol: '',
             assetClass: 'actions', role: 'core', account: 'c_cto', cashAccount: 'c_cto', qty: 10, price: 110,
             currency: 'EUR', fxSell: 1, buyPrice: 100, fxBuy: 1, gross: 1100, invested: 1000, realised: 100,
             note: '', typeActif: 'titre', ...plus });
-          /* Deux releves, dont un de plus de deux ans : la carte n'a pas de
-             fenetre, elle les trace tous. */
+          /* Des cours du jour et une cloture de la veille : le jour se calcule. */
           const poser = (plus = () => {}) => {
             Fixture.poser(e => {
-              const photo = e.monthly[0];
-              e.monthly = [
-                { ...photo, date: jour(new Date(Date.UTC(an - 2, mois - 1, 1))), v: { ...photo.v, c_pea: 7300 } },
-                { ...photo, date: jour(new Date(Date.UTC(an, mois - 7, 1))), v: { ...photo.v, c_pea: 9100 } },
-              ];
               for (const p of e.positions) { p.quoteTime = s(Date.now()) - 1; p.prevClose = p.price * 0.99; }
               plus(e);
             });
-            recu = null;
             posRole = 'tous'; posCompte = 'tous';
             render();
           };
-          const gainEcrit = () => el('.card.ptf > .ptf-gain');
-          const lignes = () => tous('.card.ptf > .ptf-gain > .ptf-pv-sec');
-          const tracee = () => !!el('#ptfSpark svg polyline');
-          const deborde = () => document.documentElement.scrollWidth > innerWidth + 1
-            || tous('.card.ptf > .ptf-gain > p, .ptf-legende').some(x => x.getBoundingClientRect().right > innerWidth + 1);
+          /* Ce que la page ne porte nulle part, carte rendue ou non. */
+          const mesure = () => {
+            if (tous('.ptf-gain, .ptf-gain-seul, .ptf-graphique, .ptf-legende, #ptfSpark, .card.ptf .hero-spark').length)
+              return 'un bloc de gain ou de courbe';
+            if (tous('[data-action="periode-marches"], [data-action="courbe-marches"], .ptf-periodes').length)
+              return 'un choix de période ou de courbe';
+            if (document.querySelector('#view').textContent.includes('Gain hors versements')) return 'un gain hors versements';
+            if (traces) return 'une petite courbe tracée';
+            if (historique.length) return 'un historique de cours demandé : ' + historique[0];
+            return '';
+          };
+          let faute;
 
-          /* 1. Des positions et des ventes : un chiffre sous le total, deux
-             lignes qui le composent, puis la courbe et sa legende. */
+          /* 1. Des positions et des ventes : le total, de quoi il est fait,
+             puis le jour. Rien ne mesure une performance dans le temps. */
           poser(e => { e.sales = [vente('a'), vente('b', { realised: -40, invested: 1140 })]; });
-          const gain = gainHorsVersements(), total = stockTotals().balance;
-          if (gain.latent == null || gain.realise == null || gain.pctLatent == null)
-            return 'la fixture ne donne pas les deux termes du gain';
-          if (tous('[data-action="periode-marches"], .ptf-periodes, .ptf-periode, .ptf-courbe-muette').length)
-            return 'la carte offre encore une période, ou écrit encore un chiffre de période';
-          const ordre = ['.ptf-total', '.ptf-gain', '.ptf-graphique', '.ptf-compo', '.ptf-jour'].map(x => el('.card.ptf > ' + x));
+          const st = stockTotals();
+          const ordre = ['.ptf-lab', '.ptf-total', '.ptf-compo', '.ptf-jour'].map(x => el('.card.ptf > ' + x));
           if (ordre.some(x => !x)) return 'la carte perd un de ses blocs';
           const hauts = ordre.map(x => x.getBoundingClientRect().top);
-          if (hauts.some((y, i) => i && y < hauts[i - 1])) return 'la carte ne suit pas l’ordre total, gain, courbe, composition, jour';
-          const chiffres = tous('.card.ptf > .ptf-gain .ptf-pv-val');
-          if (chiffres.length !== 1 || !chiffres[0].textContent.includes(fmtSigned(gain.montant))
-              || !chiffres[0].classList.contains(cls(gain.montant)))
-            return 'le gain hors versements n’est pas écrit une fois, à sa couleur, sous le total';
-          if (chiffres[0].textContent.includes('%')) return 'avec des ventes, le gain entier porte un pourcentage';
-          if (chiffres[0].getBoundingClientRect().top > el('.card.ptf > .ptf-gain .ptf-pv-lab').getBoundingClientRect().top)
-            return 'sur téléphone, le chiffre ne précède pas son intitulé';
-          if (!el('.card.ptf > .ptf-gain .ptf-pv-lab').textContent.includes(trad('Gain hors versements')) || !el('.card.ptf > .ptf-gain .aide'))
-            return 'le chiffre n’a pas son intitulé ou son aide';
-          if (lignes().length !== 2) return 'le détail ne tient pas en deux lignes : ' + lignes().length;
-          if (!lignes()[0].textContent.startsWith(trad('Plus-value latente : {m}').split('{')[0])
-              || !lignes()[0].textContent.includes(fmtSigned(gain.latent))
-              || !lignes()[0].textContent.includes(fmtSignedPct(gain.pctLatent)))
-            return 'la première ligne ne nomme pas la plus-value latente, son montant et son pourcentage';
-          if (!lignes()[1].textContent.startsWith(trad('Résultat des ventes : {m}').split('{')[0])
-              || !lignes()[1].textContent.includes(fmtSigned(gain.realise)) || lignes()[1].textContent.includes('%'))
-            return 'la seconde ligne ne nomme pas le résultat des ventes, sans pourcentage';
-          const rangs = lignes().map(x => x.getBoundingClientRect());
-          if (rangs[1].top < rangs[0].bottom - 1 || rangs.some(r => r.left > rangs[0].left + 1))
-            return 'les deux lignes du détail ne prennent pas chacune leur rangée';
-          if (!tracee() || !recu || recu.valeurs.length !== 3) return 'la courbe ne trace pas les deux relevés puis le jour';
-          if (Math.abs(recu.valeurs[recu.valeurs.length - 1] - total) > 0.005) return 'la courbe ne finit pas sur le total';
-          if (Math.abs(recu.valeurs[0] - valeurMarchesDuReleve(Store.state.monthly[0])) > 0.005)
-            return 'la courbe ne part pas du premier relevé, vieux de deux ans';
-          if (!el('#ptfSpark svg .spark-depart')) return 'le niveau de départ n’a pas son repère';
-          if (tous('.ptf-graphique .hero-dates span').length !== 2) return 'les dates de la courbe manquent';
-          const legende = el('.ptf-graphique .ptf-legende');
-          if (!legende || !legende.textContent.includes(trad('Valeur du portefeuille, versements compris')))
-            return 'la courbe ne dit pas ce qu’elle trace';
-          if (!legende.querySelector('.hors-ecran') || !legende.querySelector('.hors-ecran').textContent.includes(courbeMarchesRendue.depuis))
-            return 'le lecteur d’écran ne reçoit pas le mois du départ';
-          if (el('.ptf-graphique .ptf-pv-val') || el('.ptf-graphique button')) return 'la courbe porte encore un chiffre ou un bouton';
+          if (hauts.some((y, i) => i && y < hauts[i - 1])) return 'la carte ne suit pas l’ordre total, composition, jour';
+          if ((faute = mesure())) return 'avec des positions et des ventes, Marchés porte encore ' + faute;
+          if (!ordre[1].textContent.includes(fmtEUR(st.balance))) return 'le grand chiffre n’est pas la valeur du portefeuille';
+          const parts = () => tous('.card.ptf > .ptf-compo dd').map(x => x.textContent.trim());
+          if (parts().length !== 2 || parts()[0] !== fmtEUR(st.invested) || parts()[1] !== fmtEUR(st.cashToInvest))
+            return 'la composition n’écrit pas les placements puis les espèces, et rien d’autre';
+          /* Du total a la composition, ni pourcentage ni montant signe : ces
+             lignes disent une valeur et ses parts, pas ce qu'elles ont rapporte. */
+          if (/%|[+−]\s?\d/.test(ordre.slice(0, 3).map(x => x.textContent).join(' ')))
+            return 'du total à la composition, la carte porte un pourcentage ou un montant signé';
+          /* Le jour, lui, garde son montant et son pourcentage. */
           const j = dayPerformance();
-          if (!j.lignes.length || j.toutHorsSeance) return 'la fixture ne donne pas de chiffre du jour';
-          if (!el('.ptf-jour .ptf-pv-val') || !el('.ptf-jour .ptf-pv-val').textContent.includes(fmtSigned(j.eur)))
-            return 'la section du jour n’écrit plus son chiffre';
-          if (deborde()) return 'Marchés déborde à 375 px';
+          if (!j.lignes.length || j.toutHorsSeance || j.pct == null) return 'la fixture ne donne pas de chiffre du jour';
+          const chiffreJour = el('.card.ptf > .ptf-jour .ptf-pv-val');
+          if (!chiffreJour || !chiffreJour.textContent.includes(fmtSigned(j.eur))
+              || !chiffreJour.textContent.includes(fmtSignedPct(j.pct)) || !chiffreJour.classList.contains(cls(j.eur)))
+            return 'la section du jour n’écrit plus son montant, son pourcentage et sa couleur';
+          if (document.documentElement.scrollWidth > innerWidth + 1) return 'Marchés déborde à 375 px';
+          if (!el('[data-anchor="ventes"]')) return 'le journal des ventes ne se rend plus';
 
-          /* 2. Des montants longs et les deux reserves : chaque ligne tient dans
-             l'ecran, en francais puis en anglais. */
+          /* 1 bis. Une ligne saisie a la main sur un compte de marche : une
+             troisieme part, et les trois montants ecrits font le total ecrit. */
+          poser(e => { e.comptes.find(x => x.id === 'c_pea').lignes.push({ id: 'l_main', classe: 'actions',
+            libelle: 'Ligne saisie', valeur: 250, prixDeRevient: 200, quantite: 1, dateAcquisition: '' }); });
+          if (parts().length !== 3 || parts()[0] !== fmtEUR(st.invested) || parts()[1] !== fmtEUR(st.cashToInvest)
+              || parts()[2] !== fmtEUR(250))
+            return 'une ligne saisie à la main n’a pas sa part, après les placements et les espèces : ' + parts().join(' | ');
+          if (el('.card.ptf > .ptf-total').textContent.trim() !== fmtEUR(st.invested + st.cashToInvest + 250))
+            return 'avec une troisième part, le total écrit n’est pas la somme des trois montants écrits';
+          if ((faute = mesure())) return 'avec une troisième part, Marchés porte encore ' + faute;
+
+          /* 2. Des placements et des especes qui se compensent : le total est
+             nul, ses parts ne le sont pas, la carte reste. */
           poser(e => {
-            e.positions[0].qty = 1200000;
-            e.positions[1].buyPrice = 0;
-            e.sales = [vente('a', { qty: 100000, gross: 11000000, invested: 10000000, realised: 1000000 }),
-                       vente('b', { buyPrice: 0 })];
+            const especes = e.comptes.find(x => x.id === 'c_pea').cash.find(x => x.affectation === 'investir');
+            especes.montant = num(especes.montant) - st.balance;
           });
-          const gros = gainHorsVersements();
-          if (!gros.sansBase || !gros.ventesEcartees || Math.abs(gros.montant) < 1e6) return 'la fixture longue ne donne pas deux réserves et sept chiffres';
-          if (lignes().length !== 3 || !lignes()[2].textContent.includes(trad('hors {n} sans prix d’achat').replace('{n}', gros.sansBase))
-              || !lignes()[2].textContent.includes(trad('hors {n} vente(s) sans résultat calculable').replace('{n}', gros.ventesEcartees)))
-            return 'les deux réserves ne suivent pas le détail, sur leur ligne';
-          if (deborde()) return 'des montants longs débordent à 375 px';
-          setLang('en'); render();
-          if (lignes().length !== 3 || !lignes()[0].textContent.startsWith('Unrealised gain:') || !lignes()[1].textContent.startsWith('Result of sales:'))
-            return 'le détail n’est pas traduit';
-          if (!el('.ptf-graphique .ptf-legende').textContent.includes('Portfolio value, deposits included')) return 'la légende n’est pas traduite';
-          if (deborde()) return 'en anglais, des montants longs débordent à 375 px';
-          if (langue == null) localStorage.removeItem('wealth-dashboard:lang');
-          else localStorage.setItem('wealth-dashboard:lang', langue);
-          setLang(langue || 'fr');
+          const nul = stockTotals();
+          if (Math.abs(nul.balance) > 0.005 || nul.invested < 1 || nul.cashToInvest > -1)
+            return 'la fixture ne donne pas des placements et des espèces qui se compensent';
+          if (!el('.card.ptf > .ptf-total') || tous('.card.ptf > .ptf-compo dd').length !== 2)
+            return 'un total nul fait de deux parts ne garde pas sa carte';
+          if ((faute = mesure())) return 'sur un total nul, Marchés porte encore ' + faute;
 
-          /* 3. Montants masques : ni le chiffre, ni son detail, ni l'aide ne
-             laissent lire un montant ; le pourcentage, lui, reste. */
-          poser(e => { e.sales = [vente('a')]; });
-          montantsMasques = true; render();
-          const chiffresLus = t => /\d{3,}/.test(String(t).replace(/\s/g, ''));
-          if (chiffresLus(gainEcrit().textContent)) return 'montants masqués, le gain ou son détail laisse lire un montant';
-          if (!lignes()[0].textContent.includes('%')) return 'montants masqués, le pourcentage des positions a disparu';
-          if (chiffresLus(gainEcrit().querySelector('.aide').getAttribute('data-aide')))
-            return 'montants masqués, l’aide du gain laisse lire un montant';
-          montantsMasques = false;
-
-          /* 4. Sans vente : le gain est la plus-value latente, son pourcentage
-             monte en tete, et une ligne le dit. */
-          poser();
-          const seules = gainHorsVersements();
-          if (seules.realise !== null) return 'la fixture sans vente en compte une';
-          if (!el('.card.ptf > .ptf-gain .ptf-pv-val').textContent.includes(fmtSigned(seules.montant))
-              || !el('.card.ptf > .ptf-gain .ptf-pv-val').textContent.includes(fmtSignedPct(seules.pctLatent)))
-            return 'sans vente, le chiffre n’est pas la plus-value latente avec son pourcentage';
-          if (lignes().length !== 1 || lignes()[0].textContent.trim() !== trad('Plus-value latente de tes positions détenues'))
-            return 'sans vente, une ligne ne dit pas que le gain est la plus-value latente';
-
-          /* 5. Sans aucun prix d'achat : le gain se dit indisponible, sans
-             repli sur l'ecart de valeur, et la courbe reste. */
-          poser(e => { for (const p of e.positions) p.buyPrice = 0; });
-          if (gainHorsVersements().montant !== null) return 'la fixture sans prix d’achat donne encore un gain';
-          const muet = el('.card.ptf > .ptf-gain .ptf-pv-val');
-          if (!muet || !muet.classList.contains('muted') || muet.textContent.trim() !== trad('Indisponible'))
-            return 'sans gain calculable, la carte ne le dit pas indisponible';
-          if (/\d/.test(gainEcrit().textContent)) return 'sans gain calculable, un autre chiffre prend sa place';
-          if (!tracee()) return 'sans gain calculable, la courbe disparaît';
-
-          /* 6. Sans releves comparables : pas de courbe, ni de legende, et le
-             gain reste. */
-          poser(e => {
-            e.sales = [vente('a')];
-            e.comptes.find(x => x.id === 'c_livret').cash.push({ montant: 500, affectation: 'investir' });
-          });
-          if (el('#ptfSpark') || el('.ptf-graphique') || el('.ptf-legende') || recu) return 'une courbe est tracée alors que le total ne se compare pas aux relevés';
-          if (!el('.card.ptf > .ptf-gain .ptf-pv-val') || !el('.card.ptf > .ptf-gain .ptf-pv-val').textContent.includes(fmtSigned(gainHorsVersements().montant)))
-            return 'sans courbe, le gain hors versements disparaît';
-          if (historique.length) return 'un historique de cours a été demandé : ' + historique[0];
-
-          /* 7. Un portefeuille qui ne vaut plus rien : la composition n'a aucune
-             part, la carte ne se rend pas, et la perte garde une carte a elle. */
+          /* 3. Un portefeuille qui ne vaut plus rien : la composition n'a aucune
+             part, la carte ne se rend pas, et rien ne la remplace. Les lignes
+             de titres restent. */
           Fixture.poser(e => {
             for (const p of e.positions) p.price = 0;
             e.comptes.find(x => x.id === 'c_pea').cash = [];
           });
           render();
-          const perte = gainHorsVersements();
           if (el('.card.ptf')) return 'un portefeuille sans valeur rend encore sa carte';
-          if (perte.montant == null || perte.montant >= 0) return 'la fixture sans valeur ne donne pas de perte';
-          if (!el('.ptf-gain-seul .ptf-pv-val') || !el('.ptf-gain-seul .ptf-pv-val').textContent.includes(fmtSigned(perte.montant)))
-            return 'un portefeuille sans valeur ne dit plus sa perte';
+          if ((faute = mesure())) return 'sans valeur, Marchés porte encore ' + faute;
+          if (!el('[data-anchor="titres"]')) return 'un portefeuille sans valeur perd ses lignes de titres';
 
-          /* 8. La derniere position vendue : la carte du portefeuille ne se rend
-             plus, et le gain, entierement realise, garde une carte a lui, sans
-             pourcentage. */
+          /* 4. La derniere position vendue : plus de carte du portefeuille, et
+             le journal des ventes garde les resultats. */
           Fixture.poser();
-          const avantVentes = gainHorsVersements();
+          const detenues = Store.state.positions.length;
           for (const p of [...Store.state.positions]) {
             const destination = destinationAuto(p.account);
             const v = sellPosition({ index: Store.state.positions.indexOf(p), qty: p.qty, price: p.price, fxSell: 1,
@@ -666,24 +565,14 @@ PARCOURS = [
             if (v.erreur) return 'la vente de ' + p.name + ' ne passe pas : ' + v.erreur;
           }
           render();
-          const realise = gainHorsVersements();
+          if (Store.state.positions.length || Store.state.sales.length !== detenues) return 'la fixture ne vend pas toutes ses lignes';
           if (el('.card.ptf')) return 'sans position, la carte du portefeuille se rend encore';
-          if (realise.latent !== null || realise.montant == null) return 'toutes lignes vendues, le gain n’est pas entièrement réalisé';
-          if (Math.abs(realise.montant - avantVentes.montant) > 0.011) return 'vendre au cours du jour a changé le gain hors versements';
-          const seul = el('.ptf-gain-seul .ptf-pv-val');
-          if (!seul || !seul.textContent.includes(fmtSigned(realise.montant))) return 'la dernière position vendue, le gain disparaît de Marchés';
-          if (seul.textContent.includes('%')) return 'des ventes seules portent un pourcentage';
-          if (!el('.ptf-gain-seul .ptf-pv-sec') || el('.ptf-gain-seul .ptf-pv-sec').textContent.trim() !== trad('Résultat de tes ventes enregistrées'))
-            return 'le gain seul ne dit pas qu’il est le résultat des ventes';
-          if (!el('.ptf-gain-seul .aide')) return 'le gain seul n’a pas son aide';
+          if ((faute = mesure())) return 'sans position, Marchés porte encore ' + faute;
+          if (!el('[data-anchor="ventes"]')) return 'la dernière position vendue, le journal des ventes disparaît';
           return true;
         } finally {
-          if (langue == null) localStorage.removeItem('wealth-dashboard:lang');
-          else localStorage.setItem('wealth-dashboard:lang', langue);
-          setLang(langue || 'fr');
           window.fetch = fetchAvant;
           Charts.sparkline = tracer;
-          montantsMasques = masqueAvant;
           Store.save = sauver;
           Store.state = precedent;
           posRole = role; posCompte = compte;

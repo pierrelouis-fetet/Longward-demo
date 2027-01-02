@@ -1942,67 +1942,58 @@ suite('La carte Portefeuille se lit de haut en bas', () => {
        composition n'expliquerait pas le total qu'elle annonce. */
     vrai(/label: 'Autres lignes'/.test(c), 'le troisième terme a sa ligne');
     Fixture.poser();
+    const sans = stockTotals();
+    pres(sans.balance, sans.invested + sans.cashToInvest, 'sans ligne saisie à la main, deux parts font le total');
+    Fixture.poser(e => { e.comptes.find(x => x.id === 'c_pea').lignes.push({ id: 'l_main', classe: 'actions',
+      libelle: 'Ligne saisie', valeur: 250, prixDeRevient: 200, quantite: 1, dateAcquisition: '' }); });
     const st = stockTotals();
-    pres(st.invested + st.cashToInvest + (st.balance - st.invested - st.cashToInvest),
-      st.balance, 'et les trois font le total');
+    pres(st.invested, sans.invested, 'une ligne saisie à la main n’est pas un placement coté');
+    pres(st.cashToInvest, sans.cashToInvest, 'ni des espèces');
+    pres(st.balance - st.invested - st.cashToInvest, 250, 'elle fait la troisième part');
+    pres(st.balance, sans.balance + 250, 'et les trois font le total');
   });
 
-  test('le gain est un bloc à part, avec son explication', () => {
-    const c = carte(), a = app();
-    const entre = (debut, fin) => a.slice(a.indexOf(debut), a.indexOf(fin));
-    /* Le bloc du gain se rend sous le total, avant la courbe et la
-       composition, par sa propre fonction : il ne s'additionne pas aux lignes
-       du dessous. */
-    const rang = c.indexOf('blocGainMarches(gainHorsVersements())');
-    vrai(c.indexOf('ptf-total') >= 0 && rang > c.indexOf('ptf-total')
-      && rang < c.indexOf('blocCourbeMarches(cm)') && rang < c.indexOf('<dl class="ptf-compo">'),
-      'il ne rejoint pas les lignes de composition');
-    const bloc = entre('function blocGainMarches(', 'function carteGainSeul(');
-    vrai(/<div class="ptf-pv ptf-gain">/.test(bloc), 'c’est un bloc à lui');
-    vrai(/trad\('Gain hors versements'\)\}\$\{ecrit \? ecrit\.aide : aideGainMarches\(gain\)\}/.test(bloc),
-      'son intitulé porte une aide');
-    /* `aide()` rend un span avec `role` et `tabindex`, et `monteAides` l'ecoute :
-       le clic, le toucher et le clavier y arrivent deja. Rien a reinventer. */
-    vrai(/role="button"[\s\S]{0,80}tabindex="0"/.test(a.slice(a.indexOf('function aide('))),
-      'et cette aide est atteignable au clavier');
-    /* L'AIDE NE DIT QUE CE QUI EST VRAI DU MOTEUR. Les ventes du journal
-       entrent dans le chiffre, avec la base de frais que le journal leur
-       connait ; les dividendes ne sont suivis nulle part, et le taire
-       laisserait croire a un rendement total. Rien sur l'impot. */
-    const bulle = entre('function aideGainMarches(', 'function gainMarchesEcrit(')
-      .replace(/\/\*[\s\S]*?\*\//g, '');
-    vrai(/le résultat de tes ventes enregistrées/.test(bulle), 'l’explication compte les ventes enregistrées');
-    vrai(/Longward ne suit aucun dividende/.test(bulle), 'et nomme ce qu’il ne suit pas');
-    vrai(!/impôt|fiscal/.test(bulle), 'sans rien affirmer que le moteur ignore');
-    /* LE DETAIL SE DIT SOUS LE CHIFFRE. Sans lui, on cherche la plus-value
-       latente sans la trouver, et le gain se lit comme elle. */
-    vrai(/trad\('Plus-value latente : \{m\}'\)/.test(entre('function gainMarchesEcrit(', 'function blocGainMarches(')),
-      'le détail est écrit sous le chiffre');
-    /* ET LE COUT D'ACHAT N'EST PAS UNE ACTION : un lien pointille le
-       ravalerait au rang d'un renvoi. Le montant reste atteignable, le panneau
-       de la plus-value l'ecrit sous son total. */
-    vrai(!/data-apercu="investiTitres"/.test(c + bloc), 'le coût d’achat n’est plus un bouton');
-    const a2 = app();
-    vrai(/trad\('sur.investis', 'sur'\)\} \$\{fmtEUR0\(pnl\.invested\)\}/.test(a2),
+  test('la carte ne porte ni gain cumulé ni courbe', () => {
+    const a = app(), store = lireSource('assets/store.js');
+    /* La carte elle-meme, de son ouverture a sa fermeture : bornee sur ses
+       balises, pour que le tableau des lignes, plus bas, n'y entre pas. */
+    const d = a.indexOf('<div class="card repart ptf">');
+    const c = a.slice(d, a.indexOf('${sectionJour()}', d));
+    vrai(d >= 0 && c.length > 200, 'la carte est trouvable');
+    /* ELLE DIT CE QUE VAUT LE PORTEFEUILLE, DE QUOI IL EST FAIT, PUIS CE QUE
+       LE JOUR A CHANGE. Une performance dans le temps demande tous les
+       mouvements, dates et avec leurs quantites : le journal ne les garantit
+       pas, et la carte n'en ecrit aucune. */
+    vrai(c.indexOf('<p class="ptf-total">') >= 0
+      && c.indexOf('<p class="ptf-total">') < c.indexOf('<dl class="ptf-compo">'),
+      'le total, puis la composition, puis le jour');
+    vrai(!/ptf-gain|ptf-graphique|ptfSpark|hero-spark|ptf-legende/.test(c), 'ni bloc de gain ni courbe');
+    vrai(!/fmtSigned|fmtPct|fmtSignedPct|cls\(/.test(c), 'du total à la composition, ni montant signé ni pourcentage');
+    for (const nom of ['gainHorsVersements', 'courbeMarches', 'pointsMarches', 'marchesDuJour',
+                       'blocGainMarches', 'carteGainSeul', 'blocCourbeMarches']) {
+      vrai(!new RegExp('\\b' + nom + '\\b').test(a + store), `${nom} n’existe plus`);
+    }
+    /* LE JOUR GARDE SON MONTANT ET SON POURCENTAGE : il ne mesure pas une
+       performance cumulee, il dit ce que la seance a change. */
+    const jour = a.slice(a.indexOf('function sectionJour('), a.indexOf('function sectionJour(') + 3000);
+    vrai(/fmtSigned\(j\.eur\)\}\$\{j\.pct == null \? '' : ` \(\$\{fmtSignedPct\(j\.pct\)\}\)`\}/.test(jour),
+      'la section du jour écrit toujours son montant et son pourcentage');
+    /* LE COUT D'ACHAT N'EST PAS UNE ACTION : un lien pointille le ravalerait
+       au rang d'un renvoi. Le montant reste atteignable, le panneau de la
+       plus-value l'ecrit sous son total. */
+    vrai(!/data-apercu="investiTitres"/.test(c), 'le coût d’achat n’est pas un bouton');
+    vrai(/trad\('sur.investis', 'sur'\)\} \$\{fmtEUR0\(pnl\.invested\)\}/.test(a),
       'et le panneau de la plus-value le porte toujours');
   });
 
   test('une base absente ne devient jamais zéro', () => {
     /* Sans prix d'achat, "valeur moins zero" rendrait la valeur entiere : le
        chiffre le plus faux de l'application serait aussi le plus gros. */
-    const a = app();
-    const c = a.slice(a.indexOf('function gainMarchesEcrit('), a.indexOf('function carteGainSeul('));
-    vrai(/const ecrit = gain\.montant === null \? null : gainMarchesEcrit\(gain\);/.test(c),
-      'la garde précède l’écriture du chiffre');
-    vrai(/trad\('Indisponible'\)/.test(c), 'et l’écran le dit');
-    vrai(/hors \{n\} sans prix d’achat/.test(c),
-      'une base partielle se déclare aussi');
     Fixture.poser();
     Store.state.positions.forEach(p => { p.buyPrice = 0; p.manual = false; });
     const lat = latentPnl();
     eq(lat.pct, null, 'sans base, pas de pourcentage');
     pres(lat.pnl, 0, 'et pas d’euro inventé');
-    eq(gainHorsVersements().montant, null, 'ni de gain : le montant est absent, pas nul');
   });
 
   test('l’allocation et la concentration ont quitté cette carte', () => {

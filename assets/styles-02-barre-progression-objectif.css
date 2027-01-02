@@ -1168,9 +1168,7 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
 .ptf-pv-val.down { color: var(--critical); }
 .ptf-pv-val.flat, .ptf-pv-val.muted { color: var(--text-secondary); }
 .ptf-pv-sec { margin: 1px 0 0; font-size: var(--font-sm); color: var(--text-secondary); }
-.ptf-gain-seul > .ptf-gain { margin: 0; padding-top: 0; border-top: none; }
 .ptf-jour .jour-plus { margin-top: 10px; }
-.ptf-legende { margin: 6px 0 0; }
 .cpt-entete .maj-solde { margin-top: 10px; }
 .cpt-entete .maj-valeur { position: relative; margin-top: 6px; }
 .cpt-entete .maj-valeur::after {
@@ -1185,15 +1183,15 @@ table.editable input.bad { border-color: var(--critical); background: color-mix(
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     column-gap: 40px; align-items: start;
   }
-  .card.ptf { grid-template-rows: auto auto auto auto 1fr; }
+  .card.ptf { grid-template-rows: auto auto auto; }
   .card.ptf > .card-head { grid-column: 1 / -1; grid-row: 1; }
   .card.ptf > .ptf-lab { grid-column: 1; grid-row: 2; }
   .card.ptf > .ptf-total { grid-column: 1; grid-row: 3; }
-  .card.ptf > .ptf-graphique { grid-column: 1; grid-row: 4 / span 2; margin-top: 14px; }
-  .card.ptf > .ptf-gain { grid-column: 2; grid-row: 2 / span 3; }
-  .card.ptf > .ptf-compo { grid-column: 2; grid-row: 5; align-self: start; }
-  .card.ptf > .ptf-jour { grid-column: 1 / -1; grid-row: 6; }
-  .card.ptf > .ptf-gain { margin-top: 6px; padding-top: 0; border-top: none; }
+  .card.ptf > .ptf-compo {
+    grid-column: 2; grid-row: 2 / span 2; align-self: start;
+    margin-top: 6px; padding-top: 0; border-top: none;
+  }
+  .card.ptf > .ptf-jour { grid-column: 1 / -1; grid-row: 4; }
 }
 @media (hover: hover) { .repart-inerte:hover .repart-nom { color: inherit; } }
 .repart-haut { display: flex; align-items: baseline; gap: 9px; }

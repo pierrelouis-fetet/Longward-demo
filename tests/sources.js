@@ -52,8 +52,6 @@ const PARTIES_DE_TESTS = [
   'tests/39-synchronisation.tests.js',
   'tests/40-serveur.tests.js',
   'tests/41-creances-date-valeur.tests.js',
-  'tests/42-courbe-marches.tests.js',
-  'tests/43-gain-hors-versements.tests.js',
   'tests/44-pas-graphique-ventes.tests.js',
 ];
 const PARTIES_DE_TESTS_CHARGEES = new Set();

@@ -1311,16 +1311,12 @@ suite('Pièges de source', () => {
        dessous, elle, porte sa propre plage et son axe. C'est cette liaison que
        le test fige : si la courbe cessait de lire `varAn.depuis`, elle
        deviendrait un doublon. */
-    /* Deux petites courbes dans l'application, une par ecran et chacune sous
-       le grand chiffre qu'elle illustre : le patrimoine sur l'apercu, le
-       portefeuille sur Marches. Une troisieme, ou une seconde sur le meme
-       ecran, serait le doublon que ce test interdit. */
-    eq((source.match(/Charts\.sparkline/g) || []).length, 2,
-      'une petite courbe par écran qui en porte, et une seule montée chacune');
-    vrai(/Charts\.sparkline\(\$\('#ptfSpark'\), cm\.points\.map\(p => p\.valeur\)/.test(source)
-      && /const cm = courbeMarchesRendue;/.test(source)
-      && /const cm = courbeMarches\(\);/.test(source),
-      'celle de Marchés trace les points que le modèle a rendus à la carte, qui finissent sur son total');
+    /* Une seule petite courbe dans l'application, sous le grand chiffre de
+       l'apercu. Une seconde, sur cet ecran ou sur un autre, serait le doublon
+       que ce test interdit ; Marches n'en porte pas. */
+    eq((source.match(/Charts\.sparkline/g) || []).length, 1,
+      'une seule petite courbe, montée une seule fois');
+    vrai(!/ptfSpark/.test(source), 'et la carte du portefeuille de Marchés n’en trace pas');
     vrai(/pointsAn\(varAn\.depuis, evoNet\)/.test(source),
       'sa fenêtre est celle de la variation annoncée à côté, jamais une autre');
     vrai(/const pts = pointsAn\(v\.depuis, evoNet\);/.test(source),
